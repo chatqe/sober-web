@@ -22,7 +22,7 @@ import type { ResourcePathListResponse } from '../types';
  * @returns {Promise<FriendLinkDetail>}
  */
 export async function saveFriend(friend: FriendLinkBase): Promise<FriendLinkDetail> {
-    const res = await request.post<FriendLinkDetail>('/weblinks/save', friend);
+    const res = await request.post<FriendLinkDetail>('/weblinks/save', friend, { authScope: 'web' });
     return res.data;
 }
 
@@ -31,7 +31,7 @@ export async function saveFriend(friend: FriendLinkBase): Promise<FriendLinkDeta
  * @returns {Promise<FriendLinkDetail[]>}
  */
 export async function listFriend(): Promise<FriendLinkDetail[]> {
-    const res = await request.get<FriendLinkDetail[]>('/weblinks/list');
+    const res = await request.get<FriendLinkDetail[]>('/weblinks/list', {}, { authScope: 'anonymous' });
     return res.data;
 }
 
@@ -41,7 +41,7 @@ export async function listFriend(): Promise<FriendLinkDetail[]> {
  * @returns {Promise<FriendLinkDetail>}
  */
 export async function saveWeblinks(weblinksVO: FriendLinkBase): Promise<FriendLinkDetail> {
-    const res = await request.post<FriendLinkDetail>('/weblinks/saveWeblinks', weblinksVO);
+    const res = await request.post<FriendLinkDetail>('/weblinks/saveWeblinks', weblinksVO, { authScope: 'admin' });
     return res.data;
 }
 
@@ -51,7 +51,7 @@ export async function saveWeblinks(weblinksVO: FriendLinkBase): Promise<FriendLi
  * @returns {Promise<boolean>}
  */
 export async function deleteWeblinks(params: {id: number}): Promise<boolean> {
-    const res = await request.get<boolean>('/weblinks/deleteWeblinks', params, true);
+    const res = await request.get<boolean>('/weblinks/deleteWeblinks', params, { authScope: 'admin' });
     return res.data;
 }
 
@@ -61,7 +61,7 @@ export async function deleteWeblinks(params: {id: number}): Promise<boolean> {
  * @returns {Promise<FriendLinkDetail>}
  */
 export async function updateWeblinks(weblinksVO: FriendLinkBase): Promise<FriendLinkDetail> {
-    const res = await request.post<FriendLinkDetail>('/weblinks/update', weblinksVO);
+    const res = await request.post<FriendLinkDetail>('/weblinks/update', weblinksVO, { authScope: 'admin' });
     return res.data;
 }
 
@@ -71,7 +71,7 @@ export async function updateWeblinks(weblinksVO: FriendLinkBase): Promise<Friend
  * @returns {Promise<ResourcePathListResponse>}
  */
 export async function listWeblinks(params: any): Promise<ResourcePathListResponse> {
-    const res = await request.post<ResourcePathListResponse>('/weblinks/listWeblinks', params);
+    const res = await request.post<ResourcePathListResponse>('/weblinks/listWeblinks', params, { authScope: 'anonymous' });
     return res.data;
 }
 
@@ -80,7 +80,7 @@ export async function listWeblinks(params: any): Promise<ResourcePathListRespons
  * @returns {Promise<WebInfo>}
  */
 export async function getWebInfo(): Promise<WebInfo> {
-    const res = await request.get<WebInfo>('/webInfo/getWebInfo');
+    const res = await request.get<WebInfo>('/webInfo/getWebInfo', {}, { authScope: 'anonymous' });
     return res.data;
 }
 
@@ -89,6 +89,6 @@ export async function getWebInfo(): Promise<WebInfo> {
  * @returns {Promise<SortInfo[]>}
  */
 export async function getSortInfo(): Promise<SortInfo[]> {
-    const res = await request.get<SortInfo[]>('/webInfo/getSortInfo');
+    const res = await request.get<SortInfo[]>('/webInfo/getSortInfo', {}, { authScope: 'anonymous' });
     return res.data;
 }

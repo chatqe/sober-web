@@ -93,7 +93,7 @@
             <el-option v-for="(item, i) in storeTypes" :key="i" :label="item.label" :value="item.value" />
           </el-select>
         </div>
-        <uploadPicture :isAdmin="true" :prefix="pagination.resourceType" @addPicture="addFile"
+        <uploadPicture scope="admin" :prefix="pagination.resourceType" @addPicture="addFile"
                        :storeType="storeType"
                        :listType="'text'" :accept="'image/*, video/*, audio/*'"
                        :maxSize="100" :maxNumber="10"></uploadPicture>

@@ -314,7 +314,7 @@
             <el-input v-model="password"></el-input>
           </div>
           <div v-else-if="dialogTitle === '修改头像'">
-            <uploadPicture :prefix="'userAvatar'" @addPicture="addPicture" :maxSize="1"
+            <uploadPicture scope="web" :prefix="'userAvatar'" @addPicture="addPicture" :maxSize="1"
                            :maxNumber="1"></uploadPicture>
           </div>
           <div v-else-if="dialogTitle === '找回密码'">
@@ -510,11 +510,6 @@ const login = async () => {
   try {
     const res = await authApi.login(user)
     if (!$common.isEmpty(res)) {
-      userStore.loadCurrentUser(res)
-      authStore.setUserToken(res.accessToken)
-      if (res.isAdmin) {
-        authStore.setIsAdmin(true)
-      }
       account.value = ""
       loginPwd.value = ""
       await router.push({path: '/'})
@@ -571,8 +566,6 @@ const register = async () => {
   try {
     const res = await userApi.register(user)
     if (!$common.isEmpty(res)) {
-      userStore.loadCurrentUser(res)
-      authStore.setUserToken(res.accessToken)
       username.value = ""
       registPwd.value = ""
       code.value = ""

@@ -24,7 +24,7 @@ export interface PortalOverview {
  * 获取站点概览统计
  */
 export const getPortalOverview = async (): Promise<PortalOverview> => {
-    const res = await request.get<PortalOverview>('/portal/overview');
+    const res = await request.get<PortalOverview>('/portal/overview', {}, { authScope: 'anonymous' });
     return res.data;
 };
 

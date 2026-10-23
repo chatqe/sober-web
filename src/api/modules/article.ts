@@ -14,9 +14,10 @@ import type {
   ArticleDeleteParams,
   QiniuTokenResponse,
   UploadResponse,
-  ResourceInfo,
 } from '../types';
 import { getArticle } from '../generated/article';
+import * as uploadApi from './upload';
+import type { FileCreateReqVO } from '@/types/modules/fileCreateReqVO';
 import { getAdminArticle } from '../generated/admin-article';
 import type { ListCategoryArticleResult } from '../generated/article';
 import type { AdminArticlePageRespVO } from '../../types/modules/adminArticlePageRespVO';
@@ -29,7 +30,7 @@ import type { AdminArticlePageRespVO } from '../../types/modules/adminArticlePag
  * @returns {Promise<ArticleDetail>} 文章详情
  */
 export const getArticleById = async (id: number): Promise<ArticleDetail> => {
-    const res = await request.get<ArticleDetail>('/article/getArticleById', {id});
+    const res = await request.get<ArticleDetail>('/article/getArticleById', {id}, { authScope: 'anonymous' });
     return res.data;
 };
 
@@ -45,7 +46,7 @@ export const getArticleList = async (params: ArticleListParams): Promise<Article
         ...rest,
         categoryId: rest.categoryId ?? sortId ?? undefined
     };
-    const res = await request.post<ArticleListResponse>('/article/listPage', payload);
+    const res = await request.post<ArticleListResponse>('/article/listPage', payload, { authScope: 'anonymous' });
     return res.data;
 };
 
@@ -62,7 +63,7 @@ export const listAdminArticle = async (params: {
   tagId?: number;
   recommend?: boolean;
 }): Promise<AdminArticlePageRespVO> => {
-  const res = await getAdminArticle().pageList(params);
+  const res = await getAdminArticle().pageList(params, { authScope: 'admin' });
   return res;
 };
 
@@ -71,7 +72,7 @@ export const listAdminArticle = async (params: {
  * @returns {Promise<ListCategoryArticleResult>} 分类文章映射
  */
 export const listCategoryArticle = async (): Promise<ListCategoryArticleResult> => {
-    return getArticle().listCategoryArticle();
+    return getArticle().listCategoryArticle({ authScope: 'anonymous' });
 };
 
 /**
@@ -80,7 +81,7 @@ export const listCategoryArticle = async (): Promise<ListCategoryArticleResult> 
  * @returns {Promise<ArticleListResponse>} 文章列表
  */
 export const listSortArticle = async (params: ArticleListParams): Promise<ArticleListResponse> => {
-    const res = await request.get<ArticleListResponse>('/article/listSortArticle', params);
+    const res = await request.get<ArticleListResponse>('/article/listSortArticle', params, { authScope: 'anonymous' });
     return res.data;
 };
 
@@ -90,7 +91,7 @@ export const listSortArticle = async (params: ArticleListParams): Promise<Articl
  * @returns {Promise<ArticleDetail>} 保存后的文章详情
  */
 export const saveArticle = async (article: ArticleBase): Promise<ArticleDetail> => {
-    const res = await request.post<ArticleDetail>('/article/save', article);
+    const res = await request.post<ArticleDetail>('/article/save', article, { authScope: 'admin' });
     return res.data;
 };
 
@@ -100,7 +101,7 @@ export const saveArticle = async (article: ArticleBase): Promise<ArticleDetail> 
  * @returns {Promise<ArticleDetail>} 更新后的文章详情
  */
 export const updateArticle = async (article: ArticleBase): Promise<ArticleDetail> => {
-    const res = await request.post<ArticleDetail>('/article/update', article);
+    const res = await request.post<ArticleDetail>('/article/update', article, { authScope: 'admin' });
     return res.data;
 };
 
@@ -110,7 +111,7 @@ export const updateArticle = async (article: ArticleBase): Promise<ArticleDetail
  * @returns {Promise<boolean>} 更新结果
  */
 export const changeArticleStatus = async (params: ArticleStatusParams): Promise<boolean> => {
-    const res = await request.get<boolean>('/admin/article/changeArticleStatus', params, true);
+    const res = await request.get<boolean>('/admin/article/changeArticleStatus', params, { authScope: 'admin' });
     return res.data;
 };
 
@@ -120,7 +121,7 @@ export const changeArticleStatus = async (params: ArticleStatusParams): Promise<
  * @returns {Promise<boolean>} 删除结果
  */
 export const deleteArticle = async (params: ArticleDeleteParams): Promise<boolean> => {
-    const res = await request.get<boolean>('/article/del', params, true);
+    const res = await request.get<boolean>('/article/del', params, { authScope: 'admin' });
     return res.data;
 };
 
@@ -130,7 +131,7 @@ export const deleteArticle = async (params: ArticleDeleteParams): Promise<boolea
  * @returns {Promise<QiniuTokenResponse>} 七牛云上传token
  */
 export const getUpToken = async (key: string): Promise<QiniuTokenResponse> => {
-    const res = await request.get<QiniuTokenResponse>('/qiniu/getUpToken', {key});
+    const res = await request.get<QiniuTokenResponse>('/qiniu/getUpToken', {key}, { authScope: 'admin' });
     return res.data;
 };
 
@@ -140,8 +141,7 @@ export const getUpToken = async (key: string): Promise<QiniuTokenResponse> => {
  * @returns {Promise<UploadResponse>} 上传结果
  */
 export const uploadFile = async (formData: FormData): Promise<UploadResponse> => {
-    const res = await request.upload<UploadResponse>('/resource/upload', formData);
-    return res.data;
+    return uploadApi.uploadFile(formData, 'admin');
 };
 
 /**
@@ -149,9 +149,8 @@ export const uploadFile = async (formData: FormData): Promise<UploadResponse> =>
  * @param {ResourceInfo} resource - 资源信息
  * @returns {Promise<ResourceInfo>} 保存后的资源信息
  */
-export const saveResource = async (resource: ResourceInfo): Promise<ResourceInfo> => {
-    const res = await request.post<ResourceInfo>('/resource/saveResource', resource);
-    return res.data;
+export const saveResource = async (resource: FileCreateReqVO): Promise<unknown> => {
+    return uploadApi.saveResource(resource, 'admin');
 };
 
 /**
@@ -160,7 +159,7 @@ export const saveResource = async (resource: ResourceInfo): Promise<ResourceInfo
  * @returns {Promise<any>}
  */
 export const addArticleLikeCount = async (params: {articleId: number, userId: number | null, operation: number}): Promise<any> => {
-    const res = await request.post('/article/addArticleLikeCount', params);
+    const res = await request.post('/article/addArticleLikeCount', params, { authScope: 'web' });
     return res.data;
 };
 
@@ -170,6 +169,6 @@ export const addArticleLikeCount = async (params: {articleId: number, userId: nu
  * @returns {Promise<boolean>}
  */
 export const checkHasLike = async (params: {articleId: number}): Promise<boolean> => {
-    const res = await request.get<boolean>('/article/checkHasLike', params);
+    const res = await request.get<boolean>('/article/checkHasLike', params, { authScope: 'web' });
     return res.data;
 };

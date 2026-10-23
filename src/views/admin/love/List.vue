@@ -127,7 +127,7 @@ const handleDelete = async (item: Love): Promise<void> => {
     })
 
     const deleteRequest: DeleteLoveRequest = {id: item.id};
-    await familyApi.deleteFamily(deleteRequest)
+    await familyApi.deleteFamily(deleteRequest, 'admin')
     pagination.value.current = 1
     await getLoves()
     ElMessage.success('删除成功！')
@@ -151,14 +151,14 @@ const getLoves = async (): Promise<void> => {
       pageSize: pagination.value.size,
       // 后端 FamilyPageQueryDTO.status 为 Integer：1-启用 0-禁用，null 表示不过滤
       status: pagination.value.status === null ? null : (pagination.value.status ? 1 : 0)
-    })
+    }, 'admin')
 
     const records: Love[] = res?.list || []
     pagination.value.total = res?.total || 0
     // 列表 VO 只有基础字段，背景/头像/倒计时需要逐个取详情补齐
     loves.value = await Promise.all(records.map(async (item) => {
       try {
-        return {...item, ...(await familyApi.getFamilyDetail(item.id))}
+        return {...item, ...(await familyApi.getFamilyDetail(item.id, 'admin'))}
       } catch (error) {
         return item
       }
@@ -176,7 +176,7 @@ const changeStatus = async (item: Love): Promise<void> => {
       id: item.id,
       flag: item.status
     };
-    await familyApi.changeLoveStatus(statusRequest)
+    await familyApi.changeLoveStatus(statusRequest, 'admin')
     ElMessage.success('修改成功！')
   } catch (error: any) {
     ElMessage.error(error.message || '修改失败')

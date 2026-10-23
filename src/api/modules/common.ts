@@ -14,6 +14,5 @@ import request from '@/utils/request';
  * @returns {Promise<any>}
  */
 export const uploadQiniu = async (qiniuUrl: string, formData: FormData): Promise<any> => {
-    const res = await request.post<any>(qiniuUrl, formData, false, true);
-    return res.data;
+    return request.uploadQiniu(qiniuUrl, formData);
 };

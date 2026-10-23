@@ -7,7 +7,7 @@ import { getMessage } from '../generated/message';
 const _messageApi = getMessage()
 
 export const messageApi = {
-  list: (params: MessageQueryDTO) => _messageApi.list(params) as Promise<PageResultMessageVO>,
-  save: (params: MessageSaveDTO) => _messageApi.save(params),
-  getReplies: (messageId: number) => _messageApi.getReplies({ messageId }) as Promise<MessageReplyVO[]>,
+  list: (params: MessageQueryDTO) => _messageApi.list(params, { authScope: 'anonymous' }) as Promise<PageResultMessageVO>,
+  save: (params: MessageSaveDTO) => _messageApi.save(params, { authScope: 'web' }),
+  getReplies: (messageId: number) => _messageApi.getReplies({ messageId }, { authScope: 'anonymous' }) as Promise<MessageReplyVO[]>,
 }

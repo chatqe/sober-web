@@ -9,55 +9,13 @@
 export interface LoginParams {
   account: string;
   password: string;
-  isAdmin?: boolean;
-  [key: string]: any;
 }
 
 // 登录响应数据 (对应后端返回 R<UserVO>)
-export interface LoginResponse {
-  id: number;
-  username: string;
-  phoneNumber?: string;
-  email?: string;
-  gender?: number;
-  avatar?: string;
-  introduction?: string;
-  isAdmin?: boolean;
-  accessToken?: string;
-  createTime?: string;
-  updateTime?: string;
-  [key: string]: any;
-}
+export type LoginResponse = import('@/auth/types').AuthSession;
 
 // 用户信息接口
-export interface UserInfo {
-  id: number;
-  username: string;
-  phoneNumber?: string;
-  email?: string;
-  gender?: number;
-  avatar?: string;
-  introduction?: string;
-  isAdmin?: boolean;
-  createTime?: string;
-  updateTime?: string;
-  [key: string]: any;
-}
-
-// 刷新token请求参数 (对应后端 POST /user/token: userToken)
-export interface RefreshTokenParams {
-  userToken: string;
-  [key: string]: any;
-}
-
-// 刷新token响应数据
-export interface RefreshTokenResponse {
-  id: number;
-  username: string;
-  avatar?: string;
-  accessToken?: string;
-  [key: string]: any;
-}
+export type UserInfo = import('@/auth/types').SessionProfile;
 
 // 验证码请求参数 (对应后端 GET /user/captcha: flag, email)
 export interface CaptchaParams {

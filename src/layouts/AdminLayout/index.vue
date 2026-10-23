@@ -1,5 +1,5 @@
 <template>
-  <div class="admin-container">
+  <div v-if="auth.admin.status === 'verified'" :key="auth.admin.generation" class="admin-container">
     <sidebar />
     <div class="right-panel">
       <my-header />
@@ -28,14 +28,16 @@ import MyHeader from "@/layouts/AdminLayout/components/Header/index.vue";
 import Sidebar from "@/layouts/AdminLayout/components/Sidebar/index.vue";
 import { useAdminTabsStore } from '@/stores/modules/adminTabs'
 import { useUiStore } from '@/stores/modules/ui'
+import { useAuthStore } from '@/stores/modules/auth'
 
 const route = useRoute()
+const auth = useAuthStore()
 const tabStore = useAdminTabsStore()
 const uiStore = useUiStore()
 const contentRef = ref<HTMLElement | null>(null)
 
 // 刷新标识变化时重建当前路由组件，仅影响内容区
-const viewKey = computed(() => `${route.path}-${uiStore.contentRefreshKey}`)
+const viewKey = computed(() => `${auth.admin.generation}-${route.path}-${uiStore.contentRefreshKey}`)
 
 // 刷新或切换页面后回到内容区顶部
 watch(viewKey, async () => {

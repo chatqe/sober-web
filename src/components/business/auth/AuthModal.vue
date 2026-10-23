@@ -206,11 +206,6 @@ const login = async () => {
   try {
     const res = await authApi.login(user)
     if (!$common.isEmpty(res)) {
-      userStore.loadCurrentUser(res)
-      authStore.setUserToken(res.accessToken)
-      if (res.isAdmin) {
-        authStore.setIsAdmin(true)
-      }
       account.value = ""
       loginPwd.value = ""
       close()
@@ -267,8 +262,6 @@ const register = async () => {
   try {
     const res = await userApi.register(user)
     if (!$common.isEmpty(res)) {
-      userStore.loadCurrentUser(res)
-      authStore.setUserToken(res.accessToken)
       username.value = ""
       registPwd.value = ""
       code.value = ""

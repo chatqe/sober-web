@@ -77,7 +77,7 @@ const authStore = useAuthStore()
 const userStore = useUserStore();
 
 // 响应式数据
-const isAdmin: Ref<boolean> = ref(authStore.isAdmin || userStore.currentAdmin?.isAdmin || false);
+const isAdmin = computed(() => authStore.adminIsOwner);
 const pagination: Ref<Pagination> = ref({
   current: 1,
   size: 10,

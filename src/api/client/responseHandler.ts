@@ -1,8 +1,6 @@
 import axios from 'axios';
-import type { AxiosRequestConfig, AxiosError, InternalAxiosRequestConfig } from 'axios';
-import { API_CODES } from '@/constant/index.js';
-import { ElMessage } from 'element-plus';
-import { useAuthStore } from '@/stores';
+import type { AxiosRequestConfig, AxiosError } from 'axios';
+import { installSessionPolicy } from '@/auth/requestPolicy';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const baseURL = (import.meta as any).env.VITE_BASE_URL;
@@ -13,53 +11,10 @@ const webUrl = (import.meta as any).env.VITE_WEB_URL;
 const http = axios.create({
     baseURL,
     timeout: 10000,
-    withCredentials: true
+    withCredentials: false
 });
 
-// 自动注入认证头
-http.interceptors.request.use((config: InternalAxiosRequestConfig) => {
-    const authStore = useAuthStore();
-    if (authStore.adminToken) {
-        config.headers.Authorization = authStore.adminToken;
-    } else if (authStore.userToken) {
-        config.headers.Authorization = authStore.userToken;
-    }
-    return config;
-}, (error: AxiosError) => {
-    return Promise.reject(error);
-});
-
-http.interceptors.response.use((resp) => {
-    const { data } = resp;
-    if (data && typeof data === 'object' && data.code === API_CODES.SUCCESS && data.hasOwnProperty('code')) {
-        return resp;
-    }
-    const msg = data?.msg || `请求失败[${data?.code || 'unknown'}]`;
-    if (data?.code === API_CODES.CLIENT_REDIRECT_LOGIN) {
-        window.location.href = `${webUrl}/verify`;
-    } else {
-        console.error('[API Error]', msg);
-        ElMessage.error(msg);
-    }
-    return Promise.reject(new Error(msg));
-}, (error: AxiosError) => {
-    let msg = '网络异常，请稍后重试';
-    if (error.response) {
-        const status = error.response.status;
-        const statusMap: Record<number, string> = {
-            [API_CODES.UNAUTHORIZED]: '登录已过期，请重新登录',
-            [API_CODES.FORBIDDEN]: '没有权限访问该资源',
-            [API_CODES.NOT_FOUND]: '请求资源不存在',
-            [API_CODES.SERVER_ERROR]: '服务器内部错误',
-        };
-        msg = statusMap[status] || `请求失败 [${status}]`;
-    } else if (!error.request) {
-        msg = '请求配置错误';
-    }
-    console.error('[Network Error]', error);
-    ElMessage.error(msg);
-    return Promise.reject(error);
-});
+installSessionPolicy(http);
 
 /**
  * 条件类型：从 R<T> 中提取 data 字段的实际类型。
@@ -72,8 +27,8 @@ type UnwrapR<T> = T extends { code?: number; data?: infer U } ? NonNullable<U> :
  * - 运行时：剥掉 R 信封，返回业务数据
  * - 类型上：UnwrapR<T> 把 R<T> 自动推导为 T
  */
-export const handleResponse = <T>(config: AxiosRequestConfig): Promise<UnwrapR<T>> => {
-    return http.request(config).then(({ data }) => {
+export const handleResponse = <T>(config: AxiosRequestConfig, options?: AxiosRequestConfig): Promise<UnwrapR<T>> => {
+    return http.request({ ...config, ...options, headers: { ...config.headers, ...options?.headers } }).then(({ data }) => {
         return (data as { code?: number; data?: UnwrapR<T> })?.data as UnwrapR<T>;
     });
 };

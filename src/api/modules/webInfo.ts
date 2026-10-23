@@ -29,49 +29,49 @@ const _webInfoApi = _getWebInfoApi();
 
 // 获取网站信息（管理后台）
 export const getAdminWebInfo = async (): Promise<WebInfoDetail> => {
-    const res = await request.get<WebInfoDetail>('/admin/webInfo/get', {}, true);
+    const res = await request.get<WebInfoDetail>('/admin/webInfo/get', {}, { authScope: 'admin' });
     return res.data;
 };
 
 // 更新网站信息
 export const updateWebInfo = async (webInfoData: WebInfoDetail): Promise<WebInfoDetail> => {
-    const res = await request.post<WebInfoDetail>('/webInfo/update', webInfoData, true);
+    const res = await request.post<WebInfoDetail>('/webInfo/update', webInfoData, { authScope: 'admin' });
     return res.data;
 };
 
 // 获取爱情照片列表
 export const listAdminLovePhoto = async (webInfoData: any = {}): Promise<LovePhoto[]> => {
-    const res = await request.get<LovePhoto[]>('/webInfo/listAdminLovePhoto', webInfoData, true);
+    const res = await request.get<LovePhoto[]>('/webInfo/listAdminLovePhoto', webInfoData, { authScope: 'anonymous' });
     return res.data;
 };
 
 // 获取网站信息（前台）
 export const getWebInfo = async (): Promise<WebInfoDetail> => {
-    const res = await request.get<WebInfoDetail>('/webInfo/get');
+    const res = await request.get<WebInfoDetail>('/webInfo/get', {}, { authScope: 'anonymous' });
     return res.data;
 };
 
 // 获取资源路径列表
 export const listResourcePath = async (params: ResourcePathListParams): Promise<ResourcePathListResponse> => {
-    const res = await request.post<ResourcePathListResponse>('/webInfo/listResourcePath', params);
+    const res = await request.post<ResourcePathListResponse>('/webInfo/listResourcePath', params, { authScope: 'anonymous' });
     return res.data;
 };
 
 // 获取历史信息
 export const getHistoryInfo = async (): Promise<HistoryInfo> => {
-    const res = await request.get<HistoryInfo>('/admin/accessLog/getData', {}, true);
+    const res = await request.get<HistoryInfo>('/admin/accessLog/getData', {}, { authScope: 'admin' });
     return res.data;
 };
 
 // 获取有趣内容（音乐/搞笑）
 export const listFunny = async (params: any = {}): Promise<FunnyContent[]> => {
-    const res = await request.get<FunnyContent[]>('/music/listFunny', params);
+    const res = await request.get<FunnyContent[]>('/music/listFunny', params, { authScope: 'anonymous' });
     return res.data;
 };
 
 // 获取收藏内容
 export const listCollect = async (params: any = {}): Promise<CollectContent[]> => {
-    const res = await request.get<CollectContent[]>('/collect/list', params);
+    const res = await request.get<CollectContent[]>('/collect/list', params, { authScope: 'anonymous' });
     return res.data;
 };
 
@@ -79,40 +79,40 @@ export const listCollect = async (params: any = {}): Promise<CollectContent[]> =
 
 // 获取分类信息（管理后台分页列表）
 export const getSortInfo = async (params?: any): Promise<any> => {
-    return _adminCategoryApi.pageList3(params);
+    return _adminCategoryApi.pageList3(params, { authScope: 'admin' });
 };
 
 // 保存分类（新增）
 export const saveSort = async (data: CategorySaveReqDTO): Promise<any> => {
-    return _adminCategoryApi.save6(data);
+    return _adminCategoryApi.save6(data, { authScope: 'admin' });
 };
 
 // 更新分类
 export const updateSort = async (data: CategorySaveReqDTO): Promise<any> => {
     if (!data.id) return Promise.reject(new Error('分类ID不能为空'));
-    return _adminCategoryApi.update3(data.id, data);
+    return _adminCategoryApi.update3(data.id, data, { authScope: 'admin' });
 };
 
 // 删除分类
 export const deleteSort = async (params: { id: number }): Promise<any> => {
-    return _adminCategoryApi.delete6(params.id);
+    return _adminCategoryApi.delete6(params.id, { authScope: 'admin' });
 };
 
 // ===== 标签（Label）管理 API =====
 
 // 保存标签（新增）
 export const saveLabel = async (data: TagSaveReqDTO): Promise<any> => {
-    return _adminTagApi.save3(data);
+    return _adminTagApi.save3(data, { authScope: 'admin' });
 };
 
 // 更新标签
 export const updateLabel = async (data: TagSaveReqDTO): Promise<any> => {
     if (!data.id) return Promise.reject(new Error('标签ID不能为空'));
-    return _adminTagApi.update1(data.id, data);
+    return _adminTagApi.update1(data.id, data, { authScope: 'admin' });
 };
 
 // 删除标签
 export const deleteLabel = async (params: { id: number }): Promise<any> => {
-    return _adminTagApi.delete3(params.id);
+    return _adminTagApi.delete3(params.id, { authScope: 'admin' });
 };
 

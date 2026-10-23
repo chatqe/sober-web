@@ -12,6 +12,8 @@ import { handleResponse } from '../client/responseHandler';
 import { getFamily as getFamilyGenerated } from '../generated/family';
 import { getAdminFamily as getAdminFamilyGenerated } from '../generated/admin-family';
 import { useAuthStore } from '@/stores/modules/auth';
+import { isCancel } from 'axios';
+import type { SessionScope } from '@/auth/types';
 import type { RPageResultFamilyListVO } from '@/types/modules/rPageResultFamilyListVO';
 import type { FamilyBase, FamilyDeleteParams } from '../types';
 
@@ -28,9 +30,10 @@ const MAX_PAGE_SIZE = 200;
  * 是否已登录：/admin/families/* 未登录会返回 300，responseHandler 会直接跳转登录页，
  * 因此未登录时必须跳过管理端请求
  */
-const isLogin = (): boolean => {
+const isLogin = (scope: SessionScope): boolean => {
   const authStore = useAuthStore();
-  return Boolean(authStore.userToken || authStore.adminToken);
+  authStore.readStorage(scope);
+  return authStore.state(scope).status === 'verified';
 };
 
 /**
@@ -38,7 +41,7 @@ const isLogin = (): boolean => {
  * @param {number} size - 返回条数
  */
 export async function listRandomFamily(size: number = MAX_PAGE_SIZE): Promise<FamilyBase[]> {
-  const list = await publicFamilyApi.list6({size});
+  const list = await publicFamilyApi.list7({size}, { authScope: 'anonymous' });
   return list || [];
 }
 
@@ -47,7 +50,7 @@ export async function listRandomFamily(size: number = MAX_PAGE_SIZE): Promise<Fa
  * @param {number} id - 卡片 ID
  */
 export async function getPublicFamily(id: number): Promise<FamilyBase> {
-  return publicFamilyApi.getDetail1(id);
+  return publicFamilyApi.getDetail1(id, { authScope: 'anonymous' });
 }
 
 /**
@@ -58,7 +61,8 @@ export async function getPublicFamily(id: number): Promise<FamilyBase> {
  * @param params.status 启用状态：1-启用 0-禁用，不传为全部
  */
 export async function listFamily(
-  params: {pageNum?: number; pageSize?: number; status?: number | null} = {}
+  params: {pageNum?: number; pageSize?: number; status?: number | null},
+    scope: SessionScope
 ): Promise<any> {
   const query: Record<string, any> = {
     pageNum: params.pageNum ?? 1,
@@ -70,7 +74,8 @@ export async function listFamily(
   const data = await handleResponse<RPageResultFamilyListVO>({
     url: '/admin/families/page',
     method: 'GET',
-    params: query
+    params: query,
+    authScope: scope
   });
   return data || {list: [], total: 0};
 }
@@ -79,8 +84,8 @@ export async function listFamily(
  * 管理端详情：返回封面、倒计时等完整字段
  * @param {number} id - 卡片 ID
  */
-export async function getFamilyDetail(id: number): Promise<FamilyBase> {
-  return adminFamilyApi.getDetail3(id);
+export async function getFamilyDetail(id: number, scope: SessionScope): Promise<FamilyBase> {
+  return adminFamilyApi.getDetail3(id, { authScope: scope });
 }
 
 /**
@@ -88,21 +93,21 @@ export async function getFamilyDetail(id: number): Promise<FamilyBase> {
  * @param {number} userId - 用户 ID
  * @returns 未登录或该用户没有卡片时返回 null
  */
-export async function getFamilyByUserId(userId: number): Promise<FamilyBase | null> {
-  if (!isLogin()) {
+export async function getFamilyByUserId(userId: number, scope: SessionScope): Promise<FamilyBase | null> {
+  if (!isLogin(scope)) {
     return null;
   }
-  const page = await listFamily({pageNum: 1, pageSize: MAX_PAGE_SIZE});
+  const page = await listFamily({pageNum: 1, pageSize: MAX_PAGE_SIZE}, scope);
   const mine = (page.list || []).find((item: FamilyBase) => String(item.userId) === String(userId));
-  return mine && mine.id ? getFamilyDetail(mine.id) : null;
+  return mine && mine.id ? getFamilyDetail(mine.id, scope) : null;
 }
 
 /**
  * 获取当前用户的家庭卡片（用于回填编辑表单）
  * @param {number} userId - 用户 ID，缺省为站长
  */
-export async function getFamily(userId?: number): Promise<FamilyBase | null> {
-  return getFamilyByUserId(userId ?? OWNER_USER_ID);
+export async function getFamily(userId: number, scope: SessionScope): Promise<FamilyBase | null> {
+  return getFamilyByUserId(userId, scope);
 }
 
 /**
@@ -110,13 +115,14 @@ export async function getFamily(userId?: number): Promise<FamilyBase | null> {
  * 已登录时走管理端详情（字段完整）；未登录时退回公开列表首条，保证匿名访问也能渲染
  */
 export async function getAdminFamily(): Promise<FamilyBase | null> {
-  if (isLogin()) {
+  if (isLogin('web')) {
     try {
-      const owner = await getFamilyByUserId(OWNER_USER_ID);
+      const owner = await getFamilyByUserId(OWNER_USER_ID, 'web');
       if (owner) {
         return owner;
       }
     } catch (error) {
+      if (isCancel(error)) throw error;
       // 站长的卡片可能不存在，继续走公开兜底
     }
   }
@@ -131,22 +137,22 @@ export async function getAdminFamily(): Promise<FamilyBase | null> {
  * 保存家庭信息：后端按当前登录用户 upsert，传 id 时为更新
  * @param {FamilyBase} family - 家庭信息对象
  */
-export async function saveFamily(family: FamilyBase): Promise<any> {
-  return adminFamilyApi.save5(family);
+export async function saveFamily(family: FamilyBase, scope: SessionScope): Promise<any> {
+  return adminFamilyApi.save5(family, { authScope: scope });
 }
 
 /**
  * 删除家庭信息
  * @param {FamilyDeleteParams} param - 包含 id 的删除参数
  */
-export async function deleteFamily(param: FamilyDeleteParams): Promise<any> {
-  return adminFamilyApi.delete5(param.id);
+export async function deleteFamily(param: FamilyDeleteParams, scope: SessionScope): Promise<any> {
+  return adminFamilyApi.delete5(param.id, { authScope: scope });
 }
 
 /**
  * 切换启用状态：后端是 toggle 语义，入参中的 flag 仅用于兼容旧调用
  * @param params.id 卡片 ID
  */
-export async function changeLoveStatus(params: {id: number, flag?: boolean}): Promise<any> {
-  return adminFamilyApi.toggleStatus(params.id);
+export async function changeLoveStatus(params: {id: number, flag?: boolean}, scope: SessionScope): Promise<any> {
+  return adminFamilyApi.toggleStatus(params.id, { authScope: scope });
 }

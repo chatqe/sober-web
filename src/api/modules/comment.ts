@@ -109,31 +109,31 @@ export const saveComment = async (comment: any): Promise<any> => {
   if (replyToUserId !== null && replyToUserId !== undefined) {
     payload.replyToUserId = replyToUserId;
   }
-  return commentGenerated.saveComment(payload);
+  return commentGenerated.saveComment(payload, { authScope: 'web' });
 };
 
 
 // 获取评论列表（管理员）
 export const bossCommentList = async (params: CommentListParams): Promise<CommentListResponse> => {
-    const res = await request.post<CommentListResponse>('/admin/comment/list', params, true);
+    const res = await request.post<CommentListResponse>('/admin/comment/list', params, { authScope: 'admin' });
     return res.data;
 };
 
 // 获取评论列表（用户）
 export const userCommentList = async (params: CommentListParams): Promise<CommentListResponse> => {
-    const res = await request.post<CommentListResponse>('/comment/author/list', params, true);
+    const res = await request.post<CommentListResponse>('/comment/author/list', params, { authScope: 'admin' });
     return res.data;
 };
 
 // 删除评论（用户）
 export const delUserComment = async (params: CommentDeleteParams): Promise<boolean> => {
-    const res = await request.get<boolean>('/admin/comment/user/deleteComment', params, true);
+    const res = await request.get<boolean>('/admin/comment/user/deleteComment', params, { authScope: 'admin' });
     return res.data;
 };
 
 // 删除评论（管理员）
 export const delAdminComment = async (params: CommentDeleteParams): Promise<boolean> => {
-    const res = await request.get<boolean>('/admin/comment/boss/deleteComment', params, true);
+    const res = await request.get<boolean>('/admin/comment/boss/deleteComment', params, { authScope: 'admin' });
     return res.data;
 };
 
@@ -151,13 +151,13 @@ export const listComment = async (params: any): Promise<any> => {
   if (rootId !== null && rootId !== undefined) {
     payload.rootId = rootId;
   }
-  const res = await request.post<any>('/comment/list', payload, false);
+  const res = await request.post<any>('/comment/list', payload, { authScope: 'anonymous' });
   const data = res.data || {};
   return { ...data, records: (data.records || []).map(normalizeComment) };
 };
 
 // 获取评论总数（后端返回 Integer，request.get 已剥掉 R 信封）
 export const getCommentTotal = async (bizId: number, type: string | number): Promise<number> => {
-  const res = await request.get<number>('/comment/getCount', {bizId, type: toCommentType(type)}, false);
+  const res = await request.get<number>('/comment/getCount', {bizId, type: toCommentType(type)}, { authScope: 'anonymous' });
   return typeof res.data === 'number' ? res.data : 0;
 };

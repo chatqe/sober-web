@@ -149,7 +149,7 @@ const authStore = useAuthStore()
 const userStore = useUserStore()
 
 // 响应式数据
-const isAdmin = computed(() => authStore.isAdmin || userStore.currentAdmin?.isAdmin || false)
+const isAdmin = computed(() => authStore.adminIsOwner)
 const pagination = reactive<Pagination>({
   current: 1,
   size: 10,

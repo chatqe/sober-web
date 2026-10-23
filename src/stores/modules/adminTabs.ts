@@ -1,5 +1,7 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useAuthStore } from './auth'
+import { adminHome, canAccessAdmin } from '@/auth/navigation'
 import type { RouteLocationNormalized } from 'vue-router'
 
 export interface RouteTab {
@@ -27,8 +29,18 @@ const ROUTE_TITLE_MAP: Record<string, string> = {
 
 export const useAdminTabsStore = defineStore('adminTabs', () => {
   const tabs = ref<RouteTab[]>([])
-  const activePath = ref('/admin/main')
-  const openPaths = ref<Set<string>>(new Set(['/admin/main']))
+  const auth = useAuthStore()
+  const homePath = computed(() => adminHome(auth.admin.session?.user.userType))
+  const activePath = ref('')
+  const openPaths = ref<Set<string>>(new Set())
+
+  const reset = (): void => {
+    tabs.value = []
+    openPaths.value = new Set()
+    activePath.value = ''
+  }
+  const allowed = (path: string): boolean => auth.admin.status === 'verified'
+    && canAccessAdmin(path, auth.admin.session?.user.userType)
 
   const getTabTitle = (path: string): string => {
     return ROUTE_TITLE_MAP[path] || path.split('/').pop() || '页面'
@@ -36,6 +48,7 @@ export const useAdminTabsStore = defineStore('adminTabs', () => {
 
   // 根据当前路由初始化 tabs（在 router ready 后调用一次）
   const initFromRoute = (route: RouteLocationNormalized): void => {
+    if (!allowed(route.path)) return
     const existing = tabs.value.find(t => t.path === route.path)
     if (!existing) {
       tabs.value.push({
@@ -49,6 +62,7 @@ export const useAdminTabsStore = defineStore('adminTabs', () => {
   }
 
   const addTab = (route: RouteLocationNormalized): void => {
+    if (!allowed(route.path)) return
     const path = route.path
     if (!openPaths.value.has(path)) {
       openPaths.value.add(path)
@@ -57,7 +71,7 @@ export const useAdminTabsStore = defineStore('adminTabs', () => {
         title: getTabTitle(path),
         name: route.name as string | undefined,
       })
-    } else if (path === '/admin/main' && !tabs.value.some(t => t.path === path)) {
+    } else if (path === homePath.value && !tabs.value.some(t => t.path === path)) {
       // /admin/main 始终保持在 tabs 中
       tabs.value.unshift({ path, title: getTabTitle(path) })
     }
@@ -65,7 +79,7 @@ export const useAdminTabsStore = defineStore('adminTabs', () => {
   }
 
   const closeTab = (path: string): void => {
-    if (path === '/admin/main') return
+    if (path === homePath.value) return
     const idx = tabs.value.findIndex(t => t.path === path)
     if (idx === -1) return
     tabs.value.splice(idx, 1)
@@ -84,15 +98,16 @@ export const useAdminTabsStore = defineStore('adminTabs', () => {
   }
 
   const closeAll = (): void => {
-    const home = tabs.value.find(t => t.path === '/admin/main') || { path: '/admin/main', title: '工作台' }
+    const path = homePath.value
+    const home = tabs.value.find(t => t.path === path) || { path, title: getTabTitle(path) }
     tabs.value = [home]
-    openPaths.value = new Set(['/admin/main'])
-    activePath.value = '/admin/main'
+    openPaths.value = new Set([path])
+    activePath.value = path
   }
 
   const setActive = (path: string): void => {
     activePath.value = path
   }
 
-  return { tabs, activePath, initFromRoute, addTab, closeTab, closeOthers, closeAll, setActive }
+  return { tabs, activePath, homePath, reset, initFromRoute, addTab, closeTab, closeOthers, closeAll, setActive }
 })

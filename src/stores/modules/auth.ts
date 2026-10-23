@@ -1,74 +1,109 @@
-/**
- *  认证相关
- */
-import {defineStore} from 'pinia'
-import {ref} from 'vue'
+import { defineStore } from 'pinia'
+import { computed, reactive } from 'vue'
+import { ElMessage } from 'element-plus'
+import { SESSION_KEYS, validSession } from '@/auth/types'
+import type { AuthSession, SessionProfile, SessionScope, SessionSnapshot } from '@/auth/types'
 
-export const useAuthStore = defineStore('authorization', () => {
-    // 状态定义
-    const userToken = ref<string>('');
-    const adminToken = ref<string>('');
-    const isAdmin = ref<boolean>(false);
-    // 设置用户令牌
-    const setUserToken = (token: string) => {
-        userToken.value = token;
-    };
+type Status = 'unknown' | 'loading' | 'verified' | 'anonymous' | 'unavailable'
+interface State {
+  token: string
+  session: AuthSession | null
+  status: Status
+  generation: number
+}
+const emptyState = (): State => ({ token: '', session: null, status: 'unknown', generation: 0 })
 
-    // 设置管理员令牌
-    const setAdminToken = (token: string) => {
-        adminToken.value = token;
-    };
+/** 两个独立登录域；持久化凭据不代表身份已经验证。 */
+export const useAuthStore = defineStore('authorization-v2', () => {
+  let storageAvailable = true
+  const web = reactive(emptyState())
+  const admin = reactive(emptyState())
+  const state = (scope: SessionScope) => scope === 'web' ? web : admin
+  const userToken = computed(() => web.token)
+  const adminToken = computed(() => admin.token)
+  const webCanManage = computed(() => web.status === 'verified'
+    && [0, 1].includes(web.session?.user.userType))
+  const adminIsOwner = computed(() => admin.status === 'verified' && admin.session?.user.userType === 0)
 
-    const setIsAdmin = (value: boolean) => {
-        isAdmin.value = value;
-    };
-
-    // 同时设置两种令牌
-    const setTokens = (user: string, admin: string) => {
-        userToken.value = user;
-        adminToken.value = admin;
-    };
-
-    // 清除用户令牌
-    const clearUserToken = (): void => {
-        userToken.value = '';
-    };
-
-    // 清除管理员令牌
-    const clearAdminToken = (): void => {
-        adminToken.value = '';
-    };
-
-    // 清除所有令牌
-    const clearAllTokens = (): void => {
-        userToken.value = '';
-        adminToken.value = '';
-    };
-
-    // 检查是否有用户令牌
-    const hasUserToken = (): boolean => {
-        return !!userToken.value;
-    };
-
-    // 检查是否有管理员令牌
-    const hasAdminToken = (): boolean => {
-        return !!adminToken.value;
-    };
-
-    return {
-        userToken,
-        adminToken,
-        isAdmin,
-        setIsAdmin,
-        setUserToken,
-        setAdminToken,
-        setTokens,
-        clearUserToken,
-        clearAdminToken,
-        clearAllTokens,
-        hasUserToken,
-        hasAdminToken
-    };
-}, {
-    persist: true
-});
+  function snapshot(scope: SessionScope): SessionSnapshot {
+    readStorage(scope)
+    return { scope, token: state(scope).token, generation: state(scope).generation }
+  }
+  function matches(value: SessionSnapshot): boolean {
+    readStorage(value.scope)
+    const current = state(value.scope)
+    return current.token === value.token && current.generation === value.generation
+  }
+  function persist(scope: SessionScope) {
+    const current = state(scope)
+    try {
+      if (current.token) localStorage.setItem(SESSION_KEYS[scope], JSON.stringify({ token: current.token }))
+      else localStorage.removeItem(SESSION_KEYS[scope])
+    } catch {
+      storageAvailable = false
+      ElMessage.warning('浏览器无法保存登录状态，当前状态仅在本页面有效')
+    }
+  }
+  function clear(scope: SessionScope, expected?: SessionSnapshot): boolean {
+    if (expected && !matches(expected)) return false
+    const current = state(scope)
+    Object.assign(current, { token: '', session: null, status: 'anonymous', generation: current.generation + 1 })
+    persist(scope)
+    return true
+  }
+  function accept(scope: SessionScope, session: AuthSession) {
+    if (!validSession(scope, session) || !/^[A-Za-z0-9]{64}$/.test(session.accessToken || '')) {
+      throw new Error('登录响应无效')
+    }
+    const current = state(scope)
+    Object.assign(current, {
+      token: session.accessToken, session, status: 'verified', generation: current.generation + 1,
+    })
+    persist(scope)
+  }
+  function restore(value: SessionSnapshot, session: AuthSession): boolean {
+    if (!matches(value)) return false
+    if (!validSession(value.scope, session)) throw new Error('会话响应无效')
+    Object.assign(state(value.scope), { session, status: 'verified' })
+    return true
+  }
+  function updateProfile(scope: SessionScope, profile: Partial<SessionProfile>) {
+    const current = state(scope)
+    if (current.status === 'verified' && current.session && profile.id === current.session.user.id) {
+      // 角色仅由登录或 /session 验证结果更新，资料接口不能改变权限。
+      for (const key of ['username', 'avatar', 'email', 'phoneNumber', 'gender', 'introduction', 'subscribe'] as const) {
+        if (profile[key] !== undefined) Object.assign(current.session.user, { [key]: profile[key] })
+      }
+    }
+  }
+  function readStorage(scope: SessionScope): boolean {
+    if (!storageAvailable) return false
+    let raw: string | null
+    try { raw = localStorage.getItem(SESSION_KEYS[scope]) }
+    catch { storageAvailable = false; return false }
+    let token = ''
+    try {
+      const stored = JSON.parse(raw || 'null')
+      if (typeof stored?.token === 'string' && /^[A-Za-z0-9]{64}$/.test(stored.token)) token = stored.token
+    } catch { /* 损坏的认证数据按未登录处理，不影响其他存储。 */ }
+    const current = state(scope)
+    if (current.token === token) {
+      if (!token) current.status = 'anonymous'
+      return false
+    }
+    Object.assign(current, {
+      token, session: null, status: token ? 'unknown' : 'anonymous', generation: current.generation + 1,
+    })
+    return true
+  }
+  function initialize() {
+    try { localStorage.removeItem('authorization') }
+    catch { storageAvailable = false }
+    readStorage('web')
+    readStorage('admin')
+  }
+  return {
+    web, admin, state, userToken, adminToken, webCanManage, adminIsOwner,
+    snapshot, matches, clear, accept, restore, updateProfile, readStorage, initialize,
+  }
+})

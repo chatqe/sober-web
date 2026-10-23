@@ -9,7 +9,7 @@
       >
         <span class="tab-title">{{ tab.title }}</span>
         <el-icon
-          v-if="tab.path !== '/admin/main'"
+          v-if="tab.path !== store.homePath"
           class="tab-close"
           @click.stop="handleClose(tab.path)"
         ><Close /></el-icon>
@@ -30,7 +30,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick } from 'vue'
+import { ref, computed, nextTick, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAdminTabsStore, type RouteTab } from '@/stores/modules/adminTabs'
 import { Close, ArrowDown } from '@element-plus/icons-vue'
@@ -70,10 +70,10 @@ const handleMoreCommand = (cmd: string): void => {
   if (cmd === 'closeOthers') {
     const cur = store.tabs.find(t => t.path === activePath.value)
     if (cur) store.closeOthers(cur.path)
-    router.push(cur?.path || '/admin/main')
+    router.push(cur?.path || store.homePath)
   } else {
     store.closeAll()
-    router.push('/admin/main')
+    router.push(store.homePath)
   }
 }
 
@@ -86,7 +86,8 @@ const addTabFromRoute = (): void => {
 }
 
 // 路由变更后自动添加页签
-router.afterEach(addTabFromRoute)
+const removeRouteHook = router.afterEach(addTabFromRoute)
+onBeforeUnmount(removeRouteHook)
 </script>
 
 <style scoped>

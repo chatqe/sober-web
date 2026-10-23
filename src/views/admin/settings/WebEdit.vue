@@ -66,7 +66,7 @@
                   />
                 </div>
                 <uploadPicture
-                  :isAdmin="true"
+                  scope="admin"
                   :prefix="'webBackgroundImage'"
                   @addPicture="addBackgroundImage"
                   :maxSize="3"
@@ -85,7 +85,7 @@
                   />
                 </div>
                 <uploadPicture
-                  :isAdmin="true"
+                  scope="admin"
                   :prefix="'webAvatar'"
                   @addPicture="addAvatar"
                   :maxSize="2"
@@ -223,7 +223,7 @@
               />
               <el-button v-else size="small" @click="showRandomAvatarInput">+ 添加头像</el-button>
               <uploadPicture
-                :isAdmin="true"
+                scope="admin"
                 :prefix="'randomAvatar'"
                 @addPicture="addRandomAvatar"
                 :maxSize="1"
@@ -270,7 +270,7 @@
               />
               <el-button v-else size="small" @click="showRandomCoverInput">+ 添加封面</el-button>
               <uploadPicture
-                :isAdmin="true"
+                scope="admin"
                 :prefix="'randomCover'"
                 @addPicture="addRandomCover"
                 :maxSize="8"

@@ -10,6 +10,8 @@ import App from './App.vue'
 import router from "./router/index"
 import {commonUtils} from './utils/common'
 import {APP_CONSTANTS} from './utils/constant'
+import { useAuthStore } from './stores/modules/auth'
+import { installSessionLifecycle } from './auth/lifecycle'
 
 const app = createApp(App)
 
@@ -20,5 +22,7 @@ app.provide('$common', commonUtils)
 app.provide('$constant', APP_CONSTANTS)
 
 app.use(pinia)
-    .use(router)
-    .mount('#app')
+useAuthStore(pinia).initialize()
+const disposeSessionLifecycle = installSessionLifecycle(router)
+if (import.meta.hot) import.meta.hot.dispose(disposeSessionLifecycle)
+app.use(router).mount('#app')

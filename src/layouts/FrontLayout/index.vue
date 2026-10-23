@@ -4,7 +4,7 @@
     <NavBar />
 
     <div id="main-container">
-      <router-view></router-view>
+      <router-view :key="`${authStore.web.generation}-${authStore.web.status === 'verified'}`"></router-view>
     </div>
 
     <MyFooter v-bind="footerCfg" />
@@ -133,7 +133,7 @@ const scrollStore = useScrollStore()
 
 const currBgImg: Ref<string> = ref('')
 
-const adminLogin = computed(() => authStore.isAdmin)
+const adminLogin = computed(() => authStore.webCanManage)
 const listNavBar = computed(() => sortInfoStore.listNavBar)
 
 // 回顶按钮：滚动超过一屏 + 30px 后显示
@@ -197,11 +197,11 @@ function navigate(to: RouteLocationRaw): void {
 
 async function handleLogout(): Promise<void> {
   try {
-    await authApi.logout()
-    userStore.loadCurrentUser({})
-    localStorage.removeItem('userToken')
-    ElMessage.success('退出成功')
-    await router.push({ path: '/' })
+    await authApi.logout('web')
+    if (!authStore.userToken) {
+      ElMessage.success('退出成功')
+      await router.push({ path: '/' })
+    }
     uiStore.closeToolbarDrawer()
   } catch (error: any) {
     console.error('[logout error]', error)
@@ -210,7 +210,7 @@ async function handleLogout(): Promise<void> {
 }
 
 function goAdmin(data: { path: string }): void {
-  window.open(`${window.location.origin}${data.path}`)
+  if (authStore.webCanManage) window.open(`${window.location.origin}${data.path}`, '_blank', 'noopener')
 }
 
 function toTop(): void {

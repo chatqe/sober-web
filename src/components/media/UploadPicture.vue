@@ -49,18 +49,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, inject } from 'vue';
+import { ref, onMounted, onBeforeUnmount, inject } from 'vue';
 import { ElMessage } from 'element-plus';
-import upload from '../../utils/ajaxUpload';
+import type { UploadRequestOptions } from 'element-plus';
+import { isCancel } from 'axios';
 import { uploadApi } from '@/api/index.js';
-import { useUserStore } from '@/stores';
+import { useAuthStore } from '@/stores/modules/auth';
+import type { SessionScope } from '@/auth/types';
+import type { MediaUploadResult } from '@/api/modules/upload';
 
 // 定义接口
-interface CommonUtils {
-  isEmpty: (value: any) => boolean;
-  saveResource: (prefix: string, url: string, size: number, type: string, name: string, storeType: string, isAdmin: boolean) => void;
-}
-
 interface AppConstants {
   qiniuUrl: string;
   qiniuDownload: string;
@@ -75,17 +73,8 @@ interface UploadFile {
   [key: string]: any;
 }
 
-interface UploadOptions {
-  file: UploadFile;
-  name: string;
-  onSuccess: (response: any) => void;
-  onError: (error: any) => void;
-  data?: any;
-  [key: string]: any;
-}
-
 interface UploadProps {
-  isAdmin: boolean;
+  scope: SessionScope;
   prefix: string;
   listType: string;
   storeType: string;
@@ -96,7 +85,6 @@ interface UploadProps {
 
 // 定义props
 const props = withDefaults(defineProps<UploadProps>(), {
-  isAdmin: false,
   prefix: "",
   listType: "picture",
   storeType: () => localStorage.getItem("defaultStoreType") || "",
@@ -112,11 +100,12 @@ const emit = defineEmits<{
 
 // 获取实例和全局属性
 const uploadRef = ref<any>(null);
-const $common = inject<CommonUtils>('$common')!;
 const $constant = inject<AppConstants>('$constant')!
 
 // 使用Pinia状态管理
-const userStore = useUserStore();
+const auth = useAuthStore();
+let disposed = false;
+onBeforeUnmount(() => { disposed = true; });
 
 // 提交上传
 function submitUpload(): void {
@@ -124,57 +113,21 @@ function submitUpload(): void {
 }
 
 // 自定义上传
-function customUpload(options: UploadOptions): Promise<any> {
-  let suffix = "";
-  if (options.file.name.lastIndexOf('.') !== -1) {
-    suffix = options.file.name.substring(options.file.name.lastIndexOf('.'));
-  }
-
-  let currentUser = userStore.currentUser;
-  let key = props.prefix + "/" + (!($common.isEmpty(currentUser?.username)) ? (currentUser.username.replace(/[^a-zA-Z]/g, '') + currentUser.id) : '') + new Date().getTime() + Math.floor(Math.random() * 1000) + suffix;
-  console.log('key: ',key,'props: ', props)
-  if (props.storeType === "local") {
-    let fd = new FormData();
-    fd.append("file", options.file.raw);
-    fd.append("originalName", options.file.name);
-    fd.append("key", key);
-    fd.append("relativePath", key);
-    fd.append("type", props.prefix);
-    fd.append("storeType", props.storeType);
-
-    return uploadApi.uploadFile(fd, props.isAdmin, options);
-  } else if (props.storeType === "qiniu") {
-    return uploadApi.getUpToken(key, props.isAdmin)
-      .then(res => {
-        options.data = {
-          token: res,
-          key: key
-        };
-        console.log("options: ", options)
-        return upload(options);
-      })
-      .catch(error => {
-        return Promise.reject(error.message || "服务异常！");
-      });
-  }
+function customUpload(options: UploadRequestOptions): Promise<MediaUploadResult> {
+  return uploadApi.uploadMedia(options.file, props.scope, props.prefix, props.storeType,
+    $constant.qiniuUrl, $constant.qiniuDownload, { onProgress: options.onProgress });
 }
 
 // 文件上传成功时的钩子
-function handleSuccess(response: any, file: UploadFile, fileList: UploadFile[]): void {
-  let url;
-  if (props.storeType === "local") {
-    url = response.data;
-  } else if (props.storeType === "qiniu") {
-    url = $constant.qiniuDownload + response.key;
-    $common.saveResource(props.prefix, url, file.size, file.raw.type, file.name, "qiniu", props.isAdmin);
-  }
-  emit("addPicture", url);
+function handleSuccess(response: MediaUploadResult): void {
+  if (!disposed && auth.matches(response.snapshot)) emit('addPicture', response.url);
 }
 
 // 处理错误
 function handleError(err: any, file: UploadFile, fileList: UploadFile[]): void {
+  if (disposed || isCancel(err)) return;
   ElMessage({
-    message: err,
+    message: err?.message || '上传失败',
     type: "error"
   });
 }

@@ -83,9 +83,15 @@
   import { ref, reactive, computed, onMounted, inject } from 'vue'
   import { ElMessage, ElIcon } from 'element-plus'
   import { Edit, ArrowLeft, ArrowRight, Refresh } from '@element-plus/icons-vue'
-  import { useUserStore } from '@/stores'
-  import { uploadApi, qiniuApi } from '@/api/index.js'
+  import { useUserStore, useAuthStore } from '@/stores'
+  import { uploadApi } from '@/api/index.js'
+  import { isCancel } from 'axios'
+  import { onBeforeUnmount } from 'vue'
   import { defineAsyncComponent } from 'vue'
+
+  const auth = useAuthStore()
+  let disposed = false
+  onBeforeUnmount(() => { disposed = true })
 
   // 定义接口
   interface CommonUtils {
@@ -323,7 +329,7 @@
         emit("showComment")
       }
       
-      function getImage(): void {
+      async function getImage(): Promise<void> {
         if ($common.isEmpty(userStore.currentUser)) {
           ElMessage.error("请先登录！")
           return
@@ -344,57 +350,15 @@
         while (n--) {
           u8arr[n] = str.charCodeAt(n)
         }
-        let obj = new Blob([u8arr], {type: mine})
-        let key = "graffiti" + "/" + userStore.currentUser.username.replace(/[^a-zA-Z]/g, '') + userStore.currentUser.id + new Date().getTime() + Math.floor(Math.random() * 1000) + ".png"
-
-        let storeType = localStorage.getItem("defaultStoreType")
-
-        let fd = new FormData()
-        fd.append("file", obj)
-        fd.append("key", key)
-        fd.append("relativePath", key)
-        fd.append("type", "graffiti")
-        fd.append("storeType", storeType)
-
-        if (storeType === "local") {
-          saveLocal(fd)
-        } else if (storeType === "qiniu") {
-          saveQiniu(fd)
-        }
-      }
-      
-      async function saveLocal(fd: FormData): Promise<void> {
+        const file = new File([u8arr], 'graffiti.png', { type: mine })
         try {
-          const res = await uploadApi.uploadFile(fd)
-          if (!res.data) return
-          
+          const result = await uploadApi.uploadMedia(file, 'web', 'graffiti',
+            localStorage.getItem('defaultStoreType'), $constant.qiniuUrl, $constant.qiniuDownload)
+          if (disposed || !auth.matches(result.snapshot)) return
           clearContext()
-          let url = res.data
-          let img = "[你画我猜," + url + "]"
-          emit("addGraffitiComment", img)
+          emit('addGraffitiComment', `[你画我猜,${result.url}]`)
         } catch (error: any) {
-          ElMessage.error(error.message || '上传失败')
-        }
-      }
-      
-      async function saveQiniu(fd: FormData): Promise<void> {
-        try {
-          const tokenRes = await qiniuApi.getUpToken(fd.get("key") as string)
-          if (!tokenRes.data) return
-          
-          fd.append("token", tokenRes.data)
-          
-          const uploadRes = await qiniuApi.uploadQiniu($constant.qiniuUrl, fd)
-          if (!uploadRes.key) return
-          
-          clearContext()
-          let url = $constant.qiniuDownload + uploadRes.key
-          let file = fd.get("file") as File
-          $common.saveResource(null, "graffiti", url, file.size, file.type, null, "qiniu")
-          let img = "[你画我猜," + url + "]"
-          emit("addGraffitiComment", img)
-        } catch (error: any) {
-          ElMessage.error(error.message || '上传失败')
+          if (!disposed && !isCancel(error)) ElMessage.error(error.message || '上传失败')
         }
       }
 </script>

@@ -18,13 +18,13 @@ const api = createSysConfigApi();
  */
 export const systemApi = {
   /** 获取系统公共配置（返回 Map<String, String>） */
-  getSysConfig: api.listSysConfig,
+  getSysConfig: () => api.listSysConfig({ authScope: 'anonymous' }),
   /** 查询系统公共配置参数 */
-  listSysConfig: api.listSysConfig,
+  listSysConfig: () => api.listSysConfig({ authScope: 'anonymous' }),
   /** 查询所有系统配置（包括公共和私有） */
-  listConfig: api.listConfig,
+  listConfig: () => api.listConfig({ authScope: 'admin' }),
   /** 保存或更新系统配置 */
-  saveConfig: api.saveConfig,
+  saveConfig: (data: Parameters<typeof api.saveConfig>[0]) => api.saveConfig(data, { authScope: 'admin' }),
   /** 删除指定 ID 的系统配置 */
-  deleteConfig: api.deleteConfig,
+  deleteConfig: (params: Parameters<typeof api.deleteConfig>[0]) => api.deleteConfig(params, { authScope: 'admin' }),
 };

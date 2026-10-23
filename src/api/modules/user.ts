@@ -6,6 +6,9 @@
  */
 
 import request from '@/utils/request';
+import { registerSession } from '@/auth/sessionActions';
+import { useAuthStore } from '@/stores/modules/auth';
+import type { SessionScope } from '@/auth/types';
 import type {
   RegisterParams,
   UserListParams,
@@ -19,84 +22,97 @@ import type { ChangeUserTypeParams } from '@/types/modules/changeUserTypeParams'
 import type { ChangeUserStatus1Params } from '@/types/modules/changeUserStatus1Params';
 import type { ChangeUserAdmireParams } from '@/types/modules/changeUserAdmireParams';
 
+// 安全事件只清理发起前已知属于目标用户的会话，不能清掉期间的新登录。
+async function withUserRevocation<T>(userId: number | undefined, send: () => Promise<T>): Promise<T> {
+    const store = useAuthStore();
+    const snapshots = (['web', 'admin'] as SessionScope[]).map(scope => store.snapshot(scope))
+        .filter(snapshot => userId && store.state(snapshot.scope).session?.user.id === userId);
+    const result = await send();
+    for (const snapshot of snapshots) store.clear(snapshot.scope, snapshot);
+    return result;
+}
+
 // 注册用户
-export const register = async (params: RegisterParams): Promise<UserDetail> => {
-    const res = await request.post<UserDetail>('/user/register', params);
-    return res.data;
-};
+export const register = (params: RegisterParams) => registerSession(params);
 
 // 获取用户列表（管理后台）
 export const getUserList = async (params: UserListParams = {}): Promise<UserListResponse> => {
-    const res = await request.post<UserListResponse>('/admin/user/list', params, true);
+    const res = await request.post<UserListResponse>('/admin/user/list', params, { authScope: 'admin' });
     return res.data;
 };
 
 // 获取用户详情（按用户名）
 export const getUserDetail = async (username: string): Promise<UserDetail> => {
-    const res = await request.get<UserDetail>('/user/getUserByUsername', {username});
+    const res = await request.get<UserDetail>('/user/getUserByUsername', {username}, { authScope: 'web' });
     return res.data;
 };
 
 // 根据邮箱重置密码
 export const resetPwdForFgtPwd = async (userData: ResetPasswordParams): Promise<void> => {
-    await request.post('/user/resetPwdForFgtPwd', userData, false, false);
+    await request.post('/user/resetPwdForFgtPwd', userData, { authScope: 'anonymous' }, false);
 };
 
 // 更新用户信息
 export const updateUser = async (userData: UserBase): Promise<UserDetail> => {
-    const res = await request.post<UserDetail>('/user/updateUserInfo', userData);
+    const res = await request.post<UserDetail>('/user/updateUserInfo', userData, { authScope: 'web' });
     return res.data;
 };
 
 // 管理后台：分页查询用户列表
 export const listUsers = async (params: BaseReqVO): Promise<any> => {
-    const res = await request.post<any>('/admin/user/page', params, true);
+    const res = await request.post<any>('/admin/user/page', params, { authScope: 'admin' });
     return res.data;
 };
 
 // 管理后台：修改用户类型
 export const changeUserType = async (params: ChangeUserTypeParams): Promise<any> => {
-    const res = await request.get<any>('/admin/user/changeUserType', params, true);
+    const res = await withUserRevocation(params.userId, () =>
+        request.get<any>('/admin/user/changeUserType', params, { authScope: 'admin' }));
     return res.data;
 };
 
 // 管理后台：修改用户状态
 export const changeUserStatus = async (params: ChangeUserStatus1Params): Promise<any> => {
-    const res = await request.get<any>('/admin/user/changeUserStatus1', params, true);
+    const res = await withUserRevocation(params.userId, () =>
+        request.get<any>('/admin/user/changeUserStatus', params, { authScope: 'admin' }));
     return res.data;
 };
 
 // 管理后台：修改用户赞赏信息
 export const changeUserAdmire = async (params: ChangeUserAdmireParams): Promise<any> => {
-    const res = await request.get<any>('/admin/user/changeUserAdmire', params, true);
+    const res = await request.get<any>('/admin/user/changeUserAdmire', params, { authScope: 'admin' });
     return res.data;
 };
 
 // 订阅/取消订阅专栏
 export const subscribe = async (params: { labelId: number; flag: boolean }): Promise<any> => {
-    const res = await request.post<any>('/behavior/subscribe', params, false);
+    const res = await request.post<any>('/behavior/subscribe', params, { authScope: 'web' });
     return res.data;
 };
 
 // 更新用户信息
 export const updateUserInfo = async (userData: UserBase): Promise<UserDetail> => {
-    const res = await request.post<UserDetail>('/user/updateUserInfo', userData);
+    const res = await request.post<UserDetail>('/user/updateUserInfo', userData, { authScope: 'web' });
     return res.data;
 };
 
 // 更新安全信息（手机号/邮箱/密码）
 export const updateSecretInfo = async (params: any, _flag?: boolean, _code?: boolean): Promise<any> => {
-    const res = await request.post('/user/updateSecretInfo', params, false, false);
+    const store = useAuthStore();
+    store.readStorage('web');
+    const userId = Number(params.flag) === 3 ? store.web.session?.user.id : undefined;
+    const res = await withUserRevocation(userId, () =>
+        request.post('/user/updateSecretInfo', params, { authScope: 'web' }, false));
     return res.data;
 };
 
 // 忘记密码重置密码
 export const updateForForgetPassword = async (params: any, _flag?: boolean, _code?: boolean): Promise<any> => {
-    const res = await request.post('/user/updateForForgetPassword', params, false, false);
+    const res = await request.post('/user/updateForForgetPassword', params, { authScope: 'anonymous' }, false);
     return res.data;
 };
 
 // 获取验证码
 export const getCode = async (url: string, params: any): Promise<void> => {
-    await request.get(url, params, false);
+    await request.get(url, params, { authScope: 'web' });
 };

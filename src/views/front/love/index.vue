@@ -405,7 +405,7 @@
                  destroy-on-close
                  center>
         <div>
-          <uploadPicture :prefix="'love/' + pictureType" @addPicture="addPicture" :maxSize="2"
+          <uploadPicture scope="web" :prefix="'love/' + pictureType" @addPicture="addPicture" :maxSize="2"
                          :maxNumber="1"></uploadPicture>
         </div>
       </el-dialog>
@@ -572,7 +572,7 @@ const submitLove = async () => {
   }
 
   try {
-    await familyApi.saveFamily(userLove)
+    await familyApi.saveFamily(userLove, 'web')
     ElMessage({
       type: 'success',
       message: '提交成功，待管理员审核！'
@@ -606,7 +606,7 @@ const addFamily = async () => {
   }
 
   try {
-    const res = await familyApi.getFamily(userStore.currentUser.id)
+    const res = await familyApi.getFamily(userStore.currentUser.id, 'web')
     if (!$common.isEmpty(res)) {
       Object.assign(userLove, res)
     }

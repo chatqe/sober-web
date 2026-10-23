@@ -12,10 +12,7 @@ export interface QiniuTokenParams {
 }
 
 // 七牛云上传Token响应数据
-export interface QiniuTokenResponse {
-  uptoken: string;
-  [key: string]: any;
-}
+export type QiniuTokenResponse = import('../generated/qiniu').GetUpTokenResult;
 
 // 七牛云文件信息
 export interface QiniuFileInfo {

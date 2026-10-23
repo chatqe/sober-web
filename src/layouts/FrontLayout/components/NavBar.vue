@@ -168,7 +168,7 @@ const userStore = useUserStore()
 const scrollStore = useScrollStore()
 const sortInfoStore = useSortInfoStore()
 
-const adminLogin = computed(() => authStore.isAdmin)
+const adminLogin = computed(() => authStore.webCanManage)
 const mobile = computed(() => uiStore.mobile)
 
 const hoverEnter = ref(false)
@@ -205,16 +205,16 @@ function navigate(to: RouteLocationRaw): void {
 }
 
 function goAdmin(data: { path: string }): void {
-  window.open(`${window.location.origin}${data.path}`)
+  if (authStore.webCanManage) window.open(`${window.location.origin}${data.path}`, '_blank', 'noopener')
 }
 
 async function handleLogout(): Promise<void> {
   try {
-    await authApi.logout()
-    userStore.loadCurrentUser({})
-    localStorage.removeItem('userToken')
-    ElMessage.success('退出成功')
-    await router.push({ path: '/' })
+    await authApi.logout('web')
+    if (!authStore.userToken) {
+      ElMessage.success('退出成功')
+      await router.push({ path: '/' })
+    }
   } catch (error: any) {
     console.error('[logout error]', error)
     ElMessage.error(error?.message || '退出失败')

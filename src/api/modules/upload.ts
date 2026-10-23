@@ -6,10 +6,15 @@
  */
 
 import request from '@/utils/request';
+import type { SessionScope, SessionSnapshot } from '@/auth/types';
+import { CanceledError } from 'axios';
+import { useAuthStore } from '@/stores/modules/auth';
+import { ElMessage } from 'element-plus';
+import type { FileCreateReqVO } from '@/types/modules/fileCreateReqVO';
+import type { FileRespVO } from '@/types/modules/fileRespVO';
 import type {
   QiniuTokenResponse,
   UploadOptions,
-  ResourceInfo,
   UploadResponse
 } from '../types';
 
@@ -22,52 +27,98 @@ import type {
 /**
  * 获取七牛云上传token
  * @param {string} key - 文件key
- * @param {boolean} isAdmin - 是否为管理员
+ * @param {SessionScope} scope - 当前上传使用的会话域
  * @returns {Promise<QiniuTokenResponse>} - 返回上传token
  */
-export const getUpToken = async (key: string, isAdmin: boolean = false): Promise<QiniuTokenResponse> => {
-    try {
-        // 使用现有的request.get方法，传递正确的params对象
-        const res = await request.get<QiniuTokenResponse>('/qiniu/getUpToken', {key}, isAdmin);
-
-        // 检查响应格式
-        if (res && res.code === 200) {
-            return res.data;
-        } else if (res && res.code !== 200) {
-            throw new Error(res.msg || '获取上传token失败');
-        } else {
-            throw new Error('服务异常！');
-        }
-    } catch (error) {
-        console.error('获取七牛云上传token失败:', error);
-        throw error;
-    }
+export const getUpToken = async (key: string, scope: SessionScope): Promise<QiniuTokenResponse> => {
+    const res = await request.get<QiniuTokenResponse>('/qiniu/getUpToken', {key}, { authScope: scope });
+    return res.data;
 };
 
 /**
  * 上传文件到本地存储
  * @param {FormData} formData - 表单数据
- * @param {boolean} isAdmin - 是否为管理员
+ * @param {SessionScope} scope - 当前上传使用的会话域
  * @param {UploadOptions} options - 上传选项
  * @returns {Promise<UploadResponse>} - 返回上传结果
  */
-export const uploadFile = async (formData: FormData, isAdmin: boolean = false, options: UploadOptions = {}): Promise<UploadResponse> => {
-    const res = await request.upload<UploadResponse>('/resource/upload', formData, isAdmin, options);
+export const uploadFile = async (formData: FormData, scope: SessionScope, options: UploadOptions = {}): Promise<UploadResponse> => {
+    const auth = useAuthStore();
+    auth.readStorage(scope);
+    if (scope !== 'admin' || !auth.adminIsOwner) throw new Error('本地上传仅支持已验证的站长后台会话');
+    const res = await request.upload<UploadResponse>('/file/admin/upload', formData, { authScope: scope }, options);
     return res.data;
 };
 
 /**
  * 保存资源信息
- * @param {ResourceInfo} resource - 资源信息
- * @param {boolean} isAdmin - 是否为管理员
- * @returns {Promise<ResourceInfo>} - 返回保存结果
+ * @param {FileCreateReqVO} resource - 使用实体同名字段的资源信息
+ * @param {SessionScope} scope - 当前上传使用的会话域
+ * @returns {Promise<FileRespVO>} - 返回保存结果
  */
-export const saveResource = async (resource: ResourceInfo, isAdmin: boolean = false): Promise<ResourceInfo> => {
-    const res = await request.post<ResourceInfo>('/resource/saveResource', resource, isAdmin);
+export const saveResource = async (resource: FileCreateReqVO, scope: SessionScope): Promise<FileRespVO> => {
+    const auth = useAuthStore();
+    auth.readStorage(scope);
+    if (scope !== 'admin' || !auth.adminIsOwner) throw new Error('资源登记仅支持已验证的站长后台会话');
+    const res = await request.post<FileRespVO>('/file/admin/save', resource, { authScope: scope });
     return res.data;
 };
 
+export interface MediaUploadResult { url: string; snapshot: SessionSnapshot }
+
+/** 上传链始终绑定发起时的身份，异步步骤之间不允许切换账号。 */
+export async function uploadMedia(file: File, scope: SessionScope, prefix: string,
+    storeType: string, qiniuUrl: string, qiniuDownload: string,
+    options: UploadOptions = {}): Promise<MediaUploadResult> {
+    const auth = useAuthStore();
+    const snapshot = auth.snapshot(scope);
+    const session = auth.state(scope);
+    if (session.status !== 'verified') throw new Error('请先登录并验证当前身份');
+    const user = session.session!.user;
+    const check = () => {
+        if (!auth.matches(snapshot)) throw new CanceledError('上传期间会话已变更');
+    };
+    const suffix = file.name.includes('.') ? file.name.slice(file.name.lastIndexOf('.')) : '';
+    const key = `${prefix}/${user.username.replace(/[^a-zA-Z]/g, '')}${user.id}${Date.now()}${Math.floor(Math.random() * 1000)}${suffix}`;
+    const data = new FormData();
+    data.append('file', file);
+    data.append('key', key);
+    let url: string;
+    if (storeType === 'local') {
+        data.append('originalName', file.name);
+        data.append('relativePath', key);
+        data.append('type', prefix);
+        data.append('storeType', storeType);
+        url = await uploadFile(data, scope, options);
+    } else if (storeType === 'qiniu') {
+        const token = await getUpToken(key, scope);
+        check();
+        data.append('token', token);
+        const result = await request.uploadQiniu<{ key: string }>(qiniuUrl, data);
+        check();
+        if (!result?.key) throw new Error('上传服务未返回文件路径');
+        const cdnDomain = qiniuDownload ? qiniuDownload.replace(/\/+$/, '') + '/' : '';
+        url = cdnDomain + result.key.replace(/^\/+/, '');
+        // 资源登记维持站长权限，WEB 和管理员不借用另一端身份。
+        if (scope === 'admin' && user.userType === 0) {
+            try {
+                await saveResource({ originalName: file.name, storagePath: result.key,
+                    fileSize: file.size, mimeType: file.type || 'application/octet-stream',
+                    thirdPartyName: 3, cdnDomain }, scope);
+            } catch (error) {
+                check();
+                ElMessage.warning('文件已上传，但资源登记失败');
+            }
+        }
+    } else {
+        throw new Error('未配置可用的上传方式');
+    }
+    check();
+    return { url, snapshot };
+}
+
 export default {
+    uploadMedia,
     getUpToken,
     uploadFile,
     saveResource

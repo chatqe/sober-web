@@ -6,6 +6,7 @@
  */
 
 import request from '@/utils/request';
+import type { SessionScope } from '@/auth/types';
 import type {
   QiniuTokenResponse,
   QiniuFileInfo,
@@ -20,8 +21,8 @@ import type {
  * @param {string} key - 文件键名
  * @returns {Promise<QiniuTokenResponse>}
  */
-export const getUpToken = async (key: string): Promise<QiniuTokenResponse> => {
-    const res = await request.get<QiniuTokenResponse>('/qiniu/getUpToken', {key});
+export const getUpToken = async (key: string, scope: SessionScope): Promise<QiniuTokenResponse> => {
+    const res = await request.get<QiniuTokenResponse>('/qiniu/getUpToken', {key}, { authScope: scope });
     return res.data;
 };
 
@@ -35,6 +36,5 @@ export const getUpToken = async (key: string): Promise<QiniuTokenResponse> => {
  * @returns {Promise<any>}
  */
 export const uploadQiniu = async (qiniuUrl: string, formData: FormData): Promise<any> => {
-    const res = await request.post<any>(qiniuUrl, formData, false, true);
-    return res.data;
+    return request.uploadQiniu(qiniuUrl, formData);
 };

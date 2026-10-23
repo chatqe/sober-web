@@ -109,7 +109,7 @@ const userStore = useUserStore()
 const tabStore = useAdminTabsStore()
 const uiStore = useUiStore()
 
-const currentAdmin = userStore.currentAdmin as AdminUser
+const currentAdmin = computed(() => userStore.currentAdmin)
 const currentTabTitle = computed(
   () => tabStore.tabs.find(t => t.path === route.path)?.title || '工作台'
 )
@@ -147,13 +147,11 @@ const toggleSidebar = (): void => {
 
 const logout = async (): Promise<void> => {
   try {
-    await authApi.logout()
+    await authApi.logout('admin')
   } catch (error: any) {
     ElMessage.error(error.message)
   }
-  userStore.loadCurrentAdmin({ avatar: '', isAdmin: false })
-  authStore.clearAdminToken()
-  await router.push({ path: '/' })
+  if (!authStore.adminToken) await router.replace({ path: '/verify' })
 }
 </script>
 

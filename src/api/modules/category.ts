@@ -11,15 +11,15 @@ const _tagApi = getTag()
  * 获取公开分类列表（启用且展示，含导航栏与普通分类）
  */
 export const listCategories = async (): Promise<CategoryWebVO[]> => {
-    const res = await request.get<CategoryWebVO[]>('/category/list')
+    const res = await request.get<CategoryWebVO[]>('/category/list', {}, { authScope: 'anonymous' })
     return res.data ?? []
 }
 // dict
-export const dict = () => _categoryApi.dict1()
+export const dict = () => _categoryApi.dict1({ authScope: 'anonymous' })
 // subscribe
-export const subscribeCategory = (params: import('../../types/modules/subscribe1Params').Subscribe1Params) => _categoryApi.subscribe1(params)
+export const subscribeCategory = (params: import('../../types/modules/subscribe1Params').Subscribe1Params) => _categoryApi.subscribe1(params, { authScope: 'web' })
 // listNavBar
-export const listNavBar = () => _categoryApi.listNavBar()
+export const listNavBar = () => _categoryApi.listNavBar({ authScope: 'anonymous' })
 
 /**
  * 获取分类和标签列表
@@ -27,8 +27,8 @@ export const listNavBar = () => _categoryApi.listNavBar()
  */
 export const getSortAndLabel = async (): Promise<SortAndLabelResponse> => {
     const [sortRes, labelRes] = await Promise.all([
-        _categoryApi.dict1(),
-        _tagApi.dict()
+        _categoryApi.dict1({ authScope: 'anonymous' }),
+        _tagApi.dict({ authScope: 'anonymous' })
     ]);
     const sorts: CategoryInfo[] = (sortRes || []).map((item: any) => ({
         id: Number(item.value),

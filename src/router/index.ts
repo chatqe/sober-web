@@ -1,10 +1,14 @@
 import {createRouter, createWebHistory} from 'vue-router'
 import type {RouteLocationNormalized, RouteRecordRaw} from 'vue-router'
 import {useAuthStore} from "@/stores";
+import {ensureSession} from '@/auth/sessionActions'
+import {ADMIN_ROLES, adminHome, canAccessAdmin, safeAdminRedirect} from '@/auth/navigation'
+import type {Role} from '@/auth/types'
 
 // 定义路由元信息接口
 interface RouteMeta {
     requiresAuth?: boolean
+    roles?: readonly Role[]
     gradDir?: 'to top' | 'to bottom'
     visible?: boolean
 }
@@ -100,7 +104,6 @@ const routes: AppRouteRecordRaw[] = [
     },
     {
         path: '/admin',
-        redirect: '/admin/main',
         meta: {requiresAuth: true},
         component: () => import('../layouts/AdminLayout/index.vue'),
         children: [
@@ -171,6 +174,10 @@ const routes: AppRouteRecordRaw[] = [
     }
 ]
 
+for (const child of routes.find(route => route.path === '/admin')!.children!) {
+    child.meta = { ...child.meta, roles: ADMIN_ROLES[`/admin/${child.path}`] }
+}
+
 const router = createRouter({
     history: createWebHistory(), // 替代 mode: 'history'
     routes,
@@ -183,21 +190,29 @@ const router = createRouter({
 })
 
 // 全局前置守卫 注意：Vue Router 4 中，通过 return 来控制导航
-router.beforeEach((to: RouteLocationNormalized, from: RouteLocationNormalized) => {
+router.beforeEach(async (to: RouteLocationNormalized) => {
+    const auth = useAuthStore()
     if (to.matched.some(record => record.meta?.requiresAuth)) {
-        const authStore = useAuthStore();
-        if (!Boolean(authStore.adminToken)) {
-            return {
-                path: '/verify',
-                query: {redirect: to.fullPath}
-            }
-
-        } else {
-            return true;
+        const verified = await ensureSession('admin', true)
+        // 恢复完成后到守卫继续执行前，可能已经退出或收到其他标签页的变更。
+        auth.readStorage('admin')
+        if (!verified || auth.admin.status !== 'verified' || !auth.admin.session) {
+            return { path: '/verify', query: { redirect: to.fullPath } }
         }
-    } else {
-        return true;
+        const role = auth.admin.session.user.userType
+        if (to.path === '/admin' || !canAccessAdmin(to.path, role)) return adminHome(role)
+        return true
     }
+    if (to.path === '/verify') {
+        const verified = await ensureSession('admin')
+        auth.readStorage('admin')
+        if (verified && auth.admin.status === 'verified' && auth.admin.session) {
+            return safeAdminRedirect(to.query.redirect, auth.admin.session.user.userType)
+        }
+        return true
+    }
+    await ensureSession('web')
+    return true
 })
 
 export default router

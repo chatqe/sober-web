@@ -20,19 +20,19 @@ const webTag = getTag();
 export const adminApi = {
   // 分类 CRUD
   getCategoryPage: (params?: { keyword?: string; type?: number; status?: number; pageNum?: number; pageSize?: number }) =>
-    adminCategory.pageList3(params),
-  getCategoryDetail: (id: number) => adminCategory.getDetail4(id),
-  getCategoryDict: () => webCategory.dict1(),
-  saveCategory: (dto: CategorySaveReqDTO) => adminCategory.save6(dto),
-  updateCategory: (id: number, dto: CategorySaveReqDTO) => adminCategory.update3(id, dto),
-  deleteCategory: (id: number) => adminCategory.delete6(id),
+    adminCategory.pageList3(params, { authScope: 'admin' }),
+  getCategoryDetail: (id: number) => adminCategory.getDetail4(id, { authScope: 'admin' }),
+  getCategoryDict: () => webCategory.dict1({ authScope: 'anonymous' }),
+  saveCategory: (dto: CategorySaveReqDTO) => adminCategory.save6(dto, { authScope: 'admin' }),
+  updateCategory: (id: number, dto: CategorySaveReqDTO) => adminCategory.update3(id, dto, { authScope: 'admin' }),
+  deleteCategory: (id: number) => adminCategory.delete6(id, { authScope: 'admin' }),
 
   // 标签 CRUD
   getTagPage: (params?: { categoryId?: number; keyword?: string; pageNum?: number; pageSize?: number }) =>
-    adminTag.pageList1(params),
-  getTagDetail: (id: number) => adminTag.getDetail2(id),
-  getTagDict: () => webTag.dict(),
-  saveTag: (dto: TagSaveReqDTO) => adminTag.save3(dto),
-  updateTag: (id: number, dto: TagSaveReqDTO) => adminTag.update1(id, dto),
-  deleteTag: (id: number) => adminTag.delete3(id),
+    adminTag.pageList1(params, { authScope: 'admin' }),
+  getTagDetail: (id: number) => adminTag.getDetail2(id, { authScope: 'admin' }),
+  getTagDict: () => webTag.dict({ authScope: 'anonymous' }),
+  saveTag: (dto: TagSaveReqDTO) => adminTag.save3(dto, { authScope: 'admin' }),
+  updateTag: (id: number, dto: TagSaveReqDTO) => adminTag.update1(id, dto, { authScope: 'admin' }),
+  deleteTag: (id: number) => adminTag.delete3(id, { authScope: 'admin' }),
 };

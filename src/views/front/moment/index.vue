@@ -15,7 +15,7 @@
           />
           <div class="profile-info">
             <div class="profile-name">
-              <span>{{ userStore.currentUser?.nickname || '匿名' }}</span>
+              <span>{{ userStore.currentUser?.username || '匿名' }}</span>
               <span class="profile-badge">随笔作者</span>
             </div>
             <div class="profile-stats">

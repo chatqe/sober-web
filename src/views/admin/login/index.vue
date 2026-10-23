@@ -15,7 +15,7 @@
         </el-input>
       </div>
       <div class="form-item">
-        <el-button type="primary" class="login-btn" @click="login">登录</el-button>
+        <el-button type="primary" class="login-btn" :loading="submitting" @click="login">登录</el-button>
       </div>
     </div>
   </div>
@@ -27,7 +27,9 @@ import { useRoute } from 'vue-router'
 import router from '@/router'
 import { ElMessage } from 'element-plus'
 import { User, Lock } from '@element-plus/icons-vue'
-import { useAuthStore, useUserStore, useWebInfoStore } from '@/stores'
+import { useWebInfoStore } from '@/stores'
+import { safeAdminRedirect } from '@/auth/navigation'
+import { isCancel } from 'axios'
 import { authApi } from '@/api/modules'
 
 interface CommonUtils {
@@ -40,39 +42,33 @@ interface AppConstants {
 
 const $constant = inject<AppConstants>('$constant')!
 const $common = inject<CommonUtils>('$common')!
-const userStore = useUserStore()
-const authStore = useAuthStore()
 const webInfoStore = useWebInfoStore()
 const route = useRoute()
 
 const account = ref<string>('')
 const password = ref<string>('')
-const redirect = computed(() => (route.query.redirect as string) || '/admin/main')
+const submitting = ref(false)
 const webInfoAvatar = computed(() => webInfoStore.webInfo?.avatar || '')
 
 const login = async () => {
+  if (submitting.value) return
   if ($common.isEmpty(account.value) || $common.isEmpty(password.value)) {
     ElMessage.error('请输入账号或密码！')
     return
   }
+  submitting.value = true
   try {
-    const user = {
+    const session = await authApi.login({
       account: account.value.trim(),
       password: $common.encrypt(password.value.trim()),
-      isAdmin: true
-    }
-    const res: any = await authApi.login(user)
-    if (!res || $common.isEmpty(res.accessToken)) { ElMessage.error('登录失败，无返回数据'); return }
-    authStore.setUserToken(res.accessToken)
-    authStore.setAdminToken(res.accessToken)
-    authStore.setIsAdmin(true)
-    userStore.loadCurrentUser(res)
-    userStore.loadCurrentAdmin({ avatar: res.avatar || '', isAdmin: res.isAdmin || false, ...res } as any)
+    }, 'admin')
     account.value = ''
     password.value = ''
-    router.push({ path: redirect.value })
+    await router.replace(safeAdminRedirect(route.query.redirect, session.user.userType))
   } catch (error: any) {
-    ElMessage.error(error.message || '登录失败')
+    if (!isCancel(error)) ElMessage.error(error.message || '登录失败')
+  } finally {
+    submitting.value = false
   }
 }
 </script>

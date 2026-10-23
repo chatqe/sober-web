@@ -45,11 +45,6 @@ export type {
 } from './article';
 
 // 认证类型：保留 auth.ts，user.ts 中重复的 LoginParams/LoginResponse/UserInfo/CaptchaParams 跳过
-export type {
-  RefreshTokenParams,
-  RefreshTokenResponse,
-} from './auth';
-
 // 认证/用户共用的基础类型（auth.ts 和 user.ts 均有导出，通过 barrel 统一出口）
 export type {
   LoginParams,

@@ -12,10 +12,7 @@ export interface QiniuTokenParams {
 }
 
 // 七牛云上传token响应数据
-export interface QiniuTokenResponse {
-  uptoken: string;
-  [key: string]: any;
-}
+export type QiniuTokenResponse = string;
 
 // 上传选项接口
 export interface UploadOptions {
@@ -34,7 +31,4 @@ export interface ResourceInfo {
 }
 
 // 资源上传响应
-export interface UploadResponse {
-  url: string;
-  [key: string]: any;
-}
+export type UploadResponse = string;

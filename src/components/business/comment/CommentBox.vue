@@ -44,7 +44,7 @@
                destroy-on-close
                center>
       <div>
-        <uploadPicture :prefix="'commentPicture'" @addPicture="addPicture" :maxSize="2"
+        <uploadPicture scope="web" :prefix="'commentPicture'" @addPicture="addPicture" :maxSize="2"
                        :maxNumber="1"></uploadPicture>
       </div>
     </el-dialog>

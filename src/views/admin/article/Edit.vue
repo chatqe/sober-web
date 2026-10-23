@@ -61,7 +61,7 @@
                     :src="article.articleCover"
                     fit="cover"></el-image>
         </div>
-        <uploadPicture :isAdmin="true" :prefix="'articleCover'" style="margin-top: 10px" @addPicture="addArticleCover"
+        <uploadPicture scope="admin" :prefix="'articleCover'" style="margin-top: 10px" @addPicture="addArticleCover"
                        :maxSize="8"
                        :maxNumber="1"></uploadPicture>
       </el-form-item>
@@ -99,8 +99,10 @@ import { ref, reactive, onMounted, watch, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Document } from '@element-plus/icons-vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useUserStore } from '@/stores'
-import { commonApi, articleApi, categoryApi } from '@/api/index.js'
+import { useUserStore, useAuthStore } from '@/stores'
+import { uploadApi, articleApi, categoryApi } from '@/api/index.js'
+import { isCancel } from 'axios'
+import { onBeforeUnmount } from 'vue'
 
 // 组件导入
 import uploadPicture from '../../../components/media/UploadPicture.vue'
@@ -109,6 +111,9 @@ import 'md-editor-v3/lib/style.css'
 
 // 使用store
 const userStore = useUserStore()
+const auth = useAuthStore()
+let disposed = false
+onBeforeUnmount(() => { disposed = true })
 
 // 路由相关
 const route = useRoute()
@@ -175,59 +180,13 @@ watch(() => article.sortId, (newVal, oldVal) => {
 
 // 图片添加处理
 const imgAdd = async (file, insertImage) => {
-  let suffix = "";
-  if (file.name.lastIndexOf('.') !== -1) {
-    suffix = file.name.substring(file.name.lastIndexOf('.'));
-  }
-
-  // 获取用户信息
-  const currentAdmin = userStore.currentAdmin
-  let key = "articlePicture" + "/" + currentAdmin.username.replace(/[^a-zA-Z]/g, '') + currentAdmin.id + new Date().getTime() + Math.floor(Math.random() * 1000) + suffix;
-
-  let storeType = localStorage.getItem("defaultStoreType");
-
-  let fd = new FormData();
-  fd.append("file", file);
-  fd.append("originalName", file.name);
-  fd.append("key", key);
-  fd.append("relativePath", key);
-  fd.append("type", "articlePicture");
-  fd.append("storeType", storeType);
-
   try {
-    if (storeType === "local") {
-      const res = await articleApi.uploadFile(fd);
-      if (res.data) {
-        // 使用md-editor-v3的insertImage回调函数插入图片
-        insertImage(res.data);
-      }
-    } else if (storeType === "qiniu") {
-      const res = await articleApi.getUpToken(fd.get("key"));
-      if (res.data) {
-        fd.append("token", res.data);
-        const uploadRes = await commonApi.uploadQiniu({ qiniuUrl: import.meta.env.VITE_QINIU_URL, formData: fd });
-        if (uploadRes.key) {
-          let url = `${import.meta.env.VITE_QINIU_DOWNLOAD}${uploadRes.key}`;
-          let fileObj = fd.get("file");
-          await articleApi.saveResource({
-            type: "articlePicture",
-            url: url,
-            size: fileObj.size,
-            fileType: fileObj.type,
-            fileName: fileObj.name,
-            storeType: "qiniu"
-          });
-          // 使用md-editor-v3的insertImage回调函数插入图片
-          insertImage(url);
-        }
-      }
-    }
+    const result = await uploadApi.uploadMedia(file, 'admin', 'articlePicture',
+      localStorage.getItem('defaultStoreType'), import.meta.env.VITE_QINIU_URL,
+      import.meta.env.VITE_QINIU_DOWNLOAD);
+    if (!disposed && auth.matches(result.snapshot)) insertImage(result.url);
   } catch (error) {
-    ElMessage({
-      message: error.message || '上传失败',
-      type: "error"
-    });
-    // 上传失败时返回false
+    if (!disposed && !isCancel(error)) ElMessage.error(error.message || '上传失败');
     return false;
   }
 }

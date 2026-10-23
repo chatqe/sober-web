@@ -1,0 +1,422 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import axios, { AxiosError } from 'axios'
+import type { InternalAxiosRequestConfig } from 'axios'
+import { useAuthStore } from '@/stores/modules/auth'
+import { SESSION_KEYS } from './types'
+import type { AuthSession, Role, SessionScope } from './types'
+import { adminHome, canAccessAdmin, safeAdminRedirect } from './navigation'
+import { ensureSession, loginSession, logoutSession } from './sessionActions'
+import request from '@/utils/request'
+import { handleResponse } from '@/api/client/responseHandler'
+import { uploadMedia } from '@/api/modules/upload'
+import { installSessionLifecycle } from './lifecycle'
+import { useAdminTabsStore } from '@/stores/modules/adminTabs'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { nextTick } from 'vue'
+import router from '@/router'
+import { updateSecretInfo, changeUserStatus } from '@/api/modules/user'
+
+vi.mock('@/layouts/AdminLayout/index.vue', () => ({ default: { render: () => null } }))
+vi.mock('@/views/admin/dashboard/index.vue', () => ({ default: { render: () => null } }))
+vi.mock('@/views/admin/article/List.vue', () => ({ default: { render: () => null } }))
+vi.mock('@/views/admin/login/index.vue', () => ({ default: { render: () => null } }))
+
+const { transport } = vi.hoisted(() => ({ transport: vi.fn() }))
+vi.mock('element-plus', () => ({ ElMessage: { error: vi.fn(), warning: vi.fn() } }))
+vi.mock('axios', async importOriginal => {
+  const actual = await importOriginal<typeof import('axios')>()
+  return { ...actual, default: Object.assign(actual.default, {
+    create: ((create) => (config: any) => create({ ...config, adapter: transport }))(actual.default.create),
+  }) }
+})
+
+function session(scope: SessionScope, id: number, role: Role, marker: string): AuthSession {
+  return { accessToken: marker.repeat(64), sessionId: `${scope}-${marker}`, sessionType: scope === 'web' ? 'WEB' : 'ADMIN',
+    issuedAt: 1000, idleExpiresAt: 2000, absoluteExpiresAt: 3000,
+    user: { id, username: `${scope}User`, userType: role } }
+}
+function response(config: InternalAxiosRequestConfig, data: unknown, code = 200) {
+  return { data: { code, data }, status: 200, statusText: 'OK', headers: {}, config }
+}
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>(accept => { resolve = accept })
+  return { promise, resolve }
+}
+function both() {
+  const auth = useAuthStore()
+  auth.accept('web', session('web', 11, 2, 'w'))
+  auth.accept('admin', session('admin', 22, 0, 'a'))
+  return auth
+}
+
+beforeEach(() => {
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  localStorage.clear()
+  setActivePinia(createPinia())
+  transport.mockReset()
+  transport.mockImplementation(async config => response(config, null))
+  axios.defaults.adapter = transport
+})
+
+describe('独立状态与角色边界', () => {
+  it('不同账号共存，ADMIN 身份不能显示 WEB 后台入口', () => {
+    const auth = both()
+    expect(auth.web.session?.user.id).toBe(11)
+    expect(auth.admin.session?.user.id).toBe(22)
+    expect(auth.webCanManage).toBe(false)
+    expect(auth.adminIsOwner).toBe(true)
+    expect(JSON.parse(localStorage.getItem(SESSION_KEYS.web)!)).toEqual({ token: 'w'.repeat(64) })
+    auth.clear('admin')
+    expect(auth.web.status).toBe('verified')
+  })
+  it.each([0, 1, 2] as Role[])('WEB 角色 %s 入口仅由已验证会话决定', role => {
+    const auth = useAuthStore()
+    auth.accept('web', session('web', 11, role, 'w'))
+    expect(auth.webCanManage).toBe(role !== 2)
+    auth.web.status = 'unknown'
+    expect(auth.webCanManage).toBe(false)
+  })
+  it('持久化 profile 不作为身份，旧单会话被移除', () => {
+    localStorage.setItem('authorization', JSON.stringify({ isAdmin: true }))
+    localStorage.setItem(SESSION_KEYS.web, JSON.stringify({ token: 'w'.repeat(64), user: { userType: 0 } }))
+    const auth = useAuthStore()
+    auth.initialize()
+    expect(auth.web.status).toBe('unknown')
+    expect(auth.web.session).toBeNull()
+    expect(auth.webCanManage).toBe(false)
+    expect(localStorage.getItem('authorization')).toBeNull()
+  })
+  it('拒绝 ADMIN 普通用户和跨域响应，不改写现有身份', () => {
+    const auth = both()
+    expect(() => auth.accept('admin', session('admin', 33, 2, 'x'))).toThrow()
+    expect(() => auth.accept('admin', session('web', 33, 0, 'x'))).toThrow()
+    expect(auth.admin.session?.user.id).toBe(22)
+  })
+  it('storage 事件处理前也能拒绝旧快照', () => {
+    const auth = both()
+    const old = auth.snapshot('web')
+    localStorage.setItem(SESSION_KEYS.web, JSON.stringify({ token: 'n'.repeat(64) }))
+    expect(auth.clear('web', old)).toBe(false)
+    expect(auth.web.token).toBe('n'.repeat(64))
+    expect(auth.web.status).toBe('unknown')
+    expect(auth.admin.token).toBe('a'.repeat(64))
+  })
+  it('普通资料更新不能覆盖角色或混入密码', () => {
+    const auth = both()
+    auth.updateProfile('web', { id: 11, username: 'new', userType: 0, password: 'not-a-real-secret' } as any)
+    expect(auth.web.session?.user.username).toBe('new')
+    expect(auth.webCanManage).toBe(false)
+    expect(auth.web.session?.user).not.toHaveProperty('password')
+  })
+  it('角色首页、权限白名单与安全回跳一致', () => {
+    expect(adminHome(0)).toBe('/admin/main')
+    expect(adminHome(1)).toBe('/admin/article/list')
+    expect(canAccessAdmin('/admin/main', 1)).toBe(false)
+    expect(canAccessAdmin('/admin/article/list', 2)).toBe(false)
+    expect(safeAdminRedirect('/admin/article/edit?id=5', 1)).toBe('/admin/article/edit?id=5')
+    for (const path of ['//evil.invalid', 'https://evil.invalid', '/admin/main', '/admin/../verify', '/admin\\main', ['/admin/article/list']]) {
+      expect(safeAdminRedirect(path, 1)).toBe('/admin/article/list')
+    }
+  })
+})
+
+describe('请求凭据与响应隔离', () => {
+  it('默认匿名，显式域发对应凭据，缺少 WEB 不回退 ADMIN', async () => {
+    const auth = both()
+    await request.get('/public', {}, { headers: { Authorization: 'injected' } })
+    await request.get('/web', {}, { authScope: 'web' })
+    await handleResponse({ url: '/admin', authScope: 'admin' })
+    auth.clear('web')
+    await request.get('/web', {}, { authScope: 'web' })
+    expect(transport.mock.calls.map(([c]) => c.headers.get('Authorization')))
+      .toEqual([undefined, 'w'.repeat(64), 'a'.repeat(64), undefined])
+  })
+  it.each(['web', 'admin'] as SessionScope[])('%s 401 只清对应端', async scope => {
+    const auth = both()
+    transport.mockImplementationOnce(async config => { throw new AxiosError('unauthorized', 'ERR_BAD_REQUEST', config, null,
+      { ...response(config, null, 401), status: 401 }) })
+    await expect(request.get('/private', {}, { authScope: scope, silent: true })).rejects.toMatchObject({ status: 401 })
+    expect(auth.state(scope).token).toBe('')
+    expect(auth.state(scope === 'web' ? 'admin' : 'web').status).toBe('verified')
+  })
+  it.each([300, 401])('旧业务认证码 %s 保持分域清理', async code => {
+    const auth = both()
+    transport.mockImplementationOnce(async config => response(config, null, code))
+    await expect(request.get('/web', {}, { authScope: 'web', silent: true })).rejects.toMatchObject({ status: code })
+    expect(auth.web.token).toBe('')
+    expect(auth.admin.token).toBe('a'.repeat(64))
+  })
+  it('403 不退出，网络错误不删凭据', async () => {
+    const auth = both()
+    transport.mockImplementationOnce(async config => { throw new AxiosError('forbidden', 'ERR_BAD_REQUEST', config, null,
+      { ...response(config, null, 403), status: 403 }) })
+    await expect(request.get('/private', {}, { authScope: 'admin', silent: true })).rejects.toMatchObject({ status: 403 })
+    transport.mockImplementationOnce(async config => { throw new AxiosError('offline', 'ERR_NETWORK', config) })
+    await expect(request.get('/private', {}, { authScope: 'admin', silent: true })).rejects.toThrow()
+    expect(auth.admin.token).toBe('a'.repeat(64))
+  })
+  it.each([200, 401])('旧响应 %s 不能覆盖/清除新登录', async code => {
+    const auth = both()
+    const gate = deferred<void>()
+    transport.mockImplementationOnce(async config => { await gate.promise; return response(config, { old: true }, code) })
+    const promise = request.get('/private', {}, { authScope: 'web' })
+    expect(transport.mock.calls[0][0].headers.get('Authorization')).toBe('w'.repeat(64))
+    auth.accept('web', session('web', 33, 1, 'n'))
+    gate.resolve()
+    await expect(promise).rejects.toMatchObject({ code: 'ERR_CANCELED' })
+    expect(auth.web.session?.user.id).toBe(33)
+  })
+  it('两套客户端保留 R 信封/解包契约，第三方上传不携带博客 token', async () => {
+    both()
+    transport.mockImplementation(async config => response(config, { id: 5 }))
+    expect(await request.get('/one')).toMatchObject({ code: 200, data: { id: 5 } })
+    expect(await handleResponse({ url: '/two' })).toEqual({ id: 5 })
+    transport.mockImplementationOnce(async config => ({ ...response(config, null), data: { key: 'image.png' } }))
+    expect(await request.uploadQiniu('https://upload.example.invalid', new FormData())).toEqual({ key: 'image.png' })
+    expect(transport.mock.calls.at(-1)![0].headers.get('Authorization')).toBeUndefined()
+  })
+})
+
+describe('登录、退出与被动恢复', () => {
+  it('ADMIN 登录失败不改写已有两端身份', async () => {
+    const auth = both()
+    transport.mockImplementationOnce(async config => response(config, null, 401))
+    await expect(loginSession('admin', { account: 'x', password: 'invalid' })).rejects.toThrow()
+    expect(auth.admin.session?.user.id).toBe(22)
+    expect(auth.web.session?.user.id).toBe(11)
+    expect(transport.mock.calls[0][0].headers.get('Authorization')).toBeUndefined()
+  })
+  it('新登录只撤销当前端被替换会话', async () => {
+    const auth = both()
+    transport.mockImplementationOnce(async config => response(config, session('admin', 33, 1, 'n')))
+    await loginSession('admin', { account: 'new', password: 'encrypted' })
+    expect(auth.web.session?.user.id).toBe(11)
+    expect(auth.admin.session?.user.id).toBe(33)
+    expect(transport.mock.calls[1][0].url).toContain('/admin/user/logout')
+    expect(transport.mock.calls[1][0].headers.get('Authorization')).toBe('a'.repeat(64))
+  })
+  it('过时登录撤销刚签发 token，不污染更新的身份', async () => {
+    const auth = both()
+    const gate = deferred<void>()
+    transport.mockImplementationOnce(async config => { await gate.promise; return response(config, session('web', 33, 1, 'x')) })
+    const login = loginSession('web', { account: 'old', password: 'encrypted' })
+    auth.accept('web', session('web', 44, 2, 'n'))
+    gate.resolve()
+    await expect(login).rejects.toMatchObject({ code: 'ERR_CANCELED' })
+    expect(auth.web.session?.user.id).toBe(44)
+    expect(transport.mock.calls[1][0].headers.get('Authorization')).toBe('x'.repeat(64))
+  })
+  it('退出先清本地，撤销失败仍保留另一端', async () => {
+    const auth = both()
+    transport.mockRejectedValueOnce(new Error('offline'))
+    const logout = logoutSession('web')
+    expect(auth.web.token).toBe('')
+    await expect(logout).rejects.toThrow('本地已退出')
+    expect(auth.admin.session?.user.id).toBe(22)
+  })
+  it('恢复去重且被动，不签发/替换 token', async () => {
+    const auth = both()
+    auth.admin.status = 'unknown'
+    transport.mockImplementationOnce(async config => response(config, { ...session('admin', 22, 0, 'a'), accessToken: undefined }))
+    const first = ensureSession('admin')
+    const second = ensureSession('admin')
+    expect(first).toBe(second)
+    expect(await first).toBe(true)
+    expect(transport).toHaveBeenCalledTimes(1)
+    expect(transport.mock.calls[0][0].headers.get('X-Session-Activity')).toBe('passive')
+    expect(auth.admin.token).toBe('a'.repeat(64))
+  })
+  it('恢复网络失败隐藏身份但保留凭据；后续可重试', async () => {
+    const auth = both()
+    transport.mockImplementationOnce(async config => { throw new AxiosError('offline', 'ERR_NETWORK', config) })
+    expect(await ensureSession('admin', true)).toBe(false)
+    expect(auth.admin.status).toBe('unavailable')
+    expect(auth.admin.session).toBeNull()
+    expect(auth.admin.token).toBe('a'.repeat(64))
+    transport.mockImplementationOnce(async config => response(config, session('admin', 22, 0, 'a')))
+    expect(await ensureSession('admin', true)).toBe(true)
+  })
+})
+
+describe('安全事件本地撤销', () => {
+  it('改密只清当前账号，不清另一端不同账号', async () => {
+    const auth = both()
+    await updateSecretInfo({ flag: 3 })
+    expect(auth.web.status).toBe('anonymous')
+    expect(auth.admin.session?.user.id).toBe(22)
+  })
+  it('同一用户的两端会话改密后同时清理', async () => {
+    const auth = both()
+    auth.accept('admin', session('admin', 11, 1, 'a'))
+    await updateSecretInfo({ flag: 3 })
+    expect(auth.web.status).toBe('anonymous')
+    expect(auth.admin.status).toBe('anonymous')
+  })
+  it('冻结目标账号时不清理期间成功登录的新 WEB 会话', async () => {
+    const auth = both()
+    const gate = deferred<void>()
+    transport.mockImplementationOnce(async config => { await gate.promise; return response(config, null) })
+    const mutation = changeUserStatus({ userId: 11, flag: false })
+    auth.accept('web', session('web', 33, 2, 'n'))
+    gate.resolve()
+    await mutation
+    expect(auth.web.session?.user.id).toBe(33)
+    expect(auth.admin.session?.user.id).toBe(22)
+  })
+})
+
+describe('实际路由守卫与跨标签页同步', () => {
+  it('WEB 站长不能替代 ADMIN 登录，ADMIN 编辑默认文章页且不能访问报表', async () => {
+    const auth = useAuthStore()
+    auth.accept('web', session('web', 11, 0, 'w'))
+    await router.push('/admin')
+    expect(router.currentRoute.value.path).toBe('/verify')
+    auth.accept('admin', session('admin', 22, 1, 'a'))
+    transport.mockImplementation(async config => response(config, session('admin', 22, 1, 'a')))
+    await router.push('/admin')
+    expect(router.currentRoute.value.path).toBe('/admin/article/list')
+    await router.push('/admin/main')
+    expect(router.currentRoute.value.path).toBe('/admin/article/list')
+    expect(transport.mock.calls.every(([config]) => config.url === '/admin/user/session')).toBe(true)
+    expect(auth.web.session?.user.id).toBe(11)
+  })
+  it.each([
+    ['/admin/main', 'local'], ['/admin/main', 'storage'],
+    ['/verify?redirect=/admin/main', 'local'], ['/verify?redirect=/admin/main', 'storage'],
+  ])('身份恢复完成与导航之间退出：%s / %s', async (target, source) => {
+    await router.push('/verify?case=before-race')
+    const auth = both()
+    auth.admin.status = 'unknown'
+    transport.mockImplementation(async config => response(config, session('admin', 22, 0, 'a')))
+    const restore = auth.restore.bind(auth)
+    const spy = vi.spyOn(auth, 'restore').mockImplementation((snapshot, result) => {
+      const accepted = restore(snapshot, result)
+      // 模拟恢复 Promise 已成功、守卫尚未继续执行的间隙发生退出。
+      queueMicrotask(() => source === 'local' ? auth.clear('admin') : localStorage.removeItem(SESSION_KEYS.admin))
+      return accepted
+    })
+    const removeErrorListener = router.onError(() => {})
+    try {
+      await expect(router.push(target)).resolves.toBeUndefined()
+      expect(router.currentRoute.value.path).toBe('/verify')
+      expect(auth.admin.session).toBeNull()
+      expect(auth.web.session?.user.id).toBe(11)
+    } finally {
+      spy.mockRestore()
+      removeErrorListener()
+    }
+  })
+  it('跨标签页切换 ADMIN，清除旧 tabs 并以被动请求恢复身份', async () => {
+    const auth = both()
+    const view = { render: () => null }
+    const isolated = createRouter({ history: createMemoryHistory(), routes: [
+      { path: '/admin/main', component: view, meta: { requiresAuth: true } },
+      { path: '/admin/article/list', component: view, meta: { requiresAuth: true } },
+      { path: '/verify', component: view },
+    ] })
+    await isolated.push('/admin/main')
+    const tabs = useAdminTabsStore()
+    tabs.initFromRoute(isolated.currentRoute.value)
+    const dispose = installSessionLifecycle(isolated)
+    try {
+      const gate = deferred<void>()
+      transport.mockImplementationOnce(async config => { await gate.promise; return response(config, session('admin', 33, 1, 'n')) })
+      localStorage.setItem(SESSION_KEYS.admin, JSON.stringify({ token: 'n'.repeat(64) }))
+      window.dispatchEvent(new StorageEvent('storage', { key: SESSION_KEYS.admin, storageArea: localStorage }))
+      await nextTick()
+      expect(tabs.tabs).toEqual([])
+      expect(auth.admin.session).toBeNull()
+      expect(auth.web.session?.user.id).toBe(11)
+      gate.resolve()
+      await vi.waitFor(() => expect(isolated.currentRoute.value.path).toBe('/admin/article/list'))
+      expect(auth.admin.session?.user.id).toBe(33)
+      expect(transport.mock.calls[0][0].headers.get('X-Session-Activity')).toBe('passive')
+      localStorage.removeItem(SESSION_KEYS.web)
+      window.dispatchEvent(new StorageEvent('storage', { key: SESSION_KEYS.web, storageArea: localStorage }))
+      await nextTick()
+      expect(auth.web.status).toBe('anonymous')
+      expect(isolated.currentRoute.value.path).toBe('/admin/article/list')
+      localStorage.removeItem(SESSION_KEYS.admin)
+      window.dispatchEvent(new StorageEvent('storage', { key: SESSION_KEYS.admin, storageArea: localStorage }))
+      await vi.waitFor(() => expect(isolated.currentRoute.value.path).toBe('/verify'))
+      expect(tabs.tabs).toEqual([])
+    } finally { dispose() }
+  })
+})
+
+describe('上传身份链', () => {
+  const file = () => new File(['image'], 'image.png', { type: 'image/png' })
+  it('WEB 本地上传不借站长 ADMIN 权限', async () => {
+    both()
+    await expect(uploadMedia(file(), 'web', 'avatar', 'local', '', '')).rejects.toThrow('站长后台会话')
+    expect(transport).not.toHaveBeenCalled()
+  })
+  it('后台本地上传的路径作者来自 ADMIN，返回实际字符串 URL', async () => {
+    both()
+    transport.mockImplementationOnce(async config => response(config, '/image.png'))
+    const result = await uploadMedia(file(), 'admin', 'cover', 'local', '', '')
+    expect(result.url).toBe('/image.png')
+    const config = transport.mock.calls[0][0]
+    expect(config.url).toBe('/file/admin/upload')
+    expect(config.data.get('key')).toMatch(/^cover\/adminUser22/)
+    expect(config.headers.get('Authorization')).toBe('a'.repeat(64))
+  })
+  it('站长七牛上传按当前资源契约登记元数据', async () => {
+    both()
+    transport.mockImplementationOnce(async config => response(config, 'upload-token'))
+    transport.mockImplementationOnce(async config => ({ ...response(config, null), data: { key: 'cover/image.png' } }))
+    const result = await uploadMedia(file(), 'admin', 'cover', 'qiniu', 'https://upload.example.invalid', 'https://cdn.example.invalid/')
+    expect(result.url).toBe('https://cdn.example.invalid/cover/image.png')
+    const config = transport.mock.calls[2][0]
+    expect(config.url).toBe('/file/admin/save')
+    expect(config.headers.get('Authorization')).toBe('a'.repeat(64))
+    expect(JSON.parse(config.data)).toEqual({ originalName: 'image.png', storagePath: 'cover/image.png',
+      fileSize: 5, mimeType: 'image/png', thirdPartyName: 3, cdnDomain: 'https://cdn.example.invalid/' })
+  })
+  it.each([
+    ['https://cdn.example.invalid', 'cover/image.png', 'https://cdn.example.invalid/', 'https://cdn.example.invalid/cover/image.png'],
+    ['https://cdn.example.invalid/assets/', '/cover/image.png', 'https://cdn.example.invalid/assets/', 'https://cdn.example.invalid/assets/cover/image.png'],
+    ['', 'cover/image.png', '', 'cover/image.png'],
+  ])('CDN 前缀 %s 与存储路径分开登记', async (domain, key, expectedDomain, expectedUrl) => {
+    both()
+    transport.mockImplementationOnce(async config => response(config, 'upload-token'))
+    transport.mockImplementationOnce(async config => ({ ...response(config, null), data: { key } }))
+    const result = await uploadMedia(file(), 'admin', 'cover', 'qiniu', 'https://upload.example.invalid', domain)
+    expect(result.url).toBe(expectedUrl)
+    expect(JSON.parse(transport.mock.calls[2][0].data)).toMatchObject({ cdnDomain: expectedDomain, storagePath: key })
+  })
+  it.each(['web', 'admin'] as SessionScope[])('%s 非站长上传不借另一端权限登记资源', async scope => {
+    const auth = both()
+    if (scope === 'admin') auth.accept('admin', session('admin', 22, 1, 'a'))
+    transport.mockImplementationOnce(async config => response(config, 'upload-token'))
+    transport.mockImplementationOnce(async config => ({ ...response(config, null), data: { key: 'image.png' } }))
+    await uploadMedia(file(), scope, 'cover', 'qiniu', 'https://upload.example.invalid', 'https://cdn.example.invalid/')
+    expect(transport).toHaveBeenCalledTimes(2)
+    expect(transport.mock.calls[0][0].headers.get('Authorization')).toBe((scope === 'web' ? 'w' : 'a').repeat(64))
+    expect(transport.mock.calls[1][0].headers.get('Authorization')).toBeUndefined()
+  })
+  it('七牛凭证请求后切号，不发第三方上传', async () => {
+    const auth = both()
+    const gate = deferred<void>()
+    transport.mockImplementationOnce(async config => { await gate.promise; return response(config, 'upload-token') })
+    const upload = uploadMedia(file(), 'web', 'avatar', 'qiniu', 'https://upload.example.invalid', 'https://cdn.example.invalid/')
+    auth.accept('web', session('web', 33, 2, 'n'))
+    gate.resolve()
+    await expect(upload).rejects.toMatchObject({ code: 'ERR_CANCELED' })
+    expect(transport).toHaveBeenCalledTimes(1)
+  })
+  it('第三方返回期间切号，旧上传不能登记资源或回填', async () => {
+    const auth = both()
+    const gate = deferred<void>()
+    transport.mockImplementationOnce(async config => response(config, 'upload-token'))
+    transport.mockImplementationOnce(async config => { await gate.promise; return { ...response(config, null), data: { key: 'image.png' } } })
+    const upload = uploadMedia(file(), 'admin', 'cover', 'qiniu', 'https://upload.example.invalid', 'https://cdn.example.invalid/')
+    await vi.waitFor(() => expect(transport).toHaveBeenCalledTimes(2))
+    auth.accept('admin', session('admin', 33, 0, 'n'))
+    gate.resolve()
+    await expect(upload).rejects.toMatchObject({ code: 'ERR_CANCELED' })
+    expect(transport).toHaveBeenCalledTimes(2)
+  })
+})

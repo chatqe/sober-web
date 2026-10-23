@@ -62,7 +62,7 @@
                :close-on-click-modal="false"
                destroy-on-close
                center>
-      <uploadPicture :isAdmin="true" :prefix="resourcePath.type + 'Cover'" @addPicture="addPicture" :maxSize="2"
+      <uploadPicture scope="admin" :prefix="resourcePath.type + 'Cover'" @addPicture="addPicture" :maxSize="2"
                      :maxNumber="1" />
     </el-dialog>
 
@@ -73,7 +73,7 @@
                :close-on-click-modal="false"
                destroy-on-close
                center>
-      <uploadPicture :isAdmin="true" :prefix="resourcePath.type + 'Url'" @addPicture="addFile" :maxSize="10"
+      <uploadPicture scope="admin" :prefix="resourcePath.type + 'Url'" @addPicture="addFile" :maxSize="10"
                      :maxNumber="1" :listType="'text'" :accept="'image/*, video/*, audio/*'" />
     </el-dialog>
 

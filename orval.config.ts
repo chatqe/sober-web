@@ -14,7 +14,7 @@ export default defineConfig({
      */
     input: {
       /** 后端OpenAPI 3.0文档地址 */
-      target: 'http://localhost:18081/v3/api-docs',
+      target: process.env.OPENAPI_INPUT || 'http://localhost:18081/v3/api-docs',
     },
 
     /**

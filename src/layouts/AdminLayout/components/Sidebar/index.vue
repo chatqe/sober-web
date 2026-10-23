@@ -44,17 +44,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import router from '@/router'
-import { useAuthStore, useUserStore, useAdminTabsStore } from '@/stores'
+import { useAuthStore, useAdminTabsStore } from '@/stores'
+import { canAccessAdmin } from '@/auth/navigation'
 import {
   House, Setting, User, Document, Notebook,
   EditPen, ChatDotRound, Paperclip, CreditCard, Sugar, Monitor, CollectionTag,
 } from '@element-plus/icons-vue'
 
 const authStore = useAuthStore()
-const userStore = useUserStore()
 const tabStore = useAdminTabsStore()
 
-const isAdmin = computed(() => authStore.isAdmin || userStore.currentAdmin?.isAdmin || false)
 const currentRoutePath = computed(() => router.currentRoute.value.path)
 
 const menuItems = computed(() =>
@@ -74,7 +73,8 @@ const menuItems = computed(() =>
     { icon: Setting,       index: '/admin/webEdit',          title: '网站设置', isAdmin: true  },
     { icon: User,          index: '/admin/user/list',         title: '用户管理', isAdmin: true  },
     { icon: CollectionTag, index: '/admin/message/list',      title: '留言管理', isAdmin: true  },
-  ] as any[]).filter(item => isAdmin.value || !item.isAdmin)
+  ] as any[]).filter(item => authStore.admin.status === 'verified'
+    && canAccessAdmin(item.index, authStore.admin.session?.user.userType))
 )
 
 const handleMenuSelect = (index: string): void => {

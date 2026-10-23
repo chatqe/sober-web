@@ -22,11 +22,12 @@ const categoryApi = createCategoryApi();
  */
 export const webApi = {
   /** 获取网站信息 */
-  getWebInfo: webInfoApi.getWebInfo,
+  getWebInfo: () => webInfoApi.getWebInfo({ authScope: 'anonymous' }),
   /** 获取分类信息列表 */
-  getSortInfo: categoryApi.dict1,
+  getSortInfo: () => categoryApi.dict1({ authScope: 'anonymous' }),
   /** 保存友链 */
-  saveFriend: weblinksApi.saveFriend,
+  saveFriend: (data: Parameters<typeof weblinksApi.saveFriend>[0]) =>
+      weblinksApi.saveFriend(data, { authScope: 'web' }),
   /** 查询友链列表 */
-  listFriend: weblinksApi.listFriend,
+  listFriend: () => weblinksApi.listFriend({ authScope: 'anonymous' }),
 };

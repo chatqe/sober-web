@@ -54,7 +54,7 @@ export const ABOUT_PROJECT_CLASSIFY = ['Programs', 'Learnings'] as const;
 export const getAboutProjects = async (classify: string): Promise<{ records: any[]; total: number }> => {
   const res = await request.post<{ records?: any[]; total?: number }>(
     '/resAgg/listWeblinks',
-    { pageNum: 1, pageSize: 50, classify }
+    { pageNum: 1, pageSize: 50, classify }, { authScope: 'anonymous' }
   );
   const data = res.data ?? { records: [], total: 0 };
   return { records: data.records ?? [], total: data.total ?? 0 };
