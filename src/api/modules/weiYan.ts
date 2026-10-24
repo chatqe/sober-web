@@ -88,9 +88,9 @@ export interface MomentPageResult {
   total: number;
 }
 
-// 公开动态时间线
+// 公开动态时间线（未登录时快照无 token，自动降级为匿名请求，但需按当前用户计算 liked）
 export const getTimeline = async (params: { pageNum: number; pageSize: number }): Promise<MomentPageResult> => {
-  const res = await request.post<MomentPageResult>('/moment/timeline', params, { authScope: 'anonymous' });
+  const res = await request.post<MomentPageResult>('/moment/timeline', params, { authScope: 'web' });
   return res.data;
 };
 
