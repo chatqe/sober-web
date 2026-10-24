@@ -112,12 +112,12 @@ describe('独立状态与角色边界', () => {
   })
   it('角色首页、权限白名单与安全回跳一致', () => {
     expect(adminHome(0)).toBe('/admin/main')
-    expect(adminHome(1)).toBe('/admin/article/list')
-    expect(canAccessAdmin('/admin/main', 1)).toBe(false)
+    expect(adminHome(1)).toBe('/admin/main')
+    expect(canAccessAdmin('/admin/main', 1)).toBe(true)
     expect(canAccessAdmin('/admin/article/list', 2)).toBe(false)
     expect(safeAdminRedirect('/admin/article/edit?id=5', 1)).toBe('/admin/article/edit?id=5')
-    for (const path of ['//evil.invalid', 'https://evil.invalid', '/admin/main', '/admin/../verify', '/admin\\main', ['/admin/article/list']]) {
-      expect(safeAdminRedirect(path, 1)).toBe('/admin/article/list')
+    for (const path of ['//evil.invalid', 'https://evil.invalid', '/admin/../verify', '/admin\\main', ['/admin/article/list']]) {
+      expect(safeAdminRedirect(path, 1)).toBe('/admin/main')
     }
   })
 })
@@ -268,7 +268,7 @@ describe('安全事件本地撤销', () => {
 })
 
 describe('实际路由守卫与跨标签页同步', () => {
-  it('WEB 站长不能替代 ADMIN 登录，ADMIN 编辑默认文章页且不能访问报表', async () => {
+  it('WEB 站长不能替代 ADMIN 登录，ADMIN 管理员登录后直接进报表页', async () => {
     const auth = useAuthStore()
     auth.accept('web', session('web', 11, 0, 'w'))
     await router.push('/admin')
@@ -276,9 +276,9 @@ describe('实际路由守卫与跨标签页同步', () => {
     auth.accept('admin', session('admin', 22, 1, 'a'))
     transport.mockImplementation(async config => response(config, session('admin', 22, 1, 'a')))
     await router.push('/admin')
-    expect(router.currentRoute.value.path).toBe('/admin/article/list')
+    expect(router.currentRoute.value.path).toBe('/admin/main')
     await router.push('/admin/main')
-    expect(router.currentRoute.value.path).toBe('/admin/article/list')
+    expect(router.currentRoute.value.path).toBe('/admin/main')
     expect(transport.mock.calls.every(([config]) => config.url === '/admin/user/session')).toBe(true)
     expect(auth.web.session?.user.id).toBe(11)
   })
@@ -330,14 +330,14 @@ describe('实际路由守卫与跨标签页同步', () => {
       expect(auth.admin.session).toBeNull()
       expect(auth.web.session?.user.id).toBe(11)
       gate.resolve()
-      await vi.waitFor(() => expect(isolated.currentRoute.value.path).toBe('/admin/article/list'))
-      expect(auth.admin.session?.user.id).toBe(33)
+      await vi.waitFor(() => expect(auth.admin.session?.user.id).toBe(33))
+      expect(isolated.currentRoute.value.path).toBe('/admin/main')
       expect(transport.mock.calls[0][0].headers.get('X-Session-Activity')).toBe('passive')
       localStorage.removeItem(SESSION_KEYS.web)
       window.dispatchEvent(new StorageEvent('storage', { key: SESSION_KEYS.web, storageArea: localStorage }))
       await nextTick()
       expect(auth.web.status).toBe('anonymous')
-      expect(isolated.currentRoute.value.path).toBe('/admin/article/list')
+      expect(isolated.currentRoute.value.path).toBe('/admin/main')
       localStorage.removeItem(SESSION_KEYS.admin)
       window.dispatchEvent(new StorageEvent('storage', { key: SESSION_KEYS.admin, storageArea: localStorage }))
       await vi.waitFor(() => expect(isolated.currentRoute.value.path).toBe('/verify'))

@@ -76,8 +76,11 @@ const $common = inject<CommonUtils>('$common')!
 const authStore = useAuthStore()
 const userStore = useUserStore();
 
-// 响应式数据
-const isAdmin = computed(() => authStore.adminIsOwner);
+// 站长与管理员都走后台全量评论接口
+const isAdmin = computed(() => {
+  const role = authStore.admin.session?.user.userType
+  return authStore.admin.status === 'verified' && (role === 0 || role === 1)
+});
 const pagination: Ref<Pagination> = ref({
   current: 1,
   size: 10,

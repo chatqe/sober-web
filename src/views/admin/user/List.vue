@@ -58,8 +58,8 @@
             <el-tag
               :type="scope.row.userType === 0 ? 'warning' : scope.row.userType === 1 ? 'primary' : 'info'"
               size="small"
-              style="cursor: pointer"
-              @click="editUser(scope.row)"
+              :style="{ cursor: isOwner ? 'pointer' : 'not-allowed' }"
+              @click="isOwner && editUser(scope.row)"
               disable-transitions>
               {{ scope.row.userType === 0 ? 'Boss' : scope.row.userType === 1 ? '管理员' : '普通用户' }}
             </el-tag>
@@ -100,11 +100,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, computed } from 'vue'
 import type { Ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { userApi } from '@/api/index.js'
+import { useAuthStore } from '@/stores'
 import type { ChangeUserTypeUserType } from '@/types/modules/changeUserTypeUserType'
+
+const authStore = useAuthStore()
+// 修改用户类型等同授权提级，后端只允许站长，界面同步收口
+const isOwner = computed(() => authStore.adminIsOwner)
 
 // 定义数据接口
 interface User {
