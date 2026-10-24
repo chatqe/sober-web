@@ -28,6 +28,22 @@ export const getPortalOverview = async (): Promise<PortalOverview> => {
     return res.data;
 };
 
+export interface PortalOwner {
+    userId?: number;
+    username?: string;
+    avatar?: string;
+    introduction?: string;
+}
+
+/**
+ * 获取站长公开信息（动态页头部等匿名可见场景）
+ */
+export const getPortalOwner = async (): Promise<PortalOwner | null> => {
+    const res = await request.get<PortalOwner>('/portal/owner', {}, { authScope: 'anonymous' });
+    return res.data;
+};
+
 export const portalApi = {
     getOverview: getPortalOverview,
+    getOwner: getPortalOwner,
 };

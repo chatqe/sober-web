@@ -37,6 +37,11 @@ export default {
     const res = await request.get<ApiResponse<T>>(url, { ...options, params })
     return res.data
   },
+  async put<T = any>(url: string, params: Record<string, any> = {},
+    options: RequestOptions = {}): Promise<ApiResponse<T>> {
+    const res = await request.put<ApiResponse<T>>(url, params, { ...options })
+    return res.data
+  },
   async delete<T = any>(url: string, params: Record<string, any> = {},
     options: RequestOptions = {}): Promise<ApiResponse<T>> {
     const res = await request.delete<ApiResponse<T>>(url, { ...options, params })

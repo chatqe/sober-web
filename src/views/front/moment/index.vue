@@ -9,13 +9,13 @@
       <div class="moment-header-card">
         <div class="moment-profile">
           <el-avatar
-            :src="userStore.currentUser?.avatar || defaultAvatar"
+            :src="ownerInfo.avatar || defaultAvatar"
             :size="72"
             class="profile-avatar"
           />
           <div class="profile-info">
             <div class="profile-name">
-              <span>{{ userStore.currentUser?.username || '匿名' }}</span>
+              <span>{{ ownerInfo.username || '随笔作者' }}</span>
               <span class="profile-badge">随笔作者</span>
             </div>
             <div class="profile-stats">
@@ -34,7 +34,7 @@
             @click="switchTab('public')"
           >公开动态</span>
           <span
-            v-if="isLoggedIn"
+            v-if="isOwner"
             class="tab-item"
             :class="{ active: activeTab === 'my' }"
             @click="switchTab('my')"
@@ -53,7 +53,7 @@
       <div v-else-if="!loading && !moments.length" class="moment-empty">
         <div class="empty-icon">📝</div>
         <p>暂无动态</p>
-        <p class="empty-hint">快来发布第一条动态吧</p>
+        <p v-if="isOwner" class="empty-hint">快来发布第一条动态吧</p>
       </div>
 
       <!-- 动态列表 -->
@@ -80,9 +80,9 @@
       </div>
     </div>
 
-    <!-- 发布按钮（浮动） -->
+    <!-- 发布按钮（浮动，仅站长可见） -->
     <el-button
-      v-if="isLoggedIn"
+      v-if="isOwner"
       class="moment-publish-btn"
       circle
       size="large"
@@ -130,15 +130,23 @@
 import { ref, reactive, computed, onMounted, inject } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
-import { useUserStore } from '@/stores'
+import { useAuthStore, useUiStore, useUserStore } from '@/stores'
 import * as weiYanApi from '@/api/modules/weiYan'
+import { getPortalOwner } from '@/api/modules/portal'
 import type { MomentItem } from '@/api/modules/weiYan'
+import type { PortalOwner } from '@/api/modules/portal'
 import MomentCard from './MomentCard.vue'
 import proPage from '@/components/base/ProPage.vue'
 
 const userStore = useUserStore()
+const authStore = useAuthStore()
+const uiStore = useUiStore()
 const $constant = inject('$constant') as any
-const isLoggedIn = computed(() => !!userStore.currentUser?.id)
+const isOwner = computed(() => authStore.web.status === 'verified'
+  && authStore.web.session?.user.userType === 0)
+
+// 头部展示的站长信息，匿名也可见
+const ownerInfo = ref<PortalOwner>({})
 
 const defaultAvatar = 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png'
 
@@ -220,10 +228,20 @@ function handleDeleted(id: number) {
 }
 
 function handleLogin() {
-  ElMessage.info('请先登录后操作')
+  uiStore.openAuthModal()
+}
+
+async function loadOwner() {
+  try {
+    ownerInfo.value = (await getPortalOwner()) || {}
+  } catch {
+    // 站长信息仅用于头部展示，失败时保留默认头像与名称
+    ownerInfo.value = {}
+  }
 }
 
 onMounted(() => {
+  loadOwner()
   loadMoments()
 })
 </script>

@@ -164,6 +164,10 @@ const routes: AppRouteRecordRaw[] = [
                 path: 'message/list',
                 name: 'messageList',
                 component: () => import('../views/admin/message/List.vue')
+            }, {
+                path: 'moment/list',
+                name: 'momentList',
+                component: () => import('../views/admin/moment/List.vue')
             }
         ]
     },

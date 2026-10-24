@@ -8,7 +8,7 @@
         <div class="moment-time">{{ formatTime(moment.createTime) }}</div>
       </div>
       <el-button
-        v-if="isMine"
+        v-if="canManage"
         type="danger"
         link
         size="small"
@@ -92,7 +92,7 @@
           </el-input>
         </div>
         <div v-else class="comment-login-hint">
-          <el-button type="primary" link size="small" @click="$emit('login')">登录后查看评论</el-button>
+          <el-button type="primary" link size="small" @click="$emit('login')">登录后参与评论</el-button>
         </div>
       </div>
     </transition>
@@ -102,7 +102,7 @@
 <script setup lang="ts">
 import { ref, computed, nextTick, inject } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { useUserStore } from '@/stores'
+import { useAuthStore, useUserStore } from '@/stores'
 import type { MomentItem } from '@/api/modules/weiYan'
 import * as weiYanApi from '@/api/modules/weiYan'
 
@@ -117,9 +117,13 @@ const emit = defineEmits<{
 
 const $common = inject('$common') as any
 const userStore = useUserStore()
+const authStore = useAuthStore()
 
 const isLoggedIn = computed(() => !!userStore.currentUser?.id)
-const isMine = computed(() => isLoggedIn.value && props.moment.userId === userStore.currentUser.id)
+const isMine = computed(() => !!userStore.currentUser?.id && userStore.currentUser.id === props.moment.userId)
+// 前台只有站长能发布/修改/删除动态，删除按钮按站长身份展示
+const canManage = computed(() => authStore.web.status === 'verified'
+  && authStore.web.session?.user.userType === 0)
 
 const defaultAvatar = 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png'
 
@@ -189,12 +193,8 @@ async function toggleLike() {
   }
 }
 
-// 切换评论
+// 切换评论：评论内容公开可读，只有提交评论需要登录
 async function toggleComment() {
-  if (!isLoggedIn.value) {
-    emit('login')
-    return
-  }
   showComment.value = !showComment.value
   if (showComment.value && comments.value.length === 0) {
     try {
@@ -214,6 +214,10 @@ function scrollToBottom() {
 
 // 提交评论
 async function submitComment() {
+  if (!isLoggedIn.value) {
+    emit('login')
+    return
+  }
   const text = commentText.value.trim()
   if (!text) return
   try {

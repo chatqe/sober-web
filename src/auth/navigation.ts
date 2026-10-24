@@ -16,6 +16,7 @@ export const ADMIN_ROLES: Readonly<Record<string, readonly Role[]>> = {
   '/admin/resourcePathList': [0],
   '/admin/tag/list': [0],
   '/admin/message/list': [0],
+  '/admin/moment/list': [0, 1],
 }
 
 export const adminHome = (role?: Role): string => role === 0 ? '/admin/main' : '/admin/article/list'

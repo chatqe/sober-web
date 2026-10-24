@@ -138,3 +138,63 @@ export const getComments = async (id: number) => {
 export const postComment = async (id: number, content: string): Promise<void> => {
   await request.post<void>(`/moment/${id}/comment`, { content }, { authScope: 'web' });
 };
+
+
+// ── 后台管理 API ───────────────────────────────────────────
+
+export interface AdminMomentItem {
+  id: number;
+  userId: number;
+  authorName: string;
+  authorAvatar: string;
+  contentSummary: string;
+  hasImages?: boolean;
+  hasVideos?: boolean;
+  hasAudios?: boolean;
+  likesCount: number;
+  commentsCount: number;
+  viewsCount: number;
+  status: number;
+  visibility: number;
+  source: number;
+  createTime: string;
+}
+
+export interface AdminMomentPageQuery {
+  pageNum: number;
+  pageSize: number;
+  userId?: number;
+  status?: number;
+  visibility?: number;
+  source?: number;
+}
+
+export interface AdminMomentSavePayload {
+  id?: number;
+  userId?: number;
+  content: string;
+  status?: number;
+  visibility?: number;
+  hasText?: boolean;
+}
+
+// 后台分页（含私密/全部状态）
+export const adminPageMoments = async (params: AdminMomentPageQuery): Promise<MomentPageResult> => {
+  const res = await request.post<MomentPageResult>('/admin/moment/page', params, { authScope: 'admin' });
+  return res.data;
+};
+
+// 后台新增
+export const adminSaveMoment = async (data: AdminMomentSavePayload): Promise<void> => {
+  await request.post<void>('/admin/moment/save', data, { authScope: 'admin' });
+};
+
+// 后台更新
+export const adminUpdateMoment = async (data: AdminMomentSavePayload): Promise<void> => {
+  await request.put<void>('/admin/moment/update', data, { authScope: 'admin' });
+};
+
+// 后台删除
+export const adminDeleteMoment = async (id: number): Promise<void> => {
+  await request.delete(`/admin/moment/delete/${id}`, {}, { authScope: 'admin' });
+};
