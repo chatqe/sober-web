@@ -284,8 +284,9 @@ const getArticles = async (): Promise<void> => {
 const getSortArticles = async (): Promise<void> => {
   try {
     const response = await articleApi.listCategoryArticle()
-    if (!$common.isEmpty(response.data)) {
-      sortArticles.value = response.data as any
+    // listCategoryArticle 经 handleResponse 已剥掉 R 信封，返回值本身就是分类映射
+    if (!$common.isEmpty(response)) {
+      sortArticles.value = response as any
     }
   } catch (error: any) {
     ElMessage({

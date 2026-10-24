@@ -107,9 +107,9 @@
             </svg> {{ article.likeCount }} 点赞
           </span>
         </div>
-        <!-- 内容 -->
+        <!-- 内容：私密短文不再返回正文，改用加密提示兜底 -->
         <div class="recent-post-desc">
-          {{ article.articleContent }}
+          {{ article.articleContent || (article.viewStatus === false ? '该文章已加密，输入密码后查看' : '') }}
         </div>
 
         <!-- 分类 标签 -->
