@@ -9,7 +9,7 @@ import { adminHome, canAccessAdmin, safeAdminRedirect } from './navigation'
 import { ensureSession, loginSession, logoutSession } from './sessionActions'
 import request from '@/utils/request'
 import { handleResponse } from '@/api/client/responseHandler'
-import { uploadMedia } from '@/api/modules/upload'
+import { uploadMedia, sha256Hex } from '@/api/modules/upload'
 import { installSessionLifecycle } from './lifecycle'
 import { useAdminTabsStore } from '@/stores/modules/adminTabs'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -348,40 +348,63 @@ describe('实际路由守卫与跨标签页同步', () => {
 
 describe('上传身份链', () => {
   const file = () => new File(['image'], 'image.png', { type: 'image/png' })
+  const KEY = 'cover/22/202610/01HX8Z3Q4K5M6N7P8R9S0T2VW3.png'
+  // 服务端下发 Key 与凭证，前端不得自造路径
+  const credential = (config: InternalAxiosRequestConfig, key = KEY) =>
+    response(config, { storeType: 'qiniu', token: 'upload-token', key,
+      downloadUrl: 'https://cdn.example.invalid/', insertOnly: 1, hashAlgo: 'sha256' })
+  const tokenRequest = () => transport.mock.calls[0][0]
+  const tokenPayload = () => JSON.parse(tokenRequest().data)
+
   it('WEB 本地上传不借站长 ADMIN 权限', async () => {
     both()
     await expect(uploadMedia(file(), 'web', 'avatar', 'local', '', '')).rejects.toThrow('站长后台会话')
     expect(transport).not.toHaveBeenCalled()
   })
-  it('后台本地上传的路径作者来自 ADMIN，返回实际字符串 URL', async () => {
+  it('后台本地上传的路径来自服务端凭证，返回实际字符串 URL', async () => {
     both()
+    transport.mockImplementationOnce(async config => credential(config))
     transport.mockImplementationOnce(async config => response(config, '/image.png'))
     const result = await uploadMedia(file(), 'admin', 'cover', 'local', '', '')
     expect(result.url).toBe('/image.png')
-    const config = transport.mock.calls[0][0]
-    expect(config.url).toBe('/file/admin/upload')
-    expect(config.data.get('key')).toMatch(/^cover\/adminUser22/)
-    expect(config.headers.get('Authorization')).toBe('a'.repeat(64))
+    expect(tokenRequest().url).toBe('/file/uploadToken')
+    expect(tokenPayload()).toEqual({ scene: 'article-cover', originalName: 'image.png',
+      mimeType: 'image/png', fileSize: 5 })
+    const upload = transport.mock.calls[1][0]
+    expect(upload.url).toBe('/file/admin/upload')
+    expect(upload.headers.get('Authorization')).toBe('a'.repeat(64))
+    expect(upload.data.get('key')).toBe(KEY)
+    expect(upload.data.get('relativePath')).toBe('cover/22/202610/')
+    expect(upload.data.get('originalName')).toBe('01HX8Z3Q4K5M6N7P8R9S0T2VW3.png')
   })
   it('站长七牛上传按当前资源契约登记元数据', async () => {
     both()
-    transport.mockImplementationOnce(async config => response(config, 'upload-token'))
-    transport.mockImplementationOnce(async config => ({ ...response(config, null), data: { key: 'cover/image.png' } }))
+    transport.mockImplementationOnce(async config => credential(config))
+    transport.mockImplementationOnce(async config => ({ ...response(config, null), data: { key: KEY } }))
     const result = await uploadMedia(file(), 'admin', 'cover', 'qiniu', 'https://upload.example.invalid', 'https://cdn.example.invalid/')
-    expect(result.url).toBe('https://cdn.example.invalid/cover/image.png')
+    expect(result.url).toBe(`https://cdn.example.invalid/${KEY}`)
+    expect(tokenPayload().scene).toBe('article-cover')
     const config = transport.mock.calls[2][0]
     expect(config.url).toBe('/file/admin/save')
     expect(config.headers.get('Authorization')).toBe('a'.repeat(64))
-    expect(JSON.parse(config.data)).toEqual({ originalName: 'image.png', storagePath: 'cover/image.png',
-      fileSize: 5, mimeType: 'image/png', thirdPartyName: 3, cdnDomain: 'https://cdn.example.invalid/' })
+    const payload = JSON.parse(config.data)
+    expect(payload).toMatchObject({ originalName: 'image.png', storagePath: KEY,
+      fileSize: 5, mimeType: 'image/png', thirdPartyName: 3,
+      cdnDomain: 'https://cdn.example.invalid/', scene: 'article-cover' })
+    expect(payload.fileHash).toMatch(/^[0-9a-f]{64}$/)
+  })
+  it('登记前在浏览器内计算 SHA-256', async () => {
+    const digest = await sha256Hex(new File(['abc'], 'a.txt', { type: 'text/plain' }))
+    expect(digest).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
   })
   it.each([
     ['https://cdn.example.invalid', 'cover/image.png', 'https://cdn.example.invalid/', 'https://cdn.example.invalid/cover/image.png'],
     ['https://cdn.example.invalid/assets/', '/cover/image.png', 'https://cdn.example.invalid/assets/', 'https://cdn.example.invalid/assets/cover/image.png'],
-    ['', 'cover/image.png', '', 'cover/image.png'],
+    // 调用方未提供 CDN 前缀时回退服务端下发的 downloadUrl
+    ['', 'cover/image.png', 'https://cdn.example.invalid/', 'https://cdn.example.invalid/cover/image.png'],
   ])('CDN 前缀 %s 与存储路径分开登记', async (domain, key, expectedDomain, expectedUrl) => {
     both()
-    transport.mockImplementationOnce(async config => response(config, 'upload-token'))
+    transport.mockImplementationOnce(async config => credential(config, key))
     transport.mockImplementationOnce(async config => ({ ...response(config, null), data: { key } }))
     const result = await uploadMedia(file(), 'admin', 'cover', 'qiniu', 'https://upload.example.invalid', domain)
     expect(result.url).toBe(expectedUrl)
@@ -390,17 +413,22 @@ describe('上传身份链', () => {
   it.each(['web', 'admin'] as SessionScope[])('%s 非站长上传不借另一端权限登记资源', async scope => {
     const auth = both()
     if (scope === 'admin') auth.accept('admin', session('admin', 22, 1, 'a'))
-    transport.mockImplementationOnce(async config => response(config, 'upload-token'))
+    transport.mockImplementationOnce(async config => credential(config))
     transport.mockImplementationOnce(async config => ({ ...response(config, null), data: { key: 'image.png' } }))
     await uploadMedia(file(), scope, 'cover', 'qiniu', 'https://upload.example.invalid', 'https://cdn.example.invalid/')
-    expect(transport).toHaveBeenCalledTimes(2)
+    // C 端可自行登记（带自己的会话），后台非站长在登记前就被拦下
+    expect(transport).toHaveBeenCalledTimes(scope === 'web' ? 3 : 2)
     expect(transport.mock.calls[0][0].headers.get('Authorization')).toBe((scope === 'web' ? 'w' : 'a').repeat(64))
     expect(transport.mock.calls[1][0].headers.get('Authorization')).toBeUndefined()
+    if (scope === 'web') {
+      expect(transport.mock.calls[2][0].url).toBe('/file/register')
+      expect(transport.mock.calls[2][0].headers.get('Authorization')).toBe('w'.repeat(64))
+    }
   })
   it('七牛凭证请求后切号，不发第三方上传', async () => {
     const auth = both()
     const gate = deferred<void>()
-    transport.mockImplementationOnce(async config => { await gate.promise; return response(config, 'upload-token') })
+    transport.mockImplementationOnce(async config => { await gate.promise; return credential(config) })
     const upload = uploadMedia(file(), 'web', 'avatar', 'qiniu', 'https://upload.example.invalid', 'https://cdn.example.invalid/')
     auth.accept('web', session('web', 33, 2, 'n'))
     gate.resolve()
@@ -410,7 +438,7 @@ describe('上传身份链', () => {
   it('第三方返回期间切号，旧上传不能登记资源或回填', async () => {
     const auth = both()
     const gate = deferred<void>()
-    transport.mockImplementationOnce(async config => response(config, 'upload-token'))
+    transport.mockImplementationOnce(async config => credential(config))
     transport.mockImplementationOnce(async config => { await gate.promise; return { ...response(config, null), data: { key: 'image.png' } } })
     const upload = uploadMedia(file(), 'admin', 'cover', 'qiniu', 'https://upload.example.invalid', 'https://cdn.example.invalid/')
     await vi.waitFor(() => expect(transport).toHaveBeenCalledTimes(2))
@@ -418,5 +446,13 @@ describe('上传身份链', () => {
     gate.resolve()
     await expect(upload).rejects.toMatchObject({ code: 'ERR_CANCELED' })
     expect(transport).toHaveBeenCalledTimes(2)
+  })
+  it('服务端拒绝白名单外场景时不发起上传', async () => {
+    both()
+    transport.mockImplementationOnce(async config => response(config, null, 500))
+    await expect(uploadMedia(file(), 'web', 'avatar', 'qiniu', 'https://upload.example.invalid', 'https://cdn.example.invalid/'))
+      .rejects.toBeTruthy()
+    expect(transport).toHaveBeenCalledTimes(1)
+    expect(tokenRequest().url).toBe('/file/uploadToken')
   })
 })

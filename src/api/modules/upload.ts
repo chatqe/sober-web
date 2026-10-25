@@ -35,6 +35,52 @@ export const getUpToken = async (key: string, scope: SessionScope): Promise<Qini
     return res.data;
 };
 
+/** 服务端下发的上传凭证：存储 Key 只能来自这里 */
+export interface UploadToken {
+    storeType: string;
+    token?: string | null;
+    key: string;
+    uploadUrl?: string;
+    downloadUrl?: string;
+    fsizeLimit?: number;
+    mimeLimit?: string;
+    insertOnly?: number;
+    hashAlgo?: string;
+    expiresAt?: number;
+}
+
+/**
+ * 申请上传凭证：场景校验、Key 生成与大小/类型限制都由服务端把关
+ * @param {object} payload - 文件元数据
+ * @param {SessionScope} scope - 当前上传使用的会话域
+ */
+export const getUploadToken = async (
+    payload: { scene: string; originalName: string; mimeType: string; fileSize: number },
+    scope: SessionScope
+): Promise<UploadToken> => {
+    const res = await request.post<UploadToken>('/file/uploadToken', payload, { authScope: scope });
+    return res.data;
+};
+
+/** 统一读取字节：旧浏览器/测试环境没有 Blob.arrayBuffer 时回退 FileReader */
+const readBytes = (file: Blob): Promise<ArrayBuffer> => {
+    if (typeof file.arrayBuffer === 'function') return file.arrayBuffer();
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as ArrayBuffer);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsArrayBuffer(file);
+    });
+};
+
+/** 浏览器内计算 SHA-256；非安全上下文没有 crypto.subtle 时返回 undefined，由服务端容忍 */
+export const sha256Hex = async (file: File): Promise<string | undefined> => {
+    const subtle = globalThis.crypto?.subtle;
+    if (!subtle) return undefined;
+    const digest = await subtle.digest('SHA-256', await readBytes(file));
+    return Array.from(new Uint8Array(digest)).map(byte => byte.toString(16).padStart(2, '0')).join('');
+};
+
 /**
  * 上传文件到本地存储
  * @param {FormData} formData - 表单数据
@@ -91,36 +137,57 @@ export async function uploadMedia(file: File, scope: SessionScope, prefix: strin
     const snapshot = auth.snapshot(scope);
     const session = auth.state(scope);
     if (session.status !== 'verified') throw new Error('请先登录并验证当前身份');
-    const user = session.session!.user;
     const check = () => {
         if (!auth.matches(snapshot)) throw new CanceledError('上传期间会话已变更');
     };
-    const suffix = file.name.includes('.') ? file.name.slice(file.name.lastIndexOf('.')) : '';
-    const key = `${prefix}/${user.username.replace(/[^a-zA-Z]/g, '')}${user.id}${Date.now()}${Math.floor(Math.random() * 1000)}${suffix}`;
-    const data = new FormData();
-    data.append('file', file);
-    data.append('key', key);
+    // 本地存储只开放给已验证的站长后台会话，必须在申请凭证前拦截。
+    if (storeType === 'local' && (scope !== 'admin' || !auth.adminIsOwner)) {
+        throw new Error('本地上传仅支持已验证的站长后台会话');
+    }
+
+    const mimeType = file.type || 'application/octet-stream';
+    const scene = sceneOf(prefix);
+    const credential = await getUploadToken({
+        scene,
+        originalName: file.name,
+        mimeType,
+        fileSize: file.size
+    }, scope);
+    check();
+    const key = credential.key;
+    if (!key) throw new Error('上传凭证未返回存储路径');
+    const fileHash = await sha256Hex(file);
+    check();
+
     let url: string;
     if (storeType === 'local') {
-        data.append('originalName', file.name);
-        data.append('relativePath', key);
+        const data = new FormData();
+        // 服务端 Key 已含文件名，这里拆成目录与文件名，保证落盘路径与凭证一致。
+        const nameAt = key.lastIndexOf('/') + 1;
+        data.append('file', file);
+        data.append('key', key);
+        data.append('originalName', key.slice(nameAt));
+        data.append('relativePath', key.slice(0, nameAt));
         data.append('type', prefix);
         data.append('storeType', storeType);
         url = await uploadFile(data, scope, options);
     } else if (storeType === 'qiniu') {
-        const token = await getUpToken(key, scope);
-        check();
-        data.append('token', token);
+        if (!credential.token) throw new Error('上传凭证未返回 token');
+        const data = new FormData();
+        data.append('file', file);
+        data.append('key', key);
+        data.append('token', credential.token);
         const result = await request.uploadQiniu<{ key: string }>(qiniuUrl, data);
         check();
-        if (!result?.key) throw new Error('上传服务未返回文件路径');
-        const cdnDomain = qiniuDownload ? qiniuDownload.replace(/\/+$/, '') + '/' : '';
-        url = cdnDomain + result.key.replace(/^\/+/, '');
+        const storedKey = result?.key || key;
+        const cdnDomain = (qiniuDownload || credential.downloadUrl || '').replace(/\/+$/, '');
+        url = cdnDomain ? `${cdnDomain}/${storedKey.replace(/^\/+/, '')}` : storedKey;
         // 每次成功上传都登记元数据：后台直接写 admin，C 端走 /file/register。
         try {
-            await saveResource({ originalName: file.name, storagePath: result.key,
-                fileSize: file.size, mimeType: file.type || 'application/octet-stream',
-                thirdPartyName: 3, cdnDomain, scene: sceneOf(prefix) }, scope);
+            await saveResource({ originalName: file.name, storagePath: storedKey,
+                fileSize: file.size, mimeType, thirdPartyName: 3,
+                cdnDomain: cdnDomain ? `${cdnDomain}/` : '', scene,
+                ...(fileHash ? { fileHash } : {}) }, scope);
         } catch (error) {
             check();
             ElMessage.warning('文件已上传，但资源登记失败');
@@ -135,6 +202,7 @@ export async function uploadMedia(file: File, scope: SessionScope, prefix: strin
 export default {
     uploadMedia,
     getUpToken,
+    getUploadToken,
     uploadFile,
     saveResource
 };
