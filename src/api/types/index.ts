@@ -10,6 +10,9 @@ export * from './comment';
 export * from './family';
 export * from './weiYan';
 
+// 文件模块：媒体库 / 回收站 / 治理 / 引用
+export * from './file';
+
 // 资源路径类型：保留 resource.ts 版本（更完整），webInfo.ts 版本跳过
 export * from './resource';
 export type {
@@ -24,11 +27,11 @@ export type {
   CollectContent,
 } from './webInfo';
 
-// 七牛云/上传类型：保留 qiniu.ts 版本（无重复），upload.ts 中 QiniuTokenResponse/ResourceInfo/UploadResponse 跳过
+// 七牛云/上传类型：保留 qiniu.ts 版本（无重复），upload.ts 中 QiniuTokenResponse/UploadResponse 跳过
 export * from './qiniu';
-export type { UploadOptions, ResourceInfo, UploadResponse } from './upload';
+export type { UploadOptions, UploadResponse } from './upload';
 
-// 文章类型：保留 article.ts，跳过重复的 QiniuTokenResponse/ResourceInfo/UploadResponse
+// 文章类型：保留 article.ts，跳过重复的 QiniuTokenResponse/UploadResponse
 export type {
   CategoryInfo,
   TagInfo,

@@ -1,0 +1,37 @@
+/**
+ * 文件展示工具：体积、时间、访问地址与场景标签
+ *
+ * @author Joy
+ * @since 2026-10-26
+ */
+import type { FileItem } from '@/api/types';
+import { FILE_SCENES } from '@/api/types';
+
+/** 字节数转可读体积 */
+export const formatBytes = (bytes?: number): string => {
+  if (!bytes || bytes < 0) return '-';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+};
+
+/** 后端 LocalDateTime 转 yyyy-MM-dd HH:mm:ss */
+export const formatTime = (value?: string): string =>
+  value ? value.replace('T', ' ').slice(0, 19) : '-';
+
+export const isImageFile = (item: Pick<FileItem, 'mimeType'>): boolean =>
+  !!item.mimeType && item.mimeType.startsWith('image/');
+
+/** CDN 前缀 + 存储路径；无前缀时返回相对路径（浏览器不可直接访问） */
+export const fileUrl = (item: Pick<FileItem, 'cdnDomain' | 'storagePath'>): string => {
+  const path = (item.storagePath || '').replace(/^\/+/, '');
+  const base = (item.cdnDomain || '').replace(/\/+$/, '');
+  return base ? `${base}/${path}` : path;
+};
+
+/** 1-本地 3-七牛云，其余按未知处理 */
+export const storageLabel = (thirdPartyName?: number): string =>
+  thirdPartyName === 3 ? '七牛云' : thirdPartyName === 1 ? '服务器' : '-';
+
+export const sceneLabel = (scene?: string): string =>
+  FILE_SCENES.find(item => item.value === scene)?.label ?? (scene || '未知场景');

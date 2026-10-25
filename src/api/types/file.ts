@@ -1,0 +1,203 @@
+/**
+ * 文件模块类型定义（媒体库 / 回收站 / 治理 / 引用）
+ *
+ * 字段与后端 file_info、file_biz_ref 及其 VO 对齐；
+ * id 由后端以字符串下发（Long 防精度丢失），前端一律按 string 处理。
+ *
+ * @author Joy
+ * @since 2026-10-26
+ */
+
+/** 文件登记记录（file_info） */
+export interface FileItem {
+  id: string;
+  originalName?: string;
+  storedName?: string;
+  fileHash?: string;
+  storagePath: string;
+  cdnDomain?: string;
+  fileSize?: number;
+  fileCategory?: string;
+  scene?: string;
+  mimeType?: string;
+  fileExt?: string;
+  width?: number;
+  height?: number;
+  duration?: number;
+  thirdPartyName?: number;
+  bucket?: string;
+  region?: string;
+  ownerId?: number | null;
+  ownerType?: string;
+  status?: number;
+  refCount?: number;
+  createTime?: string;
+  updateTime?: string;
+  /** 进入回收站时间，存活对象为空 */
+  deletedAt?: string;
+}
+
+/** 派生图地址：三档宽度，均为 CDN 变换 URL */
+export interface FileVariants {
+  thumb?: string;
+  card?: string;
+  hero?: string;
+}
+
+/** 媒体库详情 */
+export interface FileDetail extends FileItem {
+  visitPath?: string;
+  /** 内容摘要（SHA256），无 file_hash 时为空 */
+  etag?: string;
+  /** transform-按需变换 / none-仅原图 */
+  variantMode?: string;
+  variants?: FileVariants;
+}
+
+/** 分页响应：{list,total,page,pageSize} */
+export interface FilePage<T> {
+  list: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+/** 列表查询：同时兼容 current/size 与 pageNum/pageSize */
+export interface FileListParams {
+  current?: number;
+  size?: number;
+  pageNum?: number;
+  pageSize?: number;
+  scene?: string;
+  keyword?: string;
+}
+
+/** 删除入参：force=true 为永久删除 */
+export interface FileDeleteParams {
+  id: string;
+  force?: boolean;
+}
+
+/** 引用记录（file_biz_ref） */
+export interface FileRefItem {
+  id: string;
+  fileId: string;
+  bizType: number;
+  bizId: string;
+  bizField?: string;
+  sort?: number;
+  status?: number;
+  createTime?: string;
+}
+
+/** 引用查询：fileId 维度或 bizType+bizId 维度 */
+export interface FileRefListParams {
+  fileId?: string;
+  bizType?: number;
+  bizId?: string;
+  bizField?: string;
+  current?: number;
+  size?: number;
+}
+
+export interface FileRefBindParams {
+  fileId: string;
+  bizType: number;
+  bizId: string;
+  bizField?: string;
+  sort?: number;
+  status?: number;
+}
+
+/** 批量清理：默认 dryRun 只预演 */
+export interface FileBatchParams {
+  ids: string[];
+  dryRun?: boolean;
+  force?: boolean;
+}
+
+export interface FileBatchItem {
+  id: string;
+  ok: boolean;
+  skipped: boolean;
+  reason?: string;
+  /** soft-delete 或 purge */
+  action?: string;
+}
+
+export interface FileBatchResult {
+  dryRun: boolean;
+  force: boolean;
+  total: number;
+  deleted: number;
+  skipped: number;
+  list: FileBatchItem[];
+}
+
+/** 孤儿扫描：按 key 前缀比对对象存储与登记表 */
+export interface FileOrphanScanParams {
+  prefix?: string;
+  limit?: number;
+  dryRun?: boolean;
+}
+
+export interface FileOrphanScanItem {
+  key: string;
+  size?: number;
+  mimeType?: string;
+  putTime?: number;
+}
+
+export interface FileOrphanScanResult {
+  dryRun: boolean;
+  storeType: string;
+  prefix: string;
+  scanned: number;
+  registered: number;
+  orphanCount: number;
+  truncated: boolean;
+  list: FileOrphanScanItem[];
+}
+
+/** 补登记：默认 dryRun 只报告将要登记的结果 */
+export interface FileOrphanBackfillParams {
+  keys: string[];
+  dryRun?: boolean;
+}
+
+export interface FileOrphanBackfillItem {
+  key: string;
+  ok: boolean;
+  skipped: boolean;
+  reason?: string;
+  fileId?: string;
+  scene?: string;
+}
+
+export interface FileOrphanBackfillResult {
+  dryRun: boolean;
+  total: number;
+  registered: number;
+  skipped: number;
+  list: FileOrphanBackfillItem[];
+}
+
+/** 未引用清单：ref_count=0 且创建超过 days 天 */
+export interface FileUnreferencedParams extends FileListParams {
+  days?: number;
+}
+
+export interface FileUnreferencedResult extends FilePage<FileItem> {
+  days: number;
+}
+
+/** 业务场景选项：与后端 FileSceneEnum 取值一致 */
+export const FILE_SCENES: ReadonlyArray<{ label: string; value: string }> = [
+  { label: '用户头像', value: 'avatar' },
+  { label: '动态图片', value: 'moment' },
+  { label: '评论图片', value: 'comment' },
+  { label: '文章封面', value: 'article-cover' },
+  { label: '文章正文', value: 'article-content' },
+  { label: '站点素材', value: 'system' },
+  { label: '未知场景', value: 'unknown' },
+]

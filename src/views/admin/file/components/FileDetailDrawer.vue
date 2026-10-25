@@ -1,0 +1,132 @@
+<template>
+  <el-drawer :model-value="modelValue" title="文件详情" size="520px" destroy-on-close
+             @update:model-value="emit('update:modelValue', $event)">
+    <div v-loading="loading" class="detail">
+      <template v-if="detail">
+        <el-descriptions :column="1" border size="small">
+          <el-descriptions-item label="ID">{{ detail.id }}</el-descriptions-item>
+          <el-descriptions-item label="名称">{{ detail.originalName || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="场景">{{ sceneLabel(detail.scene) }}</el-descriptions-item>
+          <el-descriptions-item label="类型">{{ detail.mimeType || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="大小">{{ formatBytes(detail.fileSize) }}</el-descriptions-item>
+          <el-descriptions-item label="尺寸">
+            {{ detail.width && detail.height ? `${detail.width} × ${detail.height}` : '-' }}
+          </el-descriptions-item>
+          <el-descriptions-item label="存储">{{ storageLabel(detail.thirdPartyName) }}</el-descriptions-item>
+          <el-descriptions-item label="拥有者">
+            {{ detail.ownerType || '-' }} / {{ detail.ownerId ?? '-' }}
+          </el-descriptions-item>
+          <el-descriptions-item label="引用数">{{ detail.refCount ?? 0 }}</el-descriptions-item>
+          <el-descriptions-item label="创建时间">{{ formatTime(detail.createTime) }}</el-descriptions-item>
+          <el-descriptions-item label="回收站时间">
+            {{ detail.deletedAt ? formatTime(detail.deletedAt) : '-' }}
+          </el-descriptions-item>
+          <el-descriptions-item label="ETag">{{ detail.etag || '-' }}</el-descriptions-item>
+        </el-descriptions>
+
+        <div class="block">
+          <div class="block-title">访问地址</div>
+          <el-input :model-value="detail.visitPath || ''" readonly>
+            <template #append>
+              <el-button :disabled="!detail.visitPath" @click="copy(detail.visitPath)">复制</el-button>
+            </template>
+          </el-input>
+        </div>
+
+        <div class="block">
+          <div class="block-title">派生图（{{ detail.variantMode || 'none' }}）</div>
+          <div v-if="variantList.length" class="variants">
+            <div v-for="item in variantList" :key="item.label" class="variant">
+              <el-image :src="item.url" fit="cover" :preview-src-list="[item.url]" />
+              <span>{{ item.label }}</span>
+            </div>
+          </div>
+          <el-empty v-else description="无派生图" :image-size="56" />
+        </div>
+
+        <div class="block">
+          <div class="block-title">引用（{{ refTotal }}）</div>
+          <el-table :data="refs" size="small" border>
+            <el-table-column prop="bizType" label="业务类型" width="90" align="center" />
+            <el-table-column prop="bizId" label="业务ID" width="110" align="center" />
+            <el-table-column prop="bizField" label="字段" align="center" />
+            <el-table-column label="创建时间" width="150" align="center">
+              <template #default="{ row }">{{ formatTime(row.createTime) }}</template>
+            </el-table-column>
+          </el-table>
+        </div>
+      </template>
+    </div>
+  </el-drawer>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue';
+import { ElMessage } from 'element-plus';
+import { fileApi } from '@/api/index';
+import type { FileDetail, FileRefItem } from '@/api/types';
+import { formatBytes, formatTime, sceneLabel, storageLabel } from '@/utils/file/fileFormat';
+
+const props = defineProps<{ modelValue: boolean; fileId: string | null }>();
+const emit = defineEmits<{ (e: 'update:modelValue', value: boolean): void }>();
+
+const loading = ref(false);
+const detail = ref<FileDetail | null>(null);
+const refs = ref<FileRefItem[]>([]);
+const refTotal = ref(0);
+
+const variantList = computed(() => {
+  const variants = detail.value?.variants;
+  if (!variants) return [];
+  return [
+    { label: '缩略图 320', url: variants.thumb },
+    { label: '卡片图 800', url: variants.card },
+    { label: '详情大图 1600', url: variants.hero }
+  ].filter(item => !!item.url) as Array<{ label: string; url: string }>;
+});
+
+const load = async (id: string): Promise<void> => {
+  loading.value = true;
+  detail.value = null;
+  refs.value = [];
+  refTotal.value = 0;
+  try {
+    const [info, page] = await Promise.all([
+      fileApi.getFileDetail(id),
+      fileApi.listFileRefs({ fileId: id, current: 1, size: 50 }).catch(() => null)
+    ]);
+    detail.value = info;
+    if (page) {
+      refs.value = page.list ?? [];
+      refTotal.value = page.total ?? 0;
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '加载文件详情失败');
+  } finally {
+    loading.value = false;
+  }
+};
+
+const copy = async (value?: string): Promise<void> => {
+  if (!value) return;
+  try {
+    await navigator.clipboard.writeText(value);
+    ElMessage.success('已复制访问地址');
+  } catch {
+    ElMessage.warning('浏览器不允许自动复制，请手动选择');
+  }
+};
+
+watch(() => [props.modelValue, props.fileId], ([visible, id]) => {
+  if (visible && id) load(id as string);
+});
+</script>
+
+<style scoped>
+.detail { min-height: 200px; }
+.block { margin-top: 18px; }
+.block-title { font-size: 14px; font-weight: 600; color: #1a1d2e; margin-bottom: 8px; }
+.variants { display: flex; gap: 12px; flex-wrap: wrap; }
+.variant { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: #64748b; }
+.variant :deep(.el-image) { width: 140px; height: 96px; border-radius: 8px; background: #f1f5f9; }
+</style>

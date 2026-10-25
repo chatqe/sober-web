@@ -1,0 +1,116 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({ post: vi.fn(), get: vi.fn() }));
+
+vi.mock('@/utils/request', () => ({ default: { post: mocks.post, get: mocks.get } }));
+
+import * as fileApi from './file';
+
+const ADMIN = { authScope: 'admin' };
+
+beforeEach(() => {
+  mocks.post.mockReset();
+  mocks.get.mockReset();
+  mocks.post.mockResolvedValue({ code: 200, data: {} });
+});
+
+describe('file 模块 API', () => {
+  it('媒体库列表走 /file/admin/list 并透传筛选条件', async () => {
+    const page = { list: [{ id: '1', storagePath: 'a.jpg' }], total: 1, page: 1, pageSize: 10 };
+    mocks.post.mockResolvedValue({ code: 200, data: page });
+
+    const result = await fileApi.listFiles({ current: 2, size: 20, scene: 'avatar', keyword: 'a.jpg' });
+
+    expect(mocks.post).toHaveBeenCalledWith('/file/admin/list',
+      { current: 2, size: 20, scene: 'avatar', keyword: 'a.jpg' }, ADMIN);
+    expect(result).toBe(page);
+  });
+
+  it('详情使用 GET /file/detail/{id}', async () => {
+    const detail = { id: '9', storagePath: 'a.jpg', visitPath: 'http://cdn/a.jpg' };
+    mocks.get.mockResolvedValue({ code: 200, data: detail });
+
+    const result = await fileApi.getFileDetail('9');
+
+    expect(mocks.get).toHaveBeenCalledWith('/file/detail/9', {}, ADMIN);
+    expect(result).toBe(detail);
+  });
+
+  it('删除默认软删，force=true 时永久删除', async () => {
+    await fileApi.deleteFile({ id: '3' });
+    expect(mocks.post).toHaveBeenLastCalledWith('/file/admin/delete', { id: '3', force: false }, ADMIN);
+
+    await fileApi.deleteFile({ id: '3', force: true });
+    expect(mocks.post).toHaveBeenLastCalledWith('/file/admin/delete', { id: '3', force: true }, ADMIN);
+  });
+
+  it('回收站列表与恢复', async () => {
+    await fileApi.listRecycleFiles({ current: 1, size: 10 });
+    expect(mocks.post).toHaveBeenLastCalledWith('/file/recycle/list', { current: 1, size: 10 }, ADMIN);
+
+    await fileApi.restoreFile('5');
+    expect(mocks.post).toHaveBeenLastCalledWith('/file/recycle/restore', { id: '5' }, ADMIN);
+  });
+
+  it('孤儿扫描默认只读且前缀为空、上限 1000', async () => {
+    await fileApi.scanFileOrphans();
+    expect(mocks.post).toHaveBeenLastCalledWith('/file/orphan/scan',
+      { prefix: '', limit: 1000, dryRun: true }, ADMIN);
+  });
+
+  it('孤儿扫描透传前缀与上限', async () => {
+    await fileApi.scanFileOrphans({ prefix: 'avatar/', limit: 50 });
+    expect(mocks.post).toHaveBeenLastCalledWith('/file/orphan/scan',
+      { prefix: 'avatar/', limit: 50, dryRun: true }, ADMIN);
+  });
+
+  it('补登记默认预演，显式关闭后写入', async () => {
+    await fileApi.backfillFileOrphans({ keys: ['a.jpg'] });
+    expect(mocks.post).toHaveBeenLastCalledWith('/file/orphan/backfill',
+      { keys: ['a.jpg'], dryRun: true }, ADMIN);
+
+    await fileApi.backfillFileOrphans({ keys: ['a.jpg'], dryRun: false });
+    expect(mocks.post).toHaveBeenLastCalledWith('/file/orphan/backfill',
+      { keys: ['a.jpg'], dryRun: false }, ADMIN);
+  });
+
+  it('未引用清单透传天数', async () => {
+    await fileApi.listUnreferencedFiles({ current: 1, size: 10, days: 30, scene: 'moment' });
+    expect(mocks.post).toHaveBeenLastCalledWith('/file/unreferenced/list',
+      { current: 1, size: 10, days: 30, scene: 'moment' }, ADMIN);
+  });
+
+  it('批量清理默认预演、软删', async () => {
+    mocks.post.mockResolvedValue({ code: 200, data: { dryRun: true, deleted: 0, skipped: 0 } });
+    const result = await fileApi.batchFiles({ ids: ['1', '2'] });
+
+    expect(mocks.post).toHaveBeenLastCalledWith('/file/batch',
+      { ids: ['1', '2'], dryRun: true, force: false }, ADMIN);
+    expect(result.deleted).toBe(0);
+  });
+
+  it('批量清理可切换为永久删除', async () => {
+    await fileApi.batchFiles({ ids: ['1'], dryRun: false, force: true });
+    expect(mocks.post).toHaveBeenLastCalledWith('/file/batch',
+      { ids: ['1'], dryRun: false, force: true }, ADMIN);
+  });
+
+  it('引用查询与绑定解绑', async () => {
+    await fileApi.listFileRefs({ fileId: '7', current: 1, size: 50 });
+    expect(mocks.post).toHaveBeenLastCalledWith('/file/ref/list',
+      { fileId: '7', current: 1, size: 50 }, ADMIN);
+
+    await fileApi.bindFileRef({ fileId: '7', bizType: 2, bizId: '100', bizField: 'cover' });
+    expect(mocks.post).toHaveBeenLastCalledWith('/file/ref/bind',
+      { fileId: '7', bizType: 2, bizId: '100', bizField: 'cover' }, ADMIN);
+
+    await fileApi.unbindFileRef({ fileId: '7', bizType: 2, bizId: '100' });
+    expect(mocks.post).toHaveBeenLastCalledWith('/file/ref/unbind',
+      { fileId: '7', bizType: 2, bizId: '100' }, ADMIN);
+  });
+
+  it('请求失败向上抛出，交由调用方处理', async () => {
+    mocks.get.mockRejectedValue(new Error('文件不存在'));
+    await expect(fileApi.getFileDetail('404')).rejects.toThrow('文件不存在');
+  });
+});

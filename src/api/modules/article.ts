@@ -145,12 +145,12 @@ export const uploadFile = async (formData: FormData): Promise<UploadResponse> =>
 };
 
 /**
- * 保存资源信息
- * @param {ResourceInfo} resource - 资源信息
- * @returns {Promise<ResourceInfo>} 保存后的资源信息
+ * 登记文件元数据
+ * @param {FileCreateReqVO} file - 文件信息
+ * @returns {Promise<unknown>} 登记结果
  */
-export const saveResource = async (resource: FileCreateReqVO): Promise<unknown> => {
-    return uploadApi.saveResource(resource, 'admin');
+export const saveFile = async (file: FileCreateReqVO): Promise<unknown> => {
+    return uploadApi.saveFile(file, 'admin');
 };
 
 /**

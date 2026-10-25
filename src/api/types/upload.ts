@@ -28,15 +28,5 @@ export interface UploadOptions {
   [key: string]: any;
 }
 
-// 资源信息接口
-export interface ResourceInfo {
-  id?: number;
-  name: string;
-  url: string;
-  type: string;
-  size: number;
-  [key: string]: any;
-}
-
 // 资源上传响应
 export type UploadResponse = string;

@@ -98,21 +98,21 @@ export const uploadFile = async (formData: FormData, scope: SessionScope, option
 };
 
 /**
- * 保存资源信息
- * @param {FileCreateReqVO} resource - 使用实体同名字段的资源信息
+ * 登记文件元数据
+ * @param {FileCreateReqVO} file - 使用实体同名字段的文件信息
  * @param {SessionScope} scope - 当前上传使用的会话域
- * @returns {Promise<FileRespVO>} - 返回保存结果
+ * @returns {Promise<FileRespVO>} - 返回登记结果
  */
-export const saveResource = async (resource: FileCreateReqVO, scope: SessionScope): Promise<FileRespVO> => {
+export const saveFile = async (file: FileCreateReqVO, scope: SessionScope): Promise<FileRespVO> => {
     const auth = useAuthStore();
     auth.readStorage(scope);
     if (scope === 'admin') {
-        if (!auth.adminIsOwner) throw new Error('资源登记仅支持已验证的站长后台会话');
-        const res = await request.post<FileRespVO>('/file/admin/save', resource, { authScope: 'admin' });
+        if (!auth.adminIsOwner) throw new Error('文件登记仅支持已验证的站长后台会话');
+        const res = await request.post<FileRespVO>('/file/admin/save', file, { authScope: 'admin' });
         return res.data;
     }
     // C 端走统一登记端点，拥有者由后端按会话强制写入。
-    const res = await request.post<FileRespVO>('/file/register', resource, { authScope: scope });
+    const res = await request.post<FileRespVO>('/file/register', file, { authScope: scope });
     return res.data;
 };
 
@@ -194,7 +194,7 @@ export async function uploadMedia(file: File, scope: SessionScope, prefix: strin
         url = cdnDomain ? `${cdnDomain}/${storedKey.replace(/^\/+/, '')}` : storedKey;
         // 每次成功上传都登记元数据：后台直接写 admin，C 端走 /file/register。
         try {
-            await saveResource({ originalName: payload.name, storagePath: storedKey,
+            await saveFile({ originalName: payload.name, storagePath: storedKey,
                 fileSize: payload.size, mimeType, thirdPartyName: 3,
                 cdnDomain: cdnDomain ? `${cdnDomain}/` : '', scene,
                 ...(fileHash ? { fileHash } : {}) }, scope);
@@ -214,5 +214,5 @@ export default {
     getUpToken,
     getUploadToken,
     uploadFile,
-    saveResource
+    saveFile
 };

@@ -96,7 +96,6 @@
   // 定义接口
   interface CommonUtils {
     isEmpty: (value: any) => boolean;
-    saveResource: (prefix: string | null, type: string, url: string, size: number, mimeType: string, originalName: string | null, storeType: string) => void;
   }
 
   interface AppConstants {

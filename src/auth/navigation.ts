@@ -12,7 +12,7 @@ export const ADMIN_ROLES: Readonly<Record<string, readonly Role[]>> = {
   '/admin/category/list': [0, 1],
   '/admin/comment/list': [0, 1],
   '/admin/danmaku/list': [0, 1],
-  '/admin/resourceList': [0, 1],
+  '/admin/fileList': [0, 1],
   '/admin/loveList': [0, 1],
   '/admin/resourcePathList': [0, 1],
   '/admin/tag/list': [0, 1],
