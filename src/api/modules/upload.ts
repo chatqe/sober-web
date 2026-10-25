@@ -59,10 +59,27 @@ export const uploadFile = async (formData: FormData, scope: SessionScope, option
 export const saveResource = async (resource: FileCreateReqVO, scope: SessionScope): Promise<FileRespVO> => {
     const auth = useAuthStore();
     auth.readStorage(scope);
-    if (scope !== 'admin' || !auth.adminIsOwner) throw new Error('资源登记仅支持已验证的站长后台会话');
-    const res = await request.post<FileRespVO>('/file/admin/save', resource, { authScope: scope });
+    if (scope === 'admin') {
+        if (!auth.adminIsOwner) throw new Error('资源登记仅支持已验证的站长后台会话');
+        const res = await request.post<FileRespVO>('/file/admin/save', resource, { authScope: 'admin' });
+        return res.data;
+    }
+    // C 端走统一登记端点，拥有者由后端按会话强制写入。
+    const res = await request.post<FileRespVO>('/file/register', resource, { authScope: scope });
     return res.data;
 };
+
+/** 前端上传前缀 → 后端业务场景，避免把 articlePicture/graffiti 直接当 scene 落库。 */
+const SCENE_BY_PREFIX: Record<string, string> = {
+    avatar: 'avatar',
+    graffiti: 'comment',
+    comment: 'comment',
+    moment: 'moment',
+    cover: 'article-cover',
+    articlePicture: 'article-content'
+};
+
+const sceneOf = (prefix: string): string => SCENE_BY_PREFIX[prefix] ?? 'unknown';
 
 export interface MediaUploadResult { url: string; snapshot: SessionSnapshot }
 
@@ -99,16 +116,14 @@ export async function uploadMedia(file: File, scope: SessionScope, prefix: strin
         if (!result?.key) throw new Error('上传服务未返回文件路径');
         const cdnDomain = qiniuDownload ? qiniuDownload.replace(/\/+$/, '') + '/' : '';
         url = cdnDomain + result.key.replace(/^\/+/, '');
-        // 资源登记维持站长权限，WEB 和管理员不借用另一端身份。
-        if (scope === 'admin' && user.userType === 0) {
-            try {
-                await saveResource({ originalName: file.name, storagePath: result.key,
-                    fileSize: file.size, mimeType: file.type || 'application/octet-stream',
-                    thirdPartyName: 3, cdnDomain }, scope);
-            } catch (error) {
-                check();
-                ElMessage.warning('文件已上传，但资源登记失败');
-            }
+        // 每次成功上传都登记元数据：后台直接写 admin，C 端走 /file/register。
+        try {
+            await saveResource({ originalName: file.name, storagePath: result.key,
+                fileSize: file.size, mimeType: file.type || 'application/octet-stream',
+                thirdPartyName: 3, cdnDomain, scene: sceneOf(prefix) }, scope);
+        } catch (error) {
+            check();
+            ElMessage.warning('文件已上传，但资源登记失败');
         }
     } else {
         throw new Error('未配置可用的上传方式');

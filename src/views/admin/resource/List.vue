@@ -6,28 +6,8 @@
         <span>资源管理</span>
       </div>
       <div class="toolbar">
-        <el-select clearable v-model="pagination.resourceType" placeholder="资源类型" class="filter-select">
-          <el-option key="21" label="Video.Article" value="video/article"></el-option>
-          <el-option key="20" label="公共资源" value="assets"></el-option>
-          <el-option key="10" label="表情包" value="internetMeme"></el-option>
-          <el-option key="1" label="用户头像" value="userAvatar"></el-option>
-          <el-option key="2" label="文章封面" value="articleCover"></el-option>
-          <el-option key="3" label="文章图片" value="articlePicture"></el-option>
-          <el-option key="5" label="网站头像" value="webAvatar"></el-option>
-          <el-option key="4" label="背景图片" value="webBackgroundImage"></el-option>
-          <el-option key="6" label="随机头像" value="randomAvatar"></el-option>
-          <el-option key="7" label="随机封面" value="randomCover"></el-option>
-          <el-option key="8" label="画笔图片" value="graffiti"></el-option>
-          <el-option key="9" label="评论图片" value="commentPicture"></el-option>
-          <el-option key="11" label="聊天群头像" value="im/groupAvatar"></el-option>
-          <el-option key="12" label="群聊天图片" value="im/groupMessage"></el-option>
-          <el-option key="13" label="朋友聊天图片" value="im/friendMessage"></el-option>
-          <el-option key="14" label="音乐声音" value="funnyUrl"></el-option>
-          <el-option key="15" label="音乐封面" value="funnyCover"></el-option>
-          <el-option key="16" label="Love.Cover" value="love/bgCover"></el-option>
-          <el-option key="17" label="Love.Man" value="love/manCover"></el-option>
-          <el-option key="18" label="Love.Woman" value="love/womanCover"></el-option>
-          <el-option key="19" label="收藏夹封面" value="favoritesCover"></el-option>
+        <el-select clearable v-model="pagination.scene" placeholder="业务场景" class="filter-select">
+          <el-option v-for="item in sceneOptions" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
         <el-button type="primary" @click="search()">搜索</el-button>
         <el-button type="primary" @click="addResources()">新增资源</el-button>
@@ -35,34 +15,33 @@
       <el-table :data="resources" border class="table" stripe header-cell-class-name="table-header">
         <el-table-column prop="id" label="ID" width="55" align="center" />
         <el-table-column prop="originalName" label="名称" align="center" />
-        <el-table-column prop="userId" label="用户ID" align="center" width="90" />
-        <el-table-column prop="type" label="资源类型" align="center" width="120" />
-        <el-table-column label="状态" align="center" width="100">
+        <el-table-column prop="ownerId" label="拥有者ID" align="center" width="90" />
+        <el-table-column prop="scene" label="场景" align="center" width="130" />
+        <el-table-column label="状态" align="center" width="90">
           <template #default="scope">
-            <el-tag :type="scope.row.status === false ? 'danger' : 'success'" disable-transitions size="small">
-              {{scope.row.status === false ? '禁用' : '启用'}}
+            <el-tag :type="scope.row.status === 0 ? 'danger' : 'success'" disable-transitions size="small">
+              {{scope.row.status === 0 ? '禁用' : '启用'}}
             </el-tag>
-            <el-switch @click="changeStatus(scope.row)" v-model="scope.row.status" size="small" />
           </template>
         </el-table-column>
         <el-table-column label="路径" align="center">
           <template #default="scope">
-            <template v-if="!$common.isEmpty(scope.row.mimeType) && scope.row.mimeType.includes('image')">
-              <el-image lazy :preview-src-list="[scope.row.path]" class="table-td-thumb" :src="scope.row.path" fit="cover" />
-            </template>
-            <template v-else>
-              <span class="path-text">{{scope.row.path}}</span>
-            </template>
+            <el-image v-if="canPreview(scope.row)" lazy :preview-src-list="[mediaUrl(scope.row)]" class="table-td-thumb" :src="mediaUrl(scope.row)" fit="cover" />
+            <span v-else class="path-text">{{scope.row.storagePath}}</span>
           </template>
         </el-table-column>
         <el-table-column label="大小(KB)" align="center" width="90">
           <template #default="scope">
-            {{Math.round(scope.row.size / 1024)}}
+            {{Math.round((scope.row.fileSize || 0) / 1024)}}
           </template>
         </el-table-column>
         <el-table-column prop="mimeType" label="MIME类型" align="center" width="140" />
-        <el-table-column prop="storeType" label="存储平台" align="center" width="90" />
-        <el-table-column prop="createTime" label="创建时间" align="center" width="155" />
+        <el-table-column label="存储平台" align="center" width="100">
+          <template #default="scope">{{storageLabel(scope.row)}}</template>
+        </el-table-column>
+        <el-table-column label="创建时间" align="center" width="155">
+          <template #default="scope">{{formatTime(scope.row.createTime)}}</template>
+        </el-table-column>
         <el-table-column label="操作" width="80" align="center" fixed="right">
           <template #default="scope">
             <el-button type="danger" link size="small" @click="handleDelete(scope.row)">删除</el-button>
@@ -93,7 +72,7 @@
             <el-option v-for="(item, i) in storeTypes" :key="i" :label="item.label" :value="item.value" />
           </el-select>
         </div>
-        <uploadPicture scope="admin" :prefix="pagination.resourceType" @addPicture="addFile"
+        <uploadPicture scope="admin" :prefix="pagination.scene" @addPicture="addFile"
                        :storeType="storeType"
                        :listType="'text'" :accept="'image/*, video/*, audio/*'"
                        :maxSize="100" :maxNumber="10"></uploadPicture>
@@ -112,17 +91,18 @@ import { resourceApi } from '@/api/index.js';
 import type { CommonUtils } from '@/types'
 import type { _DeleteParams } from '@/types/modules/_deleteParams'
 
-// 定义接口
+// 定义接口（对齐 file_info 字段）
 interface Resource {
   id: number;
   originalName: string;
-  userId: number;
-  type: string;
-  status: boolean;
-  path: string;
+  ownerId: number | null;
+  scene: string;
+  status: number;
+  storagePath: string;
+  cdnDomain?: string;
   mimeType: string;
-  size: number;
-  storeType: string;
+  fileSize: number;
+  thirdPartyName: number;
   createTime: string;
   [key: string]: any;
 }
@@ -131,17 +111,12 @@ interface Pagination {
   current: number;
   size: number;
   total: number;
-  resourceType: string;
+  scene: string;
 }
 
 interface StoreType {
   label: string;
   value: string;
-}
-
-interface ResourceStatusRequest {
-  id: number;
-  flag: boolean;
 }
 
 const $common = inject<CommonUtils>('$common')!
@@ -154,29 +129,54 @@ const pagination: Pagination = reactive({
   current: 1,
   size: 10,
   total: 0,
-  resourceType: ""
+  scene: ""
 });
+
+const sceneOptions: StoreType[] = [
+  {label: "用户头像", value: "avatar"},
+  {label: "动态图片", value: "moment"},
+  {label: "评论图片", value: "comment"},
+  {label: "文章封面", value: "article-cover"},
+  {label: "文章正文", value: "article-content"},
+  {label: "站点素材", value: "system"},
+  {label: "未知场景", value: "unknown"}
+];
 
 const storeTypes: StoreType[] = [
   {label: "服务器", value: "local"},
   {label: "七牛云", value: "qiniu"}
 ];
 
+const isImage = (row: Resource): boolean => !!row.mimeType && row.mimeType.includes('image');
+
+// cdnDomain 为空时退回存储相对路径，避免拼出双斜杠
+const mediaUrl = (row: Resource): string => {
+  const path = (row.storagePath || '').replace(/^\/+/, '');
+  const base = (row.cdnDomain || '').replace(/\/+$/, '');
+  return base ? `${base}/${path}` : path;
+};
+
+// 无 CDN 前缀时相对路径浏览器无法直接访问，不渲染缩略图以免出现破图
+const canPreview = (row: Resource): boolean => isImage(row) && !!row.cdnDomain;
+
+const formatTime = (value: string): string => (value || '').replace('T', ' ').slice(0, 19);
+
+const storageLabel = (row: Resource): string =>
+  row.thirdPartyName === 3 ? '七牛云' : row.thirdPartyName === 1 ? '服务器' : '-';
+
 // 获取资源列表
 const getResources = async (): Promise<void> => {
   try {
     const res = await resourceApi.listResource(pagination);
-    if (!res.data) {
+    if ($common.isEmpty(res)) {
       ElMessage({
         message: '获取数据失败',
         type: "error"
       });
       return;
     }
-    if (!($common.isEmpty(res))) {
-      resources.value = res.list;
-      pagination.total = res.total;
-    }
+    resources.value = res.list ?? [];
+    pagination.total = res.total ?? 0;
   } catch (error: any) {
     ElMessage({
       message: error.message || '请求失败',
@@ -218,33 +218,16 @@ const handleDelete = async (item: Resource): Promise<void> => {
   }
 };
 
-// 更改资源状态
-const changeStatus = async (item: Resource): Promise<void> => {
-  try {
-    const statusRequest: ResourceStatusRequest = {id: item.id, flag: item.status};
-    await resourceApi.changeResourceStatus(statusRequest);
-    ElMessage({
-      message: "修改成功！",
-      type: "success"
-    });
-  } catch (error: any) {
-    ElMessage({
-      message: error.message || '请求失败',
-      type: "error"
-    });
-  }
-};
-
-// 添加文件
-const addFile = (res: any): void => {
-  // 保持空实现，与原代码一致
+// 上传完成后刷新列表
+const addFile = (): void => {
+  getResources();
 };
 
 // 新增资源
 const addResources = (): void => {
-  if ($common.isEmpty(pagination.resourceType)) {
+  if ($common.isEmpty(pagination.scene)) {
     ElMessage({
-      message: "请选择资源类型！",
+      message: "请先选择业务场景！",
       type: "error"
     });
     return;
