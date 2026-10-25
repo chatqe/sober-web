@@ -314,8 +314,21 @@
             <el-input v-model="password"></el-input>
           </div>
           <div v-else-if="dialogTitle === '修改头像'">
+            <div style="margin-bottom: 10px">
+              <el-button type="primary" plain @click="avatarPickerVisible = true">从我上传的图片选择</el-button>
+            </div>
             <uploadPicture scope="web" :prefix="'userAvatar'" @addPicture="addPicture" :maxSize="1"
                            :maxNumber="1"></uploadPicture>
+            <!-- 选图容器：列表里没有想要的图时，可在弹窗内直接上传 -->
+            <imagePickerDialog
+              v-model="avatarPickerVisible"
+              title="选择头像"
+              scope="web"
+              source="mine"
+              scene="avatar"
+              upload-prefix="userAvatar"
+              :max-size="1"
+              @confirm="applyAvatarPick" />
           </div>
           <div v-else-if="dialogTitle === '找回密码'">
             <div class="myCenter" style="margin-bottom: 12px">
@@ -386,6 +399,7 @@ const $constant = inject('$constant')
 // 异步导入组件
 const proButton = defineAsyncComponent(() => import("../../../components/base/ProButton.vue"))
 const uploadPicture = defineAsyncComponent(() => import("../../../components/media/UploadPicture.vue"))
+const imagePickerDialog = defineAsyncComponent(() => import("../../../components/media/ImagePickerDialog.vue"))
 
 // 状态管理
 // ... existing code ...
@@ -442,6 +456,13 @@ onUnmounted(() => {
 // 上传头像回调
 const addPicture = (res) => {
   avatar.value = res
+  submitDialog()
+}
+
+// 从已有图片中选头像：与上传回调走同一条提交链路
+const avatarPickerVisible = ref(false)
+const applyAvatarPick = (file, url) => {
+  avatar.value = url
   submitDialog()
 }
 

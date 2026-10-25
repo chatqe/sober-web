@@ -116,14 +116,21 @@ export const saveFile = async (file: FileCreateReqVO, scope: SessionScope): Prom
     return res.data;
 };
 
-/** 前端上传前缀 → 后端业务场景，避免把 articlePicture/graffiti 直接当 scene 落库。 */
+/** 前端上传前缀 → 后端业务场景，避免把 articleCover/graffiti 直接当 scene 落库。 */
 const SCENE_BY_PREFIX: Record<string, string> = {
     avatar: 'avatar',
+    userAvatar: 'avatar',
     graffiti: 'comment',
     comment: 'comment',
     moment: 'moment',
     cover: 'article-cover',
-    articlePicture: 'article-content'
+    articleCover: 'article-cover',
+    articlePicture: 'article-content',
+    // 站点级素材：logo、背景图、随机头像/封面库
+    webAvatar: 'system',
+    webBackgroundImage: 'system',
+    randomAvatar: 'system',
+    randomCover: 'system'
 };
 
 const sceneOf = (prefix: string): string => SCENE_BY_PREFIX[prefix] ?? 'unknown';
@@ -183,11 +190,14 @@ export async function uploadMedia(file: File, scope: SessionScope, prefix: strin
         url = await uploadFile(data, scope, options);
     } else if (storeType === 'qiniu') {
         if (!credential.token) throw new Error('上传凭证未返回 token');
+        // 上传域名跟着 bucket 所在区域变，写死会触发“incorrect region”；以凭证下发的为准，前端常量只兜底
+        const uploadHost = (credential.uploadUrl || qiniuUrl || '').replace(/\/+$/, '');
+        if (!uploadHost) throw new Error('上传凭证未返回上传地址');
         const data = new FormData();
         data.append('file', payload);
         data.append('key', key);
         data.append('token', credential.token);
-        const result = await request.uploadQiniu<{ key: string }>(qiniuUrl, data);
+        const result = await request.uploadQiniu<{ key: string }>(uploadHost, data);
         check();
         const storedKey = result?.key || key;
         const cdnDomain = (qiniuDownload || credential.downloadUrl || '').replace(/\/+$/, '');

@@ -54,6 +54,7 @@
       <el-form-item label="封面" prop="articleCover">
         <div style="display: flex">
           <el-input v-model="article.articleCover"></el-input>
+          <el-button style="margin-left: 10px" @click="coverPickerVisible = true">从图片库选择</el-button>
           <el-image class="table-td-thumb"
                     lazy
                     style="margin-left: 10px"
@@ -90,6 +91,16 @@
         <el-button type="primary" @click="submitForm('ruleForm')">保存</el-button>
         <el-button type="danger" @click="resetForm('ruleForm')">重置所有修改</el-button>
       </div>
+    
+      <!-- 封面选图容器：没有合适素材时可在弹窗内直接上传 -->
+      <ImagePickerDialog
+        v-model="coverPickerVisible"
+        title="选择文章封面"
+        scope="admin"
+        source="library"
+        upload-prefix="articleCover"
+        :max-size="8"
+        @confirm="applyCoverPick" />
     </div>
   </div>
 </template>
@@ -106,6 +117,7 @@ import { onBeforeUnmount } from 'vue'
 
 // 组件导入
 import uploadPicture from '../../../components/media/UploadPicture.vue'
+import ImagePickerDialog from '../../../components/media/ImagePickerDialog.vue'
 import { MdEditor } from 'md-editor-v3'
 import 'md-editor-v3/lib/style.css'
 
@@ -195,6 +207,12 @@ const imgAdd = async (file, insertImage) => {
 const addArticleCover = (res) => {
   article.articleCover = res;
 }
+
+// 图片库选图：选中即回填封面地址
+const coverPickerVisible = ref(false);
+const applyCoverPick = (file, url) => {
+  article.articleCover = url;
+};
 
 // 获取分类和标签
 const getSortAndLabel = async () => {

@@ -52,6 +52,12 @@ export const updateFile = async (params: FileUpdateParams): Promise<FileItem> =>
     return res.data;
 };
 
+/** 我的图片分页：C 端选图容器使用，拥有者由后端按会话强制过滤 */
+export const listMyFiles = async (params: FileListParams = {}): Promise<FilePage<FileItem>> => {
+    const res = await request.post<FilePage<FileItem>>('/file/my/list', params, { authScope: 'web' });
+    return res.data;
+};
+
 /** 回收站分页 */
 export const listRecycleFiles = async (params: FileListParams = {}): Promise<FilePage<FileItem>> => {
     const res = await request.post<FilePage<FileItem>>('/file/recycle/list', params, ADMIN);

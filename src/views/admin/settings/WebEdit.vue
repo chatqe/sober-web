@@ -57,6 +57,7 @@
               <el-form-item label="背景图片" prop="backgroundImage">
                 <div class="media-input">
                   <el-input v-model="webInfo.backgroundImage" placeholder="请输入背景图片URL" />
+                  <el-button @click="openPicker('backgroundImage')">选择图片</el-button>
                   <el-image
                     v-if="webInfo.backgroundImage"
                     class="preview-thumb"
@@ -76,6 +77,7 @@
               <el-form-item label="站点头像" prop="avatar">
                 <div class="media-input">
                   <el-input v-model="webInfo.avatar" placeholder="请输入头像URL" />
+                  <el-button @click="openPicker('avatar')">选择图片</el-button>
                   <el-image
                     v-if="webInfo.avatar"
                     class="preview-thumb"
@@ -288,6 +290,16 @@
           <el-button type="danger" plain @click="resetForm">重置所有修改</el-button>
         </div>
       </main>
+
+      <!-- 站点素材选图容器：没有合适素材时可在弹窗内直接上传 -->
+      <ImagePickerDialog
+        v-model="picker.visible"
+        :title="picker.title"
+        scope="admin"
+        source="library"
+        scene="system"
+        :upload-prefix="picker.prefix"
+        @confirm="applyPick" />
     </div>
   </div>
 </template>
@@ -300,6 +312,7 @@ import {
 } from '@element-plus/icons-vue';
 import { webInfoApi } from '@/api/index.js';
 import uploadPicture from '../../../components/media/UploadPicture.vue';
+import ImagePickerDialog from '../../../components/media/ImagePickerDialog.vue';
 
 const $constant = inject('$constant');
 const $common = inject('$common');
@@ -365,6 +378,24 @@ const addBackgroundImage = (res) => {
 };
 const addAvatar = (res) => {
   webInfo.avatar = res;
+};
+
+// 选图容器：记录当前回填目标，上传前缀与字段保持一致
+const picker = reactive({ visible: false, target: '', title: '', prefix: '' });
+const PICKER_CONF = {
+  backgroundImage: { title: '选择背景图片', prefix: 'webBackgroundImage' },
+  avatar: { title: '选择站点头像', prefix: 'webAvatar' },
+};
+const openPicker = (target) => {
+  const conf = PICKER_CONF[target];
+  if (!conf) return;
+  picker.target = target;
+  picker.title = conf.title;
+  picker.prefix = conf.prefix;
+  picker.visible = true;
+};
+const applyPick = (file, url) => {
+  webInfo[picker.target] = url;
 };
 const addRandomAvatar = (res) => {
   randomAvatar.value.push(res);

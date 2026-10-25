@@ -26,6 +26,17 @@ describe('file 模块 API', () => {
     expect(result).toBe(page);
   });
 
+  it('我的图片走 C 端 /file/my/list，使用 web 会话', async () => {
+    const page = { list: [{ id: '7', storagePath: 'me/a.png' }], total: 1, page: 1, pageSize: 24 };
+    mocks.post.mockResolvedValue({ code: 200, data: page });
+
+    const result = await fileApi.listMyFiles({ current: 1, size: 24, scene: 'avatar' });
+
+    expect(mocks.post).toHaveBeenLastCalledWith('/file/my/list',
+      { current: 1, size: 24, scene: 'avatar' }, { authScope: 'web' });
+    expect(result).toBe(page);
+  });
+
   it('详情使用 GET /file/detail/{id}', async () => {
     const detail = { id: '9', storagePath: 'a.jpg', visitPath: 'http://cdn/a.jpg' };
     mocks.get.mockResolvedValue({ code: 200, data: detail });
