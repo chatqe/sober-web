@@ -5,7 +5,7 @@ export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   test: {
     environment: 'jsdom',
-    include: ['src/auth/**/*.test.ts'],
+    include: ['src/**/*.test.ts'],
     clearMocks: true,
   },
 })

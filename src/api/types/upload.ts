@@ -14,9 +14,17 @@ export interface QiniuTokenParams {
 // 七牛云上传token响应数据
 export type QiniuTokenResponse = string;
 
+// 上传前压缩结果
+interface CompressionInfo {
+  originalSize: number;
+  size: number;
+}
+
 // 上传选项接口
 export interface UploadOptions {
   onProgress?: (progressEvent: any) => void;
+  /** 上传前压缩成功后的回调，用于展示压缩前后体积。 */
+  onCompressed?: (info: CompressionInfo) => void;
   [key: string]: any;
 }
 

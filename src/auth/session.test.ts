@@ -430,6 +430,8 @@ describe('上传身份链', () => {
     const gate = deferred<void>()
     transport.mockImplementationOnce(async config => { await gate.promise; return credential(config) })
     const upload = uploadMedia(file(), 'web', 'avatar', 'qiniu', 'https://upload.example.invalid', 'https://cdn.example.invalid/')
+    // 压缩是凭证请求前的异步步骤，等请求真正发出后再切号
+    await vi.waitFor(() => expect(transport).toHaveBeenCalledTimes(1))
     auth.accept('web', session('web', 33, 2, 'n'))
     gate.resolve()
     await expect(upload).rejects.toMatchObject({ code: 'ERR_CANCELED' })

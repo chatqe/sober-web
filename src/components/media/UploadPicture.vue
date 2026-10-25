@@ -115,7 +115,19 @@ function submitUpload(): void {
 // 自定义上传
 function customUpload(options: UploadRequestOptions): Promise<MediaUploadResult> {
   return uploadApi.uploadMedia(options.file, props.scope, props.prefix, props.storeType,
-    $constant.qiniuUrl, $constant.qiniuDownload, { onProgress: options.onProgress });
+    $constant.qiniuUrl, $constant.qiniuDownload, {
+      onProgress: options.onProgress,
+      onCompressed: ({ originalSize, size }) => {
+        if (disposed) return;
+        ElMessage.info(`已压缩：${formatSize(originalSize)} → ${formatSize(size)}`);
+      }
+    });
+}
+
+// 体积展示：超过 1MB 用 MB，否则用 KB
+function formatSize(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)}MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))}KB`;
 }
 
 // 文件上传成功时的钩子
@@ -132,8 +144,12 @@ function handleError(err: any, file: UploadFile, fileList: UploadFile[]): void {
   });
 }
 
-// 上传文件之前的钩子
-function beforeUpload(_file: UploadFile): boolean | void {
+// 上传文件之前的钩子：先拦非图片，压缩在 uploadMedia 内统一完成
+function beforeUpload(file: UploadFile): boolean | void {
+  if (props.accept === 'image/*' && file.raw && file.raw.type && !file.raw.type.startsWith('image/')) {
+    ElMessage({ message: '仅支持图片文件', type: 'warning' });
+    return false;
+  }
   return;
 }
 

@@ -10,6 +10,7 @@ import type { SessionScope, SessionSnapshot } from '@/auth/types';
 import { CanceledError } from 'axios';
 import { useAuthStore } from '@/stores/modules/auth';
 import { ElMessage } from 'element-plus';
+import { compressImage } from '@/utils/image/compressImage';
 import type { FileCreateReqVO } from '@/types/modules/fileCreateReqVO';
 import type { FileRespVO } from '@/types/modules/fileRespVO';
 import type {
@@ -145,18 +146,27 @@ export async function uploadMedia(file: File, scope: SessionScope, prefix: strin
         throw new Error('本地上传仅支持已验证的站长后台会话');
     }
 
-    const mimeType = file.type || 'application/octet-stream';
+    // 上传前压缩：只对图片生效，失败/无收益时保留原文件
+    const compressed = await compressImage(file);
+    check();
+    if (compressed.compressed) {
+        options.onCompressed?.({ originalSize: compressed.originalSize, size: compressed.size });
+    }
+    const payload = compressed.file;
+
+    const mimeType = payload.type || 'application/octet-stream';
     const scene = sceneOf(prefix);
     const credential = await getUploadToken({
         scene,
-        originalName: file.name,
+        originalName: payload.name,
         mimeType,
-        fileSize: file.size
+        fileSize: payload.size
     }, scope);
     check();
     const key = credential.key;
     if (!key) throw new Error('上传凭证未返回存储路径');
-    const fileHash = await sha256Hex(file);
+    // 摘要必须针对实际上传的字节，否则与对象内容不一致
+    const fileHash = await sha256Hex(payload);
     check();
 
     let url: string;
@@ -164,7 +174,7 @@ export async function uploadMedia(file: File, scope: SessionScope, prefix: strin
         const data = new FormData();
         // 服务端 Key 已含文件名，这里拆成目录与文件名，保证落盘路径与凭证一致。
         const nameAt = key.lastIndexOf('/') + 1;
-        data.append('file', file);
+        data.append('file', payload);
         data.append('key', key);
         data.append('originalName', key.slice(nameAt));
         data.append('relativePath', key.slice(0, nameAt));
@@ -174,7 +184,7 @@ export async function uploadMedia(file: File, scope: SessionScope, prefix: strin
     } else if (storeType === 'qiniu') {
         if (!credential.token) throw new Error('上传凭证未返回 token');
         const data = new FormData();
-        data.append('file', file);
+        data.append('file', payload);
         data.append('key', key);
         data.append('token', credential.token);
         const result = await request.uploadQiniu<{ key: string }>(qiniuUrl, data);
@@ -184,8 +194,8 @@ export async function uploadMedia(file: File, scope: SessionScope, prefix: strin
         url = cdnDomain ? `${cdnDomain}/${storedKey.replace(/^\/+/, '')}` : storedKey;
         // 每次成功上传都登记元数据：后台直接写 admin，C 端走 /file/register。
         try {
-            await saveResource({ originalName: file.name, storagePath: storedKey,
-                fileSize: file.size, mimeType, thirdPartyName: 3,
+            await saveResource({ originalName: payload.name, storagePath: storedKey,
+                fileSize: payload.size, mimeType, thirdPartyName: 3,
                 cdnDomain: cdnDomain ? `${cdnDomain}/` : '', scene,
                 ...(fileHash ? { fileHash } : {}) }, scope);
         } catch (error) {
