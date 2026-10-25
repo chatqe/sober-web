@@ -12,7 +12,11 @@ export const ADMIN_ROLES: Readonly<Record<string, readonly Role[]>> = {
   '/admin/category/list': [0, 1],
   '/admin/comment/list': [0, 1],
   '/admin/danmaku/list': [0, 1],
+  // 旧地址保留：/admin/fileList 重定向到 /admin/file/list，登录回跳白名单仍需放行
   '/admin/fileList': [0, 1],
+  '/admin/file/list': [0, 1],
+  '/admin/file/recycle': [0, 1],
+  '/admin/file/governance': [0, 1],
   '/admin/loveList': [0, 1],
   '/admin/resourcePathList': [0, 1],
   '/admin/tag/list': [0, 1],

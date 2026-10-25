@@ -23,7 +23,8 @@ import type {
   FileRefItem,
   FileRefListParams,
   FileUnreferencedParams,
-  FileUnreferencedResult
+  FileUnreferencedResult,
+  FileUpdateParams
 } from '../types';
 
 const ADMIN = { authScope: 'admin' } as const;
@@ -43,6 +44,12 @@ export const getFileDetail = async (id: string): Promise<FileDetail> => {
 /** 删除文件：force=false 移入回收站，true 永久删除（被引用时后端返回 409） */
 export const deleteFile = async (params: FileDeleteParams): Promise<void> => {
     await request.post('/file/admin/delete', { id: params.id, force: params.force === true }, ADMIN);
+};
+
+/** 编辑元信息：仅文件名与业务场景，未传字段保持原值 */
+export const updateFile = async (params: FileUpdateParams): Promise<FileItem> => {
+    const res = await request.post<FileItem>('/file/admin/update', params, ADMIN);
+    return res.data;
 };
 
 /** 回收站分页 */

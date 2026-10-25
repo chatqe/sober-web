@@ -10,6 +10,7 @@
     <el-menu
       class="sidebar-menu"
       :default-active="currentRoutePath"
+      :default-openeds="openeds"
       :unique-opened="true"
       @select="handleMenuSelect"
     >
@@ -46,6 +47,7 @@ import { computed } from 'vue'
 import router from '@/router'
 import { useAuthStore, useAdminTabsStore } from '@/stores'
 import { canAccessAdmin } from '@/auth/navigation'
+import type { Role } from '@/auth/types'
 import {
   House, Setting, User, Document, Notebook,
   EditPen, ChatDotRound, ChatLineSquare, Paperclip, CreditCard, Sugar, Monitor, CollectionTag,
@@ -55,6 +57,20 @@ const authStore = useAuthStore()
 const tabStore = useAdminTabsStore()
 
 const currentRoutePath = computed(() => router.currentRoute.value.path)
+
+// 进入子页面时自动展开所属分组（仅文件与文章有二级菜单）
+const openeds = computed(() => {
+  const path = router.currentRoute.value.path
+  const groups: string[] = []
+  if (path.startsWith('/admin/file/')) groups.push('/admin/file')
+  if (path.startsWith('/admin/article/')) groups.push('/admin/article/list')
+  return groups
+})
+
+// 子菜单的父级本身不在白名单里，需要按子项可见性判定
+const menuVisible = (item: any, role?: Role): boolean =>
+  canAccessAdmin(item.index, role)
+  || (item.subs ?? []).some((sub: any) => canAccessAdmin(sub.index, role))
 
 const menuItems = computed(() =>
   ([
@@ -67,7 +83,11 @@ const menuItems = computed(() =>
     { icon: Notebook,      index: '/admin/category/list',     title: '分类管理', isAdmin: true  },
     { icon: Sugar,         index: '/admin/loveList',         title: '表白墙',   isAdmin: true  },
     { icon: ChatDotRound,  index: '/admin/danmaku/list',        title: '弹幕管理', isAdmin: true  },
-    { icon: Paperclip,     index: '/admin/fileList',       title: '文件管理', isAdmin: true  },
+    { icon: Paperclip,     index: '/admin/file',           title: '文件管理', isAdmin: true, subs: [
+      { index: '/admin/file/list', title: '文件库' },
+      { index: '/admin/file/recycle', title: '回收站' },
+      { index: '/admin/file/governance', title: '治理工具' },
+    ]},
     { icon: CreditCard,    index: '/admin/resourcePathList', title: '资源聚合', isAdmin: true  },
     { icon: CollectionTag, index: '/admin/tag/list',         title: '标签管理', isAdmin: true  },
     { icon: Setting,       index: '/admin/webEdit',          title: '网站设置', isAdmin: true  },
@@ -75,7 +95,7 @@ const menuItems = computed(() =>
     { icon: CollectionTag, index: '/admin/message/list',      title: '留言管理', isAdmin: true  },
 { icon: ChatLineSquare, index: '/admin/moment/list',       title: '动态管理', isAdmin: false },
   ] as any[]).filter(item => authStore.admin.status === 'verified'
-    && canAccessAdmin(item.index, authStore.admin.session?.user.userType))
+    && menuVisible(item, authStore.admin.session?.user.userType))
 )
 
 const handleMenuSelect = (index: string): void => {

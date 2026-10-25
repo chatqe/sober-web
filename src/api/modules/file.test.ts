@@ -44,6 +44,17 @@ describe('file 模块 API', () => {
     expect(mocks.post).toHaveBeenLastCalledWith('/file/admin/delete', { id: '3', force: true }, ADMIN);
   });
 
+  it('编辑元信息透传文件名与场景', async () => {
+    const item = { id: '3', originalName: 'b.png', scene: 'avatar' };
+    mocks.post.mockResolvedValue({ code: 200, data: item });
+
+    const result = await fileApi.updateFile({ id: '3', originalName: 'b.png', scene: 'avatar' });
+
+    expect(mocks.post).toHaveBeenLastCalledWith('/file/admin/update',
+      { id: '3', originalName: 'b.png', scene: 'avatar' }, ADMIN);
+    expect(result).toBe(item);
+  });
+
   it('回收站列表与恢复', async () => {
     await fileApi.listRecycleFiles({ current: 1, size: 10 });
     expect(mocks.post).toHaveBeenLastCalledWith('/file/recycle/list', { current: 1, size: 10 }, ADMIN);

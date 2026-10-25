@@ -1,5 +1,16 @@
 <template>
-  <div class="governance">
+  <div class="page-container">
+    <FilePageHeader
+      title="治理工具"
+      description="扫描未登记对象、补登记与清理未引用文件；所有写操作默认仅预演，确认后再执行。"
+      :icon="Tools"
+    >
+      <template #actions>
+        <el-button link type="primary" @click="router.push('/admin/file/list')">返回文件库</el-button>
+        <el-button link type="primary" @click="router.push('/admin/file/recycle')">回收站</el-button>
+      </template>
+    </FilePageHeader>
+
     <el-card shadow="never" class="panel">
       <template #header>
         <div class="panel-header">
@@ -18,7 +29,7 @@
                 :title="`存储=${scanResult.storeType} 扫描=${scanResult.scanned} 已登记=${scanResult.registered} 未登记=${scanResult.orphanCount}${scanResult.truncated ? '（结果被 limit 截断）' : ''}`" />
 
       <el-table v-if="scanResult" :data="scanResult.list" border size="small" max-height="300"
-                @selection-change="onOrphanSelect">
+                empty-text="该前缀下没有未登记对象" @selection-change="onOrphanSelect">
         <el-table-column type="selection" width="46" />
         <el-table-column prop="key" label="key" min-width="240" show-overflow-tooltip />
         <el-table-column label="大小" width="100" align="center">
@@ -76,7 +87,7 @@
       </div>
 
       <el-table v-loading="loadingUnref" :data="unreferenced" border size="small" max-height="360"
-                @selection-change="onUnrefSelect">
+                empty-text="没有符合条件的未引用文件" @selection-change="onUnrefSelect">
         <el-table-column type="selection" width="46" />
         <el-table-column prop="id" label="ID" width="70" align="center" />
         <el-table-column prop="originalName" label="名称" min-width="180" show-overflow-tooltip />
@@ -100,7 +111,7 @@
                        @current-change="loadUnreferenced" />
       </div>
 
-      <div class="actions">
+      <div class="actions danger-zone">
         <span class="hint">已选 {{ selectedIds.length }} 个文件</span>
         <el-switch v-model="batchDryRun" />
         <span class="hint">{{ batchDryRun ? '仅预演，不改数据' : '真实执行' }}</span>
@@ -131,7 +142,10 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
+import { Tools } from '@element-plus/icons-vue';
+import FilePageHeader from './components/FilePageHeader.vue';
 import { fileApi } from '@/api/index';
 import { FILE_SCENES } from '@/api/types';
 import type {
@@ -141,6 +155,8 @@ import type {
   FileOrphanScanResult
 } from '@/api/types';
 import { formatBytes, formatTime, sceneLabel } from '@/utils/file/fileFormat';
+
+const router = useRouter();
 
 const scanning = ref(false);
 const backfilling = ref(false);
@@ -266,15 +282,16 @@ onMounted(loadUnreferenced);
 </script>
 
 <style scoped>
-.governance { display: flex; flex-direction: column; gap: 16px; }
+.page-container { display: flex; flex-direction: column; gap: 16px; }
 .panel { border: 1px solid #e2e8f0; border-radius: 10px; }
-.panel-header { display: flex; align-items: baseline; gap: 10px; font-weight: 600; color: #1a1d2e; }
+.panel-header { display: flex; align-items: baseline; gap: 10px; font-weight: 600; color: #1a1d2e; flex-wrap: wrap; }
 .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .prefix { width: 300px; }
 .scene { width: 150px; }
 .hint { font-size: 12px; color: #94a3b8; }
 .summary { margin-bottom: 12px; }
 .actions { display: flex; align-items: center; gap: 14px; margin-top: 12px; flex-wrap: wrap; }
+.danger-zone { padding-top: 12px; border-top: 1px dashed #e2e8f0; }
 .result-table { margin-top: 12px; }
 .pagination { margin-top: 12px; text-align: right; }
 </style>

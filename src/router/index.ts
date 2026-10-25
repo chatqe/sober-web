@@ -146,8 +146,19 @@ const routes: AppRouteRecordRaw[] = [
                 component: () => import('../views/admin/danmaku/List.vue')
             }, {
                 path: 'fileList',
+                redirect: '/admin/file/list'
+            }, {
+                path: 'file/list',
                 name: 'fileList',
                 component: () => import('../views/admin/file/List.vue')
+            }, {
+                path: 'file/recycle',
+                name: 'fileRecycle',
+                component: () => import('../views/admin/file/Recycle.vue')
+            }, {
+                path: 'file/governance',
+                name: 'fileGovernance',
+                component: () => import('../views/admin/file/Governance.vue')
             }, {
                 path: 'loveList',
                 name: 'loveList',

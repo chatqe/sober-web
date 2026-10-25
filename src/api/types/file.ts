@@ -78,6 +78,13 @@ export interface FileDeleteParams {
   force?: boolean;
 }
 
+/** 编辑入参：仅文件名与业务场景，未传字段保持原值 */
+export interface FileUpdateParams {
+  id: string;
+  originalName?: string;
+  scene?: string;
+}
+
 /** 引用记录（file_biz_ref） */
 export interface FileRefItem {
   id: string;

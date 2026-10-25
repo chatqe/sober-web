@@ -29,6 +29,20 @@ export const fileUrl = (item: Pick<FileItem, 'cdnDomain' | 'storagePath'>): stri
   return base ? `${base}/${path}` : path;
 };
 
+/**
+ * 卡片缩略图
+ *
+ * 七牛图片复用后端的 imageView2 在线变换（零额外存储），其余场景直接回原图；
+ * 调用方需对加载失败做降级，避免七牛未启用时裂图。
+ */
+export const thumbUrl = (item: FileItem, width = 480): string => {
+  const base = fileUrl(item);
+  if (!base || item.thirdPartyName !== 3 || !isImageFile(item) || item.mimeType === 'image/gif') {
+    return base;
+  }
+  return `${base}${base.includes('?') ? '&' : '?'}imageView2/2/w/${width}/q/75`;
+};
+
 /** 1-本地 3-七牛云，其余按未知处理 */
 export const storageLabel = (thirdPartyName?: number): string =>
   thirdPartyName === 3 ? '七牛云' : thirdPartyName === 1 ? '服务器' : '-';

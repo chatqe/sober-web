@@ -120,6 +120,14 @@ describe('独立状态与角色边界', () => {
       expect(safeAdminRedirect(path, 1)).toBe('/admin/main')
     }
   })
+  it('文件管理拆为三个子路由，旧地址仍可重定向', () => {
+    expect(router.getRoutes().find(route => route.path === '/admin/fileList')?.redirect)
+      .toBe('/admin/file/list')
+    expect(router.resolve('/admin/file/list').name).toBe('fileList')
+    expect(router.resolve('/admin/file/recycle').name).toBe('fileRecycle')
+    expect(router.resolve('/admin/file/governance').name).toBe('fileGovernance')
+    expect(canAccessAdmin('/admin/file/governance', 2)).toBe(false)
+  })
 })
 
 describe('请求凭据与响应隔离', () => {
