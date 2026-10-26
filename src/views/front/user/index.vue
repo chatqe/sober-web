@@ -298,10 +298,8 @@
                 <div class="setting-form__item">
                   <div class="setting-form__label">
                     <span class="setting-form__label-text">手机号</span>
-                    <span class="setting-form__link"
-                          @click="changeDialog($common.isEmpty(currentUser.phoneNumber) ? '绑定手机号' : '修改手机号')">
-                      {{ $common.isEmpty(currentUser.phoneNumber) ? '绑定' : '修改' }}
-                    </span>
+                    <!-- 不给绑定/修改入口：后端 getCodeForBind 的 flag=1 分支只把验证码写日志，
+                         没有短信通道，用户拿不到验证码；邮箱分支真实发信，所以保留邮箱入口 -->
                   </div>
                   <el-input :model-value="currentUser.phoneNumber" disabled placeholder="未绑定手机号"></el-input>
                 </div>
