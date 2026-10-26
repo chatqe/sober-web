@@ -66,22 +66,22 @@
                        :maxSize="8"
                        :maxNumber="1"></uploadPicture>
       </el-form-item>
-      <el-form-item label="分类" prop="sortId">
-        <el-select v-model="article.sortId" placeholder="请选择分类">
+      <el-form-item label="分类" prop="categoryId">
+        <el-select v-model="article.categoryId" placeholder="请选择分类">
           <el-option
             v-for="item in sorts"
             :key="item.id"
-            :label="item.categoryName"
+            :label="item.name"
             :value="item.id">
           </el-option>
         </el-select>
       </el-form-item>
-      <el-form-item label="标签" prop="labelId">
-        <el-select v-model="article.labelId" placeholder="请选择标签">
+      <el-form-item label="标签" prop="tagId">
+        <el-select v-model="article.tagId" placeholder="请选择标签">
           <el-option
             v-for="item in labelsTemp"
             :key="item.id"
-            :label="item.tagName"
+            :label="item.name"
             :value="item.id">
           </el-option>
         </el-select>
@@ -147,8 +147,8 @@ const article = reactive({
   tips: "",
   articleCover: "",
   videoUrl: "",
-  sortId: null,
-  labelId: null
+  categoryId: null,
+  tagId: null
 })
 const sorts = ref([])
 const labels = ref([])
@@ -172,18 +172,18 @@ const rules = {
   articleCover: [
     {required: true, message: '封面', trigger: 'change'}
   ],
-  sortId: [
+  categoryId: [
     {required: true, message: '分类', trigger: 'change'}
   ],
-  labelId: [
+  tagId: [
     {required: true, message: '标签', trigger: 'blur'}
   ]
 }
 
 // 监听分类ID变化
-watch(() => article.sortId, (newVal, oldVal) => {
+watch(() => article.categoryId, (newVal, oldVal) => {
   if (oldVal !== null) {
-    article.labelId = null;
+    article.tagId = null;
   }
   if (newVal && labels.value.length > 0) {
     labelsTemp.value = labels.value.filter(l => l.categoryId === newVal);
@@ -236,9 +236,10 @@ const getSortAndLabel = async () => {
 // 获取文章详情
 const getArticle = async () => {
   try {
+    // getArticleById 已经返回剥壳后的文章对象，不能再取 res.data
     const res = await articleApi.getArticleById(id.value)
-    if (res.data) {
-      Object.assign(article, res.data);
+    if (res) {
+      Object.assign(article, res);
     }
   } catch (error) {
     ElMessage({

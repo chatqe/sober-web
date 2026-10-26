@@ -44,8 +44,9 @@ export interface ArticleBase {
   tips?: string;
   viewStatus?: boolean;
   hasVideo?: boolean;
-  sortId?: string;
-  labelId?: number;
+  // 后端 ArticleVO 用 categoryId/tagId 接收分类与标签，旧字段名 sortId/labelId 会被 @NotNull 拦住
+  categoryId?: number;
+  tagId?: number;
   commentCount?: number;
   username?: string;
   category?: Category;

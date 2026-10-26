@@ -31,7 +31,14 @@ import type { AdminArticlePageRespVO } from '../../types/modules/adminArticlePag
  */
 export const getArticleById = async (id: number): Promise<ArticleDetail> => {
     const res = await request.get<ArticleDetail>('/article/getArticleById', {id}, { authScope: 'anonymous' });
-    return res.data;
+    const article = res.data;
+    // 后端 ArticleVO 对 categoryId/tagId 加了 @JsonFormat(STRING)，下发的是字符串；
+    // 而 /category/list、/tag/list 的 id 是数字，el-select 严格相等匹配不上选项，故在此归一
+    if (article) {
+        article.categoryId = article.categoryId == null ? article.categoryId : Number(article.categoryId);
+        article.tagId = article.tagId == null ? article.tagId : Number(article.tagId);
+    }
+    return article;
 };
 
 /**
