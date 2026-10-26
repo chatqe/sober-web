@@ -72,7 +72,7 @@
             <div>💻️ <span>后台</span></div>
           </li>
           <template v-if="$common.isEmpty(userStore.currentUser)">
-            <li @click="navigate({ path: '/user' })">
+            <li @click="openLogin">
               <div>
                 <el-icon style="margin-right: 8px; vertical-align: -2px;"><User /></el-icon>
                 <span>&nbsp; 登录</span>
@@ -192,6 +192,12 @@ function handleResize(): void {
 
 function navigate(to: RouteLocationRaw): void {
   router.push(to)
+  uiStore.closeToolbarDrawer()
+}
+
+// 登录入口与 NavBar 保持一致：唤起统一登录弹窗，不再跳到带登录卡的 /user
+function openLogin(): void {
+  uiStore.openAuthModal()
   uiStore.closeToolbarDrawer()
 }
 

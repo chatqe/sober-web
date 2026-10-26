@@ -1,6 +1,6 @@
 import {createRouter, createWebHistory} from 'vue-router'
 import type {RouteLocationNormalized, RouteRecordRaw} from 'vue-router'
-import {useAuthStore} from "@/stores";
+import {useAuthStore, useUiStore} from "@/stores";
 import {ensureSession} from '@/auth/sessionActions'
 import {ADMIN_ROLES, adminHome, canAccessAdmin, safeAdminRedirect} from '@/auth/navigation'
 import type {Role} from '@/auth/types'
@@ -8,6 +8,8 @@ import type {Role} from '@/auth/types'
 // 定义路由元信息接口
 interface RouteMeta {
     requiresAuth?: boolean
+    // 前台登录态页面专用：与 requiresAuth 分开，后者当前固定按 admin 会话校验
+    requiresWebAuth?: boolean
     roles?: readonly Role[]
     gradDir?: 'to top' | 'to bottom'
     visible?: boolean
@@ -94,13 +96,14 @@ const routes: AppRouteRecordRaw[] = [
                 path: "/letter",
                 name: "letter",
                 component: () => import('../views/front/letter/index.vue')
+            }, {
+                // 个人中心：只服务已登录态，登录/注册统一走布局层的 AuthModal
+                path: "/user",
+                name: "user",
+                meta: {requiresWebAuth: true},
+                component: () => import('../views/front/user/index.vue')
             }
         ]
-    },
-    {
-        path: "/user",
-        name: "user",
-        component: () => import('../views/front/user/index.vue')
     },
     {
         path: '/admin',
@@ -223,6 +226,18 @@ router.beforeEach(async (to: RouteLocationNormalized) => {
         auth.readStorage('admin')
         if (verified && auth.admin.status === 'verified' && auth.admin.session) {
             return safeAdminRedirect(to.query.redirect, auth.admin.session.user.userType)
+        }
+        return true
+    }
+    // 前台登录态页面：未验证则回首页并唤起登录弹窗，不在页面内自带登录卡
+    // 不复用 requiresAuth：该分支固定按 admin 会话校验并跳 /verify，混用会把前台用户送到后台登录页
+    if (to.meta?.requiresWebAuth) {
+        const verified = await ensureSession('web')
+        // 恢复期间可能已退出或收到其他标签页的变更，与 admin 分支同样重读一次
+        auth.readStorage('web')
+        if (!verified || auth.web.status !== 'verified' || !auth.web.session) {
+            useUiStore().openAuthModal()
+            return { path: '/' }
         }
         return true
     }
