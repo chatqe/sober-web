@@ -9,12 +9,10 @@
 
 import { getWebInfo as createWebInfoApi } from '../generated/web-info';
 import { getWeblinks as createWeblinksApi } from '../generated/weblinks';
-import { getCategory as createCategoryApi } from '../generated/category';
 
 // 初始化 orval 生成的 API 工厂
 const webInfoApi = createWebInfoApi();
 const weblinksApi = createWeblinksApi();
-const categoryApi = createCategoryApi();
 
 /**
  * 网站综合信息 API
@@ -23,8 +21,6 @@ const categoryApi = createCategoryApi();
 export const webApi = {
   /** 获取网站信息 */
   getWebInfo: () => webInfoApi.getWebInfo({ authScope: 'anonymous' }),
-  /** 获取分类信息列表 */
-  getSortInfo: () => categoryApi.dict1({ authScope: 'anonymous' }),
   /** 保存友链 */
   saveFriend: (data: Parameters<typeof weblinksApi.saveFriend>[0]) =>
       weblinksApi.saveFriend(data, { authScope: 'web' }),

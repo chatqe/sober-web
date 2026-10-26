@@ -5,6 +5,7 @@
 import { getAdminTag } from '../generated/admin-tag'
 import { getTag } from '../generated/tag'
 import type { TagSaveReqDTO } from '../../types/modules/tagSaveReqDTO'
+import type { OptionScope, TagOption } from '../types'
 import request from '@/utils/request'
 
 const adminTag = getAdminTag()
@@ -25,7 +26,27 @@ export const listTagCloud = async (): Promise<string[]> => {
   return res.data ?? []
 }
 
+/**
+ * 前台标签下拉选项（GET /tag/options，公开口径）
+ * ID 与 categoryId 为字符串，不再做数字归一
+ */
+export const listTagOptions = async (): Promise<TagOption[]> => {
+  const res = await request.get<TagOption[]>('/tag/options', {}, { authScope: 'anonymous' })
+  return res.data ?? []
+}
+
+/**
+ * 后台标签下拉选项（GET /admin/tag/options）
+ * 标签表无状态列，scope 仅与分类端点契约对称，默认 all
+ */
+export const listAdminTagOptions = async (scope: OptionScope = 'all'): Promise<TagOption[]> => {
+  const res = await request.get<TagOption[]>('/admin/tag/options', { scope }, { authScope: 'admin' })
+  return res.data ?? []
+}
+
 export const tagApi = {
+  listOptions: listTagOptions,
+  listAdminOptions: listAdminTagOptions,
   getPage: (params?: { categoryId?: number; keyword?: string; pageNum?: number; pageSize?: number }) =>
     adminTag.pageList1(params, { authScope: 'admin' }),
   save: (dto: TagSaveReqDTO) => adminTag.save3(dto, { authScope: 'admin' }),

@@ -5,30 +5,20 @@
  * @since 2025-10-29 19:30
  */
 
-// 分类信息接口
-export interface CategoryInfo {
-  id: number;
-  name: string;
-  [key: string]: any;
-}
+// 分类与标签的下拉选项类型定义在 option.ts（对应后端 OptionVO，ID 为字符串）
+import type { CategoryOption, TagOption } from './option';
 
-// 标签信息接口
-export interface TagInfo {
-  id: number;
-  name: string;
-  categoryId?: number;
-  [key: string]: any;
-}
-
-// 分类和标签列表响应
+// 分类和标签列表响应（后台文章表单、筛选共用）
 export interface SortAndLabelResponse {
-  sorts: CategoryInfo[];
-  labels: TagInfo[];
+  sorts: CategoryOption[];
+  labels: TagOption[];
   [key: string]: any;
 }
 
 // 文章基础信息接口 (对应后端 ArticleVO)
 export interface ArticleBase {
+  // 存量待迁移：后端 ArticleVO 的 id/userId 实际以字符串下发（@JsonFormat STRING），
+  // 但评论/微言子系统当前全链路按 number 建模（source: number），迁移需整模块一起改
   id?: number;
   userId?: number;
   title: string;
@@ -44,9 +34,10 @@ export interface ArticleBase {
   tips?: string;
   viewStatus?: boolean;
   hasVideo?: boolean;
-  // 后端 ArticleVO 用 categoryId/tagId 接收分类与标签，旧字段名 sortId/labelId 会被 @NotNull 拦住
-  categoryId?: number;
-  tagId?: number;
+  // 后端 ArticleVO 用 categoryId/tagId 接收分类与标签，旧字段名 sortId/labelId 会被 @NotNull 拦住；
+  // ID 全链路字符串，直接与 options 返回的 id 严格相等匹配，不再做数字归一
+  categoryId?: string;
+  tagId?: string;
   commentCount?: number;
   username?: string;
   category?: Category;
@@ -65,7 +56,6 @@ export interface ArticleDetail extends ArticleBase {
   commentCount: number;
   sortName?: string;
   labelName?: string;
-  tags?: TagInfo[];
   [key: string]: any;
 }
 

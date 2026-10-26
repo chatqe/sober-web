@@ -10,6 +10,9 @@ export * from './comment';
 export * from './family';
 export * from './weiYan';
 
+// 下拉选项类型（对应后端 OptionVO，ID 全链路字符串）
+export * from './option';
+
 // 文件模块：媒体库 / 回收站 / 治理 / 引用
 export * from './file';
 
@@ -33,8 +36,6 @@ export type { UploadOptions, UploadResponse } from './upload';
 
 // 文章类型：保留 article.ts，跳过重复的 QiniuTokenResponse/UploadResponse
 export type {
-  CategoryInfo,
-  TagInfo,
   SortAndLabelResponse,
   ArticleBase,
   ArticleDetail,

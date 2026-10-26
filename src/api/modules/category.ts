@@ -1,12 +1,10 @@
 import {getCategory} from '../generated/category'
-import {getTag} from '../generated/tag'
-import type {SortAndLabelResponse, CategoryInfo, TagInfo} from '../types'
+import type {SortAndLabelResponse, CategoryOption, TagOption, OptionScope} from '../types'
 import type {CategoryWebVO} from '@/types/modules/categoryWebVO'
-import type {TagWebVO} from '@/types/modules/tagWebVO'
 import request from '@/utils/request'
+import {listAdminTagOptions} from './tag'
 
 const _categoryApi = getCategory()
-const _tagApi = getTag()
 
 /**
  * 获取公开分类列表（启用且展示，含导航栏与普通分类）
@@ -15,41 +13,48 @@ export const listCategories = async (): Promise<CategoryWebVO[]> => {
     const res = await request.get<CategoryWebVO[]>('/category/list', {}, { authScope: 'anonymous' })
     return res.data ?? []
 }
-// dict
-export const dict = () => _categoryApi.dict1({ authScope: 'anonymous' })
 // subscribe
 export const subscribeCategory = (params: import('../../types/modules/subscribe1Params').Subscribe1Params) => _categoryApi.subscribe1(params, { authScope: 'web' })
 // listNavBar
 export const listNavBar = () => _categoryApi.listNavBar({ authScope: 'anonymous' })
 
 /**
- * 获取分类和标签列表（供表单下拉与级联过滤使用）
- * 数据源必须用 /category/list 与 /tag/list：两者返回真实 id，标签还带 categoryId；
- * dict 端点的 value 存的是分类/标签的英文标识（cateDesc/tagDesc），TagDictVO.cateId 也为空，
- * 只能用于展示文案，拿它 Number(value) 当 id 会得到 NaN
- * @returns {Promise<SortAndLabelResponse>} 分类和标签列表
+ * 前台分类下拉选项（GET /category/options，公开口径）
+ * ID 为字符串，不再做数字归一
+ */
+export const listCategoryOptions = async (): Promise<CategoryOption[]> => {
+    const res = await request.get<CategoryOption[]>('/category/options', {}, { authScope: 'anonymous' })
+    return res.data ?? []
+}
+
+/**
+ * 后台分类下拉选项（GET /admin/category/options）
+ * 默认 scope=all：含停用/隐藏分类并返回 status/isShow/disabled，供管理员归档存量文章
+ */
+export const listAdminCategoryOptions = async (scope: OptionScope = 'all'): Promise<CategoryOption[]> => {
+    const res = await request.get<CategoryOption[]>('/admin/category/options', {scope}, { authScope: 'admin' })
+    return res.data ?? []
+}
+
+/**
+ * 获取后台表单与筛选所需的分类、标签选项
+ * 数据源固定用 admin options 端点：后台不得依赖前台匿名接口（权限倒挂 + 口径泄漏），
+ * 也不得再用 dict 端点（其 value 是 cateDesc/tagDesc 文本，拿它当 id 会得到 NaN）
+ * @returns {Promise<SortAndLabelResponse>} 分类选项与标签选项（id 均为字符串）
  */
 export const getSortAndLabel = async (): Promise<SortAndLabelResponse> => {
-    const [sortRes, labelRes] = await Promise.all([
-        listCategories(),
-        _tagApi.list4({}, { authScope: 'anonymous' })
+    const [sorts, labels] = await Promise.all([
+        listAdminCategoryOptions(),
+        listAdminTagOptions()
     ]);
-    const sorts: CategoryInfo[] = (sortRes || []).map((item: CategoryWebVO) => ({
-        id: item.id as number,
-        name: item.name as string
-    }));
-    const labels: TagInfo[] = ((labelRes as TagWebVO[]) || []).map((item: TagWebVO) => ({
-        id: item.id as number,
-        name: item.name as string,
-        categoryId: item.categoryId
-    }));
     return { sorts, labels };
 }
 
 export const categoryApi = {
     listCategories,
-    dict,
     subscribe: subscribeCategory,
     listNavBar,
+    listCategoryOptions,
+    listAdminCategoryOptions,
     getSortAndLabel,
 }

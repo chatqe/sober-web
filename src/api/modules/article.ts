@@ -18,7 +18,6 @@ import type {
 import { getArticle } from '../generated/article';
 import * as uploadApi from './upload';
 import type { FileCreateReqVO } from '@/types/modules/fileCreateReqVO';
-import { getAdminArticle } from '../generated/admin-article';
 import type { ListCategoryArticleResult } from '../generated/article';
 import type { AdminArticlePageRespVO } from '../../types/modules/adminArticlePageRespVO';
 
@@ -31,14 +30,9 @@ import type { AdminArticlePageRespVO } from '../../types/modules/adminArticlePag
  */
 export const getArticleById = async (id: number): Promise<ArticleDetail> => {
     const res = await request.get<ArticleDetail>('/article/getArticleById', {id}, { authScope: 'anonymous' });
-    const article = res.data;
-    // 后端 ArticleVO 对 categoryId/tagId 加了 @JsonFormat(STRING)，下发的是字符串；
-    // 而 /category/list、/tag/list 的 id 是数字，el-select 严格相等匹配不上选项，故在此归一
-    if (article) {
-        article.categoryId = article.categoryId == null ? article.categoryId : Number(article.categoryId);
-        article.tagId = article.tagId == null ? article.tagId : Number(article.tagId);
-    }
-    return article;
+    // ID 全链路字符串：ArticleVO 的 categoryId/tagId 下发字符串，/admin/*/options 的 id 也是字符串，
+    // 两边直接严格相等匹配，不得在此做 Number() 归一（见 CLAUDE.md「ID 序列化与下拉选项契约」）
+    return res.data;
 };
 
 /**
@@ -59,19 +53,22 @@ export const getArticleList = async (params: ArticleListParams): Promise<Article
 
 /**
  * 管理后台文章分页列表（调用 /admin/article/pageList）
- * @param params - AdminArticlePageReqDTO
- * @returns {Promise<{ list: any[]; total: number }>}
+ * @param params - AdminArticlePageReqDTO（cateId/tagId 按字符串透传）
+ * @returns {Promise<AdminArticlePageRespVO>}
  */
 export const listAdminArticle = async (params: {
   pageNum?: number;
   pageSize?: number;
   titleKey?: string;
-  cateId?: number;
-  tagId?: number;
+  // 后台筛选 ID 按字符串透传，后端 Long 形参可正常反序列化
+  cateId?: string;
+  tagId?: string;
   recommend?: boolean;
 }): Promise<AdminArticlePageRespVO> => {
-  const res = await getAdminArticle().pageList(params, { authScope: 'admin' });
-  return res;
+    // 走手写请求层而非 orval 生成函数：生成的 AdminArticlePageReqDTO 仍把 cateId/tagId 建模为 number（int64），
+    // 与「ID 全链路字符串」约定冲突；此处 URL/方法/报体与生成函数完全一致，仅避开生成类型
+    const res = await request.post<AdminArticlePageRespVO>('/admin/article/pageList', params, { authScope: 'admin' });
+    return res.data;
 };
 
 /**

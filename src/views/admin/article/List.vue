@@ -4,10 +4,10 @@
       <div class="toolbar">
         <div class="toolbar-row">
           <el-select v-model="pagination.cateId" placeholder="分类" class="filter-select">
-            <el-option v-for="item in sorts" :key="item.id" :label="item.categoryName" :value="item.id" />
+            <el-option v-for="item in sorts" :key="item.id" :label="item.label" :value="item.id" />
           </el-select>
           <el-select v-model="pagination.tagId" placeholder="标签" class="filter-select">
-            <el-option v-for="item in labelsTemp" :key="item.id" :label="item.tagName" :value="item.id" />
+            <el-option v-for="item in labelsTemp" :key="item.id" :label="item.label" :value="item.id" />
           </el-select>
           <el-select v-model="pagination.recommendStatus" placeholder="是否推荐" class="filter-select">
             <el-option key="1" label="是" :value="true"></el-option>
@@ -84,19 +84,19 @@ import { ref, reactive, onMounted, watch, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import router from '@/router'
 import { articleApi, categoryApi } from '@/api/index.js'
+import type { CategoryOption, TagOption } from '@/api/types'
 import { Document } from '@element-plus/icons-vue'
 import { useUserStore, useAuthStore } from '@/stores'
 
-// 定义接口
-interface Category {
+// 文章行中携带的分类/标签展示对象（来自后台分页列表接口）
+interface RowCategory {
   id: number;
   categoryName: string;
 }
 
-interface Tag {
+interface RowTag {
   id: number;
   tagName: string;
-  categoryId: number;
 }
 
 interface Article {
@@ -104,8 +104,8 @@ interface Article {
   username: string;
   articleTitle: string;
   articleCover: string;
-  sort: Category;
-  label: Tag;
+  sort: RowCategory;
+  label: RowTag;
   viewCount: number;
   likeCount: number;
   commentCount: number;
@@ -123,8 +123,9 @@ interface Pagination {
   total: number;
   titleKey: string;
   recommendStatus: boolean | null;
-  cateId: number | null;
-  tagId: number | null;
+  // 后台筛选的分类/标签 ID：options 下发字符串，这里按字符串消费
+  cateId: string | null;
+  tagId: string | null;
 }
 
 interface ApiResponse<T> {
@@ -160,11 +161,11 @@ const pagination = reactive<Pagination>({
   tagId: null
 })
 const articles = ref<Article[]>([])
-const sorts = ref<Category[]>([])
-const labels = ref<Tag[]>([])
-const labelsTemp = ref<Tag[]>([])
+const sorts = ref<CategoryOption[]>([])
+const labels = ref<TagOption[]>([])
+const labelsTemp = ref<TagOption[]>([])
 
-// 监听分类变化，更新标签列表
+// 监听分类变化，更新标签列表（ID 均为字符串，严格相等比较）
 watch(() => pagination.cateId, (newVal) => {
   pagination.tagId = null
   if (newVal && labels.value && labels.value.length > 0) {
@@ -177,9 +178,10 @@ const getSortAndLabel = async (): Promise<void> => {
   try {
     const res = await categoryApi.getSortAndLabel()
     if (res && Object.keys(res).length > 0) {
-      sorts.value = res.sorts.map((s: any) => ({ id: s.id, categoryName: s.name }))
-      labels.value = res.labels.map((l: any) => ({ id: l.id, tagName: l.name, categoryId: l.categoryId }))
-      labelsTemp.value = labels.value
+      // admin options 已返回 {id,label,categoryId}，无需再重命名字段
+      sorts.value = res.sorts
+      labels.value = res.labels
+      labelsTemp.value = res.labels
     }
   } catch (error) {
     ElMessage({

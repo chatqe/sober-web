@@ -71,8 +71,9 @@
           <el-option
             v-for="item in sorts"
             :key="item.id"
-            :label="item.name"
-            :value="item.id">
+            :label="item.label"
+            :value="item.id"
+            :disabled="item.disabled">
           </el-option>
         </el-select>
       </el-form-item>
@@ -81,7 +82,7 @@
           <el-option
             v-for="item in labelsTemp"
             :key="item.id"
-            :label="item.name"
+            :label="item.label"
             :value="item.id">
           </el-option>
         </el-select>
@@ -180,7 +181,7 @@ const rules = {
   ]
 }
 
-// 监听分类ID变化
+// 监听分类ID变化（options 与文章详情的 ID 均为字符串，直接严格相等比较）
 watch(() => article.categoryId, (newVal, oldVal) => {
   if (oldVal !== null) {
     article.tagId = null;
