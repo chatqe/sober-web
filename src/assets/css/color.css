@@ -119,4 +119,37 @@
     --text-secondary: #777;
     --text-muted: #b1b1b1;
 
+    /************ 高级灰渐变配色（编号 01–10 对应设计参考图） *************/
+    /* 每组两个端点色 + 一个成品渐变，左色为起点、右色为终点，方向统一 135deg
+       用法：background: var(--grey-gradient-1)；需要单色时取 var(--grey-start-1) / var(--grey-end-1) */
+    --grey-start-1: #72749a; --grey-end-1: #fff5df; /* 01 莫兰迪渐变也很绝 */
+    --grey-gradient-1: linear-gradient(135deg, var(--grey-start-1), var(--grey-end-1));
+
+    --grey-start-2: #fce5d7; --grey-end-2: #728b9a; /* 02 灰得很高级 */
+    --grey-gradient-2: linear-gradient(135deg, var(--grey-start-2), var(--grey-end-2));
+
+    --grey-start-3: #729a93; --grey-end-3: #fbfee5; /* 03 高级到爆 */
+    --grey-gradient-3: linear-gradient(135deg, var(--grey-start-3), var(--grey-end-3));
+
+    --grey-start-4: #d693a1; --grey-end-4: #e2f5ff; /* 04 美如仙境 */
+    --grey-gradient-4: linear-gradient(135deg, var(--grey-start-4), var(--grey-end-4));
+
+    --grey-start-5: #9fb6d9; --grey-end-5: #d9f0e3; /* 05 蓝豆微醺 */
+    --grey-gradient-5: linear-gradient(135deg, var(--grey-start-5), var(--grey-end-5));
+
+    --grey-start-6: #ba8db9; --grey-end-6: #fff0e1; /* 06 紫粉奶咖 */
+    --grey-gradient-6: linear-gradient(135deg, var(--grey-start-6), var(--grey-end-6));
+
+    --grey-start-7: #ba8d8e; --grey-end-7: #faf2d9; /* 07 脏粉米白 */
+    --grey-gradient-7: linear-gradient(135deg, var(--grey-start-7), var(--grey-end-7));
+
+    --grey-start-8: #d9ca8f; --grey-end-8: #d7ecf6; /* 08 姜黄浅蓝 */
+    --grey-gradient-8: linear-gradient(135deg, var(--grey-start-8), var(--grey-end-8));
+
+    --grey-start-9: #8fc9bd; --grey-end-9: #eeddf9; /* 09 薄荷薄紫 */
+    --grey-gradient-9: linear-gradient(135deg, var(--grey-start-9), var(--grey-end-9));
+
+    --grey-start-10: #ffffd0; --grey-end-10: #d2cdff; /* 10 神仙渐变（奶油黄→薰衣草紫） */
+    --grey-gradient-10: linear-gradient(135deg, var(--grey-start-10), var(--grey-end-10));
+
 }
