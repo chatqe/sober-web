@@ -115,29 +115,69 @@
             <IconEpUserFilled class="icon-user" />
           </button>
         </div>
-        <el-dropdown
+        <!--
+          已登录：头像 hover 展开用户卡片（信息头 + 图标菜单 + 退出按钮）。
+          用 el-popover 而非 el-dropdown：卡片是富内容结构（含分隔线与按钮），
+          dropdown 的 menu/item 语义会把它压成普通列表；面板挂在 body 下，
+          样式统一写在 style/el-custom.scss 的 .user-panel-popper 作用域里。
+        -->
+        <el-popover
           v-else
-          placement="bottom"
-          @visible-change="(v: boolean) => (userExpanded = v)"
+          v-model:visible="userExpanded"
+          trigger="hover"
+          placement="bottom-end"
+          :width="252"
+          :show-after="100"
+          :hide-after="140"
+          :offset="12"
+          :show-arrow="false"
+          popper-class="user-panel-popper"
         >
-          <el-avatar
-            class="user-avatar"
-            :size="36"
-            :src="userStore.currentUser?.avatar || webInfoStore.webInfo?.avatar"
-          />
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item @click="navigate({ path: '/user' })">
-                <el-icon style="margin-right: 8px; vertical-align: -2px"><User /></el-icon>
-                <span>个人中心</span>
-              </el-dropdown-item>
-              <el-dropdown-item @click="handleLogout">
-                <el-icon style="margin-right: 8px; vertical-align: -2px"><SwitchButton /></el-icon>
-                <span>退出</span>
-              </el-dropdown-item>
-            </el-dropdown-menu>
+          <template #reference>
+            <el-avatar class="user-avatar" :size="36" :src="userAvatarSrc" />
           </template>
-        </el-dropdown>
+          <div class="user-panel">
+            <div class="user-panel__head">
+              <el-avatar :size="52" :src="userAvatarSrc" />
+              <div class="user-panel__meta">
+                <div class="user-panel__name">{{ userDisplayName }}</div>
+                <div v-if="userSubInfo" class="user-panel__sub">{{ userSubInfo }}</div>
+              </div>
+            </div>
+
+            <div class="user-panel__divider" />
+
+            <ul class="user-panel__menu" role="menu">
+              <li
+                role="menuitem"
+                tabindex="0"
+                class="user-panel__item"
+                @click="goUserCenter"
+                @keyup.enter="goUserCenter"
+              >
+                <el-icon class="user-panel__icon"><User /></el-icon>
+                <span>个人中心</span>
+              </li>
+              <li
+                v-if="adminLogin"
+                role="menuitem"
+                tabindex="0"
+                class="user-panel__item"
+                @click="goAdmin({ path: '/admin' })"
+                @keyup.enter="goAdmin({ path: '/admin' })"
+              >
+                <el-icon class="user-panel__icon"><Monitor /></el-icon>
+                <span>管理后台</span>
+              </li>
+            </ul>
+
+            <div class="user-panel__divider" />
+
+            <button type="button" class="user-panel__logout" @click="handleLogout">
+              退出登录
+            </button>
+          </div>
+        </el-popover>
       </div>
     </div>
   </transition>
@@ -148,7 +188,7 @@ import { computed, inject, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Menu, SwitchButton, User } from '@element-plus/icons-vue'
+import { Menu, Monitor, User } from '@element-plus/icons-vue'
 import { authApi } from '@/api'
 import { useUiStore } from '@/stores/modules/ui'
 import { useAuthStore } from '@/stores/modules/auth'
@@ -198,6 +238,24 @@ const dataShow = computed(() => {
 
 const sortItems = computed(() => sortInfoStore.listNavBar)
 
+// 用户卡片展示信息：头像与站点默认头像共用一份取值，邮箱缺失时降级到个人简介
+const userAvatarSrc = computed(
+  () => userStore.currentUser?.avatar || webInfoStore.webInfo?.avatar || '',
+)
+const userDisplayName = computed(() => userStore.currentUser?.username || '未命名用户')
+const userSubInfo = computed(
+  () => userStore.currentUser?.email || userStore.currentUser?.introduction || '',
+)
+
+function closeUserPanel(): void {
+  userExpanded.value = false
+}
+
+function goUserCenter(): void {
+  closeUserPanel()
+  navigate({ path: '/user' })
+}
+
 // NavBar 里 navigate 只负责路由跳转，不关闭 drawer。
 // 原因：NavBar 的菜单只在桌面端渲染（v-else 分支），移动端入口在 FrontLayout 的 el-drawer 里。
 function navigate(to: RouteLocationRaw): void {
@@ -209,6 +267,7 @@ function goAdmin(data: { path: string }): void {
 }
 
 async function handleLogout(): Promise<void> {
+  closeUserPanel()
   try {
     await authApi.logout('web')
     if (!authStore.userToken) {
@@ -420,13 +479,6 @@ async function handleLogout(): Promise<void> {
   align-items: center;
   height: 60px;
   margin-right: 25px;
-}
-
-.user-center :deep(.el-dropdown) {
-  height: 60px;
-  display: flex;
-  align-items: center;
-  padding: 0;
 }
 
 .login-wrap {

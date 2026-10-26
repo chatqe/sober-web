@@ -159,3 +159,128 @@
     paint-order: stroke !important;
   }
 }
+
+// ==========================================
+//  导航栏用户卡片（头像 hover 展开）
+//  面板由 el-popover 承载且 teleport 到 body 下，组件内 scoped 选不中；
+//  外壳的底色/边框/圆角/内边距必须加 !important：unplugin-element-plus 会把
+//  popover.scss 按组件再注一次 <style>，位置在本文件之后，
+//  与 .el-popper.is-light 同权重时会被它反超（上方 .el-dropdown__popper 同理）。
+//  配色统一走导航胶囊态变量 + color-mix 派生，暗色模式自动换肤。
+// ==========================================
+.user-panel-popper.el-popover {
+  min-width: 252px;
+  padding: 0 !important;
+  border: 1px solid var(--navbar-capsule-border) !important;
+  border-radius: 14px !important;
+  background-color: var(--navbar-capsule-bg) !important;
+  box-shadow: var(--navbar-capsule-shadow) !important;
+  color: var(--navbar-text) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+
+  .user-panel {
+    padding: 18px 18px 16px;
+  }
+
+  /* 信息头：大头像 + 用户名 + 邮箱（或简介） */
+  .user-panel__head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .user-panel__meta {
+    min-width: 0; /* 允许子元素文本省略，不被长用户名撑宽 */
+  }
+
+  .user-panel__name {
+    overflow: hidden;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--navbar-text);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .user-panel__sub {
+    margin-top: 4px;
+    overflow: hidden;
+    font-size: 13px;
+    line-height: 1.4;
+    color: color-mix(in srgb, var(--navbar-text) 55%, transparent);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .user-panel__divider {
+    height: 1px;
+    margin: 14px 0;
+    background-color: color-mix(in srgb, var(--navbar-text) 12%, transparent);
+  }
+
+  /* 图标菜单行：左图标 + 文本，整行 hover 有胶囊底色 */
+  .user-panel__menu {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .user-panel__item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 42px;
+    padding: 0 8px;
+    border-radius: 9px;
+    font-size: 15px;
+    color: color-mix(in srgb, var(--navbar-text) 85%, transparent);
+    cursor: pointer;
+    transition: background-color .18s ease, color .18s ease;
+
+    &:hover,
+    &:focus-visible {
+      background-color: color-mix(in srgb, var(--navbar-text) 7%, transparent);
+      color: var(--navbar-text);
+      outline: none;
+
+      .user-panel__icon {
+        color: var(--navbar-text);
+      }
+    }
+  }
+
+  .user-panel__icon {
+    font-size: 17px;
+    color: color-mix(in srgb, var(--navbar-text) 55%, transparent);
+  }
+
+  /* 退出登录：整宽描边按钮，与菜单项在视觉上分层 */
+  .user-panel__logout {
+    display: block;
+    width: 100%;
+    height: 38px;
+    border: 1px solid color-mix(in srgb, var(--navbar-text) 18%, transparent);
+    border-radius: 9px;
+    background-color: transparent;
+    font-family: inherit;
+    font-size: 14px;
+    color: color-mix(in srgb, var(--navbar-text) 80%, transparent);
+    cursor: pointer;
+    transition: border-color .18s ease, background-color .18s ease, color .18s ease;
+
+    &:hover {
+      border-color: color-mix(in srgb, var(--navbar-text) 32%, transparent);
+      background-color: color-mix(in srgb, var(--navbar-text) 7%, transparent);
+      color: var(--navbar-text);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .user-panel-popper .user-panel__item,
+  .user-panel-popper .user-panel__logout {
+    transition: none;
+  }
+}
