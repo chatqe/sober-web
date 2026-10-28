@@ -6,9 +6,10 @@
  */
 
 // 家庭信息基础接口 (对应后端 FamilyVO)
+// ID 全链路字符串：id/userId 由后端下发为字符串，前端不得做 Number() 归一
 export interface FamilyBase {
-  id?: number;
-  userId?: number;
+  id?: string;
+  userId?: string;
   bgCover?: string;
   manCover?: string;
   womanCover?: string;
@@ -27,7 +28,7 @@ export interface FamilyBase {
 
 // 家庭信息详情接口
 export interface FamilyDetail extends FamilyBase {
-  id: number;
+  id: string;
   createTime: string;
   updateTime: string;
   [key: string]: any;
@@ -42,6 +43,6 @@ export interface FamilyListResponse {
 
 // 家庭信息删除参数
 export interface FamilyDeleteParams {
-  id: number;
+  id: string;
   [key: string]: any;
 }

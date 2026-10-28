@@ -14,7 +14,7 @@ const adminTag = getAdminTag()
  * 公开标签列表（匿名可访问，GET /tag/list）
  * 注意：后端 TagWebVO 不返回文章数，articleCount 恒为空
  */
-export const listPublicTag = (categoryId?: number) =>
+export const listPublicTag = (categoryId?: string) =>
   getTag().list4(categoryId === undefined || categoryId === null ? undefined : { categoryId }, { authScope: 'anonymous' })
 
 /**
@@ -47,9 +47,9 @@ export const listAdminTagOptions = async (scope: OptionScope = 'all'): Promise<T
 export const tagApi = {
   listOptions: listTagOptions,
   listAdminOptions: listAdminTagOptions,
-  getPage: (params?: { categoryId?: number; keyword?: string; pageNum?: number; pageSize?: number }) =>
+  getPage: (params?: { categoryId?: string; keyword?: string; pageNum?: number; pageSize?: number }) =>
     adminTag.pageList1(params, { authScope: 'admin' }),
   save: (dto: TagSaveReqDTO) => adminTag.save3(dto, { authScope: 'admin' }),
-  update: (id: number, dto: TagSaveReqDTO) => adminTag.update1(id, dto, { authScope: 'admin' }),
-  delete: (id: number) => adminTag.delete3(id, { authScope: 'admin' }),
+  update: (id: string, dto: TagSaveReqDTO) => adminTag.update1(id, dto, { authScope: 'admin' }),
+  delete: (id: string) => adminTag.delete3(id, { authScope: 'admin' }),
 }

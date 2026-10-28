@@ -30,7 +30,7 @@ export const saveWeiYan = async (weiYan: WeiYanBase): Promise<WeiYanDetail> => {
 };
 
 // 删除微言（旧版）
-export const deleteWeiYan = async (id: number): Promise<boolean> => {
+export const deleteWeiYan = async (id: string): Promise<boolean> => {
     const res = await request.get<boolean>('/moment/del', {id}, { authScope: 'web' });
     return res.data;
 };
@@ -51,8 +51,9 @@ export const saveNews = async (weiYan: WeiYanBase): Promise<WeiYanDetail> => {
 // ── 新版 Timeline API ───────────────────────────────────────────
 
 export interface MomentItem {
-  id: number;
-  userId: number;
+  // ID 全链路字符串：动态/用户/挂靠文章主键在后端是 Long；counts/visibility 等非 ID 数值保持 number
+  id: string;
+  userId: string;
   authorName: string;
   authorAvatar: string;
   contentSummary: string;
@@ -63,14 +64,14 @@ export interface MomentItem {
   commentsCount: number;
   viewsCount: number;
   visibility: number;
-  source: number;
+  source: string;
   liked?: boolean;
   createTime: string;
 }
 
 export interface MomentMediaVO {
-  id: number;
-  fileId: number;
+  id: string;
+  fileId: string;
   mediaType: number;
   sortOrder: number;
   url: string;
@@ -100,31 +101,31 @@ export const getMyTimeline = async (params: { pageNum: number; pageSize: number 
   return res.data;
 };
 
-// 发布动态
-export const publishMoment = async (data: { content: string; visibility?: number; mediaIds?: number[] }): Promise<number> => {
-  const res = await request.post<number>('/moment/publish', data, { authScope: 'web' });
+// 发布动态：后端返回 R<Long>，经全局约定新动态 ID 为字符串
+export const publishMoment = async (data: { content: string; visibility?: number; mediaIds?: string[] }): Promise<string> => {
+  const res = await request.post<string>('/moment/publish', data, { authScope: 'web' });
   return res.data;
 };
 
 // 删除动态
-export const deleteMoment = async (id: number): Promise<void> => {
+export const deleteMoment = async (id: string): Promise<void> => {
   await request.delete(`/moment/${id}`, {}, { authScope: 'web' });
 };
 
 // 点赞
-export const likeMoment = async (id: number): Promise<void> => {
+export const likeMoment = async (id: string): Promise<void> => {
   await request.post<void>(`/moment/${id}/like`, {}, { authScope: 'web' });
 };
 
 // 取消点赞
-export const unlikeMoment = async (id: number): Promise<void> => {
+export const unlikeMoment = async (id: string): Promise<void> => {
   await request.delete(`/moment/${id}/like`, {}, { authScope: 'web' });
 };
 
 // 获取评论列表
-export const getComments = async (id: number) => {
+export const getComments = async (id: string) => {
   const res = await request.get<Array<{
-    id: number;
+    id: string;
     username: string;
     avatar: string;
     content: string;
@@ -135,7 +136,7 @@ export const getComments = async (id: number) => {
 };
 
 // 发表评论
-export const postComment = async (id: number, content: string): Promise<void> => {
+export const postComment = async (id: string, content: string): Promise<void> => {
   await request.post<void>(`/moment/${id}/comment`, { content }, { authScope: 'web' });
 };
 
@@ -143,8 +144,8 @@ export const postComment = async (id: number, content: string): Promise<void> =>
 // ── 后台管理 API ───────────────────────────────────────────
 
 export interface AdminMomentItem {
-  id: number;
-  userId: number;
+  id: string;
+  userId: string;
   authorName: string;
   authorAvatar: string;
   contentSummary: string;
@@ -156,22 +157,22 @@ export interface AdminMomentItem {
   viewsCount: number;
   status: number;
   visibility: number;
-  source: number;
+  source: string;
   createTime: string;
 }
 
 export interface AdminMomentPageQuery {
   pageNum: number;
   pageSize: number;
-  userId?: number;
+  userId?: string;
   status?: number;
   visibility?: number;
-  source?: number;
+  source?: string;
 }
 
 export interface AdminMomentSavePayload {
-  id?: number;
-  userId?: number;
+  id?: string;
+  userId?: string;
   content: string;
   status?: number;
   visibility?: number;
@@ -195,6 +196,6 @@ export const adminUpdateMoment = async (data: AdminMomentSavePayload): Promise<v
 };
 
 // 后台删除
-export const adminDeleteMoment = async (id: number): Promise<void> => {
+export const adminDeleteMoment = async (id: string): Promise<void> => {
   await request.delete(`/admin/moment/delete/${id}`, {}, { authScope: 'admin' });
 };

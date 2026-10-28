@@ -122,7 +122,8 @@ const filters = reactive<{ visibility?: number; status?: number }>({})
 const dialogVisible = ref(false)
 const submitting = ref(false)
 const form = reactive({
-  id: undefined as number | undefined,
+  // 动态主键：后端 Long，全局字符串契约下统一用 string
+  id: undefined as string | undefined,
   content: '',
   visibility: 2,
   status: 1

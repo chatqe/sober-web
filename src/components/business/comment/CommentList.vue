@@ -137,18 +137,19 @@ const $common = inject<CommonUtils>('$common')!
 const $constant = inject<AppConstants>('$constant')!
 
 // Props定义
+// source/userId 是业务主键与用户主键（后端 Long），ID 全链路字符串，不得在组件内做数字归一
 const props = defineProps<{
-  source: number
+  source: string
   type: string
-  userId: number
+  userId: string
 }>()
 
 // 响应式数据
 const isGraffiti = ref(false)
 const total = ref<number>(0)
 const replyDialogVisible = ref(false)
-const floorComment = reactive<Comment>({id: 0, source: 0, type: '', userId: 0, likeCount: 0, commentContent: '', commentInfo: '', createTime: ''})
-const replyComment = reactive<Comment>({id: 0, source: 0, type: '', userId: 0, likeCount: 0, commentContent: '', commentInfo: '', createTime: ''})
+const floorComment = reactive<Comment>({id: '', source: '', type: '', userId: '', likeCount: 0, commentContent: '', commentInfo: '', createTime: ''})
+const replyComment = reactive<Comment>({id: '', source: '', type: '', userId: '', likeCount: 0, commentContent: '', commentInfo: '', createTime: ''})
 const comments = ref<Comment[]>([])
 const commentContentRef = ref<HTMLElement | null>(null)
 
@@ -157,9 +158,9 @@ interface Pagination {
   current: number
   size: number
   total: number
-  source: number
+  source: string
   commentType: string
-  floorCommentId: number | null
+  floorCommentId: string | null
 }
 
 const pagination = reactive<Pagination>({
@@ -236,7 +237,7 @@ function emoji(commentsList: Comment[], flag: boolean): void {
   })
 }
 
-function getComments(pageData: Pagination, comment: Comment = {id: 0, source: 0, type: '', userId: 0, likeCount: 0, commentContent: '', commentInfo: '', createTime: ''}, isToPage: boolean = false): void {
+function getComments(pageData: Pagination, comment: Comment = {id: '', source: '', type: '', userId: '', likeCount: 0, commentContent: '', commentInfo: '', createTime: ''}, isToPage: boolean = false): void {
   commentApi.listComment(pageData)
     .then((res) => {
       if (!res || !res.records) return

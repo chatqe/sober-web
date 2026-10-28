@@ -7,7 +7,7 @@
 
 // 友情链接基础接口 (对应后端 WeblinksVO)
 export interface FriendLinkBase {
-  id?: number;
+  id?: string;
   title?: string;
   classify?: string;
   cover?: string;
@@ -23,7 +23,7 @@ export interface FriendLinkBase {
 
 // 友情链接详情接口
 export interface FriendLinkDetail extends FriendLinkBase {
-  id: number;
+  id: string;
   title: string;
   url: string;
   createTime: string;
@@ -32,7 +32,7 @@ export interface FriendLinkDetail extends FriendLinkBase {
 
 // 网站信息接口
 export interface WebInfo {
-  id: number;
+  id: string;
   title: string;
   subtitle?: string;
   description?: string;
@@ -44,9 +44,9 @@ export interface WebInfo {
 
 // 分类信息接口
 export interface SortInfo {
-  id: number;
+  id: string;
   name: string;
-  parentId?: number;
+  parentId?: string;
   children?: SortInfo[];
   [key: string]: any;
 }

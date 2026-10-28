@@ -71,9 +71,10 @@ import {ElMessage, ElMessageBox} from 'element-plus'
 import { Sugar } from '@element-plus/icons-vue'
 import {familyApi} from '@/api/index.js'
 // 定义接口
+// ID 全链路字符串：家庭卡片主键与拥有者 ID 在后端是 Long，按字符串消费
 interface Love {
-  id: number;
-  userId: number;
+  id: string;
+  userId: string;
   manName: string;
   womanName: string;
   bgCover: string;
@@ -97,11 +98,11 @@ interface Pagination {
 }
 
 interface DeleteLoveRequest {
-  id: number;
+  id: string;
 }
 
 interface ChangeStatusRequest {
-  id: number;
+  id: string;
   flag: boolean;
 }
 

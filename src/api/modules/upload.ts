@@ -99,11 +99,11 @@ export const uploadFile = async (formData: FormData, scope: SessionScope, option
 
 /**
  * 登记文件元数据
- * @param {FileCreateReqVO} file - 使用实体同名字段的文件信息
+ * @param {FileRegisterPayload} file - 使用实体同名字段的文件信息
  * @param {SessionScope} scope - 当前上传使用的会话域
  * @returns {Promise<FileRespVO>} - 返回登记结果
  */
-export const saveFile = async (file: FileCreateReqVO, scope: SessionScope): Promise<FileRespVO> => {
+export const saveFile = async (file: FileRegisterPayload, scope: SessionScope): Promise<FileRespVO> => {
     const auth = useAuthStore();
     auth.readStorage(scope);
     if (scope === 'admin') {
@@ -114,6 +114,20 @@ export const saveFile = async (file: FileCreateReqVO, scope: SessionScope): Prom
     // C 端走统一登记端点，拥有者由后端按会话强制写入。
     const res = await request.post<FileRespVO>('/file/register', file, { authScope: scope });
     return res.data;
+};
+
+/**
+ * 文件登记入参：在生成层 FileCreateReqVO 之上补充前端仍在下发的业务字段。
+ *
+ * 后端 FileCreateReqVO 并没有 scene/fileHash（Spring Boot 默认忽略未知属性，不会报错），
+ * 保留下发是因为 C 端登记走 /file/register（该端点目前后端并不存在，属待清理的存量差异）。
+ * 在此显式声明而不是静默删字段，是为了让这个差异在类型上可见、可搜。
+ */
+export type FileRegisterPayload = FileCreateReqVO & {
+  /** 业务场景（avatar/comment/moment/article-cover/system...） */
+  scene?: string;
+  /** 文件内容 SHA-256，命中秒传时由前端带上 */
+  fileHash?: string;
 };
 
 /** 前端上传前缀 → 后端业务场景，避免把 articleCover/graffiti 直接当 scene 落库。 */

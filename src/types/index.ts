@@ -22,9 +22,10 @@ export interface AppConstants {
 
 /**
  * 文章类型（组件业务层）
+ * ID 全链路字符串：后端主键均为 Long，经全局约定下发为字符串，组件层按字符串消费
  */
 export interface Article {
-  id: number;
+  id: string;
   articleTitle: string;
   articleCover?: string;
   username: string;
@@ -43,7 +44,7 @@ export interface Pagination {
   total?: number;
   recommendStatus?: boolean;
   searchKey?: string;
-  sortId?: number | null;
+  sortId?: string | null;
   articleSearch?: string;
   [key: string]: any;
 }
@@ -102,7 +103,7 @@ export interface ResourcePath {
  * 树洞信息
  */
 export interface TreeHole {
-  id: number;
+  id: string;
   message: string;
   createTime: string;
   [key: string]: any;
@@ -119,7 +120,7 @@ export interface WebInfo {
  * 分类信息
  */
 export interface Sort {
-  id: number;
+  id: string;
   sortName: string;
   [key: string]: any;
 }
@@ -128,9 +129,9 @@ export interface Sort {
  * 标签信息
  */
 export interface Label {
-  id: number;
+  id: string;
   labelName: string;
-  sortId: number;
+  sortId: string;
   [key: string]: any;
 }
 
@@ -138,10 +139,10 @@ export interface Label {
  * 微言信息
  */
 export interface WeiYan {
-  id?: number;
+  id?: string;
   content: string;
   type?: string;
-  source?: number;
+  source?: string;
   createTime?: string;
   [key: string]: any;
 }
@@ -150,10 +151,10 @@ export interface WeiYan {
  * 评论信息
  */
 export interface Comment {
-  id: number;
-  source: number;
+  id: string;
+  source: string;
   type: string;
-  userId: number;
+  userId: string;
   likeCount: number;
   commentContent: string;
   commentInfo: string;
@@ -165,7 +166,7 @@ export interface Comment {
  * 排序项（组件业务层，区别于 orval 生成的 API 类型 SortItem）
  */
 export interface SortItem {
-  id: number;
+  id: string;
   sortName: string;
   sortDescription: string;
   status: number;

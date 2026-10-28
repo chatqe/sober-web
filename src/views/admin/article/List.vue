@@ -89,18 +89,19 @@ import { Document } from '@element-plus/icons-vue'
 import { useUserStore, useAuthStore } from '@/stores'
 
 // 文章行中携带的分类/标签展示对象（来自后台分页列表接口）
+// ID 全链路字符串：后端主键均为 Long，经全局约定下发为字符串
 interface RowCategory {
-  id: number;
+  id: string;
   categoryName: string;
 }
 
 interface RowTag {
-  id: number;
+  id: string;
   tagName: string;
 }
 
 interface Article {
-  id: number;
+  id: string;
   username: string;
   articleTitle: string;
   articleCover: string;
@@ -139,7 +140,7 @@ interface ArticleListResponse {
 }
 
 interface ChangeStatusParam {
-  articleId: number;
+  articleId: string;
   viewStatus?: boolean;
   commentStatus?: boolean;
   recommendStatus?: boolean;

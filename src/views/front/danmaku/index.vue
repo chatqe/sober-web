@@ -50,7 +50,7 @@
 </template>
 
 <script setup lang="ts">
-import { defineAsyncComponent, inject, onMounted, ref } from 'vue';
+import { defineAsyncComponent, inject, ref } from 'vue';
 import { useUserStore } from '@/stores';
 import { ElMessage } from 'element-plus';
 import vueDanmaku from 'vue-danmaku'
@@ -65,8 +65,8 @@ const myFooter = defineAsyncComponent(() => import('@/components/business/MyFoot
 const show = ref(false);
 const messageContent = ref("");
 const barrageList = ref([]);
-const source = ref(0); // bizId: 树洞留言的固定bizId为0（留言板专用）
-const userId = ref<number>(0);
+// 已删：source(bizId=0) 与 userId 两个本地 ref 全文无引用，且都把 ID 当数字位存放，
+// 与“ID 全链路字符串”约定相左；需要时重新按 string 声明
 
 const userStore = useUserStore();
 
@@ -139,13 +139,6 @@ const submitMessage = async () => {
   messageContent.value = "";
   show.value = false;
 };
-
-onMounted(() => {
-  const currentUser = userStore.currentUser as any;
-  if (!$common.isEmpty(currentUser)) {
-    userId.value = currentUser.id || 0;
-  }
-});
 </script>
 
 <style scoped>

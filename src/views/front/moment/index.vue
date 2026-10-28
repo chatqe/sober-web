@@ -222,7 +222,8 @@ async function handlePublish() {
   }
 }
 
-function handleDeleted(id: number) {
+// 动态主键是字符串（后端 Long → 全局字符串契约），事件与过滤都不得按数字处理
+function handleDeleted(id: string) {
   moments.value = moments.value.filter(m => m.id !== id)
   pagination.total--
 }

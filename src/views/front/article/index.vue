@@ -345,7 +345,8 @@ const currentUser = computed(() => userStore.currentUser)
 const webInfo = computed(() => webInfoStore.webInfo)
 
 // 响应式数据
-const id = ref<string | string[]>(route.query.id as string | string[])
+// 路由参数本身就是字符串：文章 ID 全链路按字符串传递，不得再 Number() 归一
+const id = ref<string>(route.query.id as string)
 const subscribe = ref<boolean>(false)
 const article = ref<ArticleDetail | null>(null)
 const articleContentHtml = ref<string>("")
@@ -487,7 +488,7 @@ const deleteTreeHole = async (holeId: string): Promise<void> => {
       }
     )
     
-    await weiYanApi.deleteWeiYan(Number(holeId))
+    await weiYanApi.deleteWeiYan(holeId)
     
     ElMessage({
       type: 'success',
@@ -514,7 +515,7 @@ const submitWeiYan = async (content: string): Promise<void> => {
   let weiYan: WeiYan = {
     content: content,
     createTime: newsTime.value,
-    source: article.value?.id ?? 0
+    source: article.value?.id ?? ''
   }
 
   try {
@@ -536,7 +537,7 @@ const getNews = async (): Promise<void> => {
     const res = await weiYanApi.listWeiYan({
       current: 1,
       size: 9999,
-      source: article.value?.id ?? 0
+      source: article.value?.id ?? ''
     })
     
     if (!res) {
@@ -602,7 +603,7 @@ const addId = (): void => {
 // 获取文章详情
 const getArticle = async (passwordVal?: string): Promise<void> => {
   try {
-    const res = await articleApi.getArticleById(Number(id.value))
+    const res = await articleApi.getArticleById(id.value)
     
     if (!$common.isEmpty(res)) {
       article.value = res;
@@ -755,7 +756,7 @@ const addArticleLikeCount = async () => {
     let loginFlag = $common.isEmpty(currentUser.value)
 
     await articleApi.addArticleLikeCount({
-      articleId: Number(id.value),
+      articleId: id.value,
       userId: loginFlag ? null : currentUser.value.id,
       operation: 0
     })
@@ -780,7 +781,7 @@ const checkHasLike = async () => {
   
   // 已登录 查看是否被当前登录用户点赞
   try {
-    const res = await articleApi.checkHasLike({ articleId: Number(id.value) })
+    const res = await articleApi.checkHasLike({ articleId: id.value })  
     console.log(res)
   } catch (error) {
     console.error('检查点赞状态失败:', error)

@@ -3,7 +3,8 @@ export type AuthScope = SessionScope | 'anonymous'
 export type Role = 0 | 1 | 2
 
 export interface SessionProfile {
-  id: number
+  /** 用户主键：后端 Long，经全局 Jackson 约定下发为字符串，不得当数字用 */
+  id: string
   username: string
   userType: Role
   avatar?: string

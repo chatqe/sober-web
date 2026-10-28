@@ -78,7 +78,7 @@
             <el-switch
               size="small"
               :model-value="scope.row.isShow === 1"
-              @change="() => changeSortStatus(scope.row)"
+              @change="(val: any) => changeSortStatus(scope.row, val === true || val === 1)"
             />
           </template>
         </el-table-column>
@@ -187,14 +187,15 @@ import {
 } from '@element-plus/icons-vue'
 import { adminApi } from '@/api/modules/admin'
 
+// ID 全链路字符串：分类/标签主键在后端是 Long，下发为字符串，不得做数字归一
 interface SortItem {
-  id: number; name: string; desc: string; type: number; sort: number; isShow: number; icon?: string
+  id: string; name: string; desc: string; type: number; sort: number; isShow: number; icon?: string
   articleCount?: number; status?: number; priority?: number; tags?: any[]; _loading?: boolean
   [key: string]: any
 }
-interface LabelItem { id: number; categoryId: number; name: string; desc: string }
-interface SortForHttp { id: number | null; name: string; desc: string; type: number | null; sort: number | null; isShow: number | null; icon?: string }
-interface LabelForHttp { id: number | null; categoryId: number | null; name: string; desc: string }
+interface LabelItem { id: string; categoryId: string; name: string; desc: string }
+interface SortForHttp { id: string | null; name: string; desc: string; type: number | null; sort: number | null; isShow: number | null; icon?: string }
+interface LabelForHttp { id: string | null; categoryId: string | null; name: string; desc: string }
 
 // 弹窗状态
 const sortDialog = ref(false)
@@ -206,7 +207,8 @@ const labelSaving = ref(false)
 const sortInfo = ref<SortItem[]>([])
 const sortPagination = reactive({ current: 1, size: 10, total: 0 })
 const sizeOptions = [10, 20, 50, 100]
-const expandedRows = ref<number[]>([])
+// 展开行 key 用的是分类 id（后端 Long → 全链路字符串），必须与 SortItem.id 同为 string
+const expandedRows = ref<string[]>([])
 const sortFormRef = ref<any>(null)
 const labelFormRef = ref<any>(null)
 
@@ -224,9 +226,15 @@ const labelRules = {
   desc: [{ required: true, message: '请输入标签描述', trigger: 'blur' }],
 }
 
-// 展开行切换
-const handleExpand = (row: SortItem) => {
-  if (!row.tags && expandedRows.value.includes(row.id)) {
+// 展开行切换（el-table 原生展开箭头）
+// expand-change 的第二个参数是“当前已展开的行对象数组”：必须由它同步 expandedRows，
+// 否则点箭头展开时 expandedRows 为空（旧代码只在 sayLabel 里写过它），
+// includes(row.id) 永远 false → 子表恒 No Data 且不发请求（实测存量缺陷）
+const handleExpand = (row: SortItem, rows?: SortItem[]) => {
+  if (Array.isArray(rows)) {
+    expandedRows.value = rows.map(r => r.id)
+    if (rows.some(r => r.id === row.id) && !row.tags) fetchTags(row)
+  } else if (!row.tags) {
     fetchTags(row)
   }
 }
@@ -235,7 +243,8 @@ const fetchTags = async (row: SortItem) => {
   row._loading = true
   try {
     const res: any = await adminApi.getTagPage({ categoryId: row.id })
-    row.tags = res?.data?.list ?? res?.data?.records ?? []
+    // 同上：客户端已剥 R 信封
+    row.tags = res?.list ?? res?.records ?? []
   } catch (error: any) {
     ElMessage.error(error.message)
   } finally {
@@ -320,7 +329,7 @@ const sayLabel = async (item: SortItem) => {
   if (!item.tags) fetchTags(item)
 }
 
-const deleteHandle = async (id: number, flag: number) => {
+const deleteHandle = async (id: string, flag: number) => {
   try {
     await ElMessageBox.confirm('确认删除？', '提示', { confirmButtonText: '确定', cancelButtonText: '取消', type: 'warning', center: true })
     if (flag === 1) await adminApi.deleteCategory(id)
@@ -336,10 +345,12 @@ const deleteHandle = async (id: number, flag: number) => {
 const getSortInfo = async () => {
   try {
     const res: any = await adminApi.getCategoryPage({ pageNum: sortPagination.current, pageSize: sortPagination.size })
-    const items = res?.data?.list ?? res?.data?.records
+    // orval 客户端（responseHandler.handleResponse）已剥掉 R 信封，res 就是 {list,total}；
+    // 再取 res.data 会永远为 undefined，导致分类表常空（存量缺陷，与 ID 字符串化无关）
+    const items = res?.list ?? res?.records
     if (items) {
       sortInfo.value = items
-      sortPagination.total = res?.data?.total ?? 0
+      sortPagination.total = res?.total ?? 0
     }
   } catch (error: any) { ElMessage.error(error.message) }
 }
@@ -347,12 +358,14 @@ const getSortInfo = async () => {
 const handleSortPageChange = (val: number) => { sortPagination.current = val; getSortInfo() }
 const handleSizeChange = (val: number) => { sortPagination.size = val; sortPagination.current = 1; getSortInfo() }
 
-const changeSortStatus = async (item: SortItem) => {
+// 开关是单向绑定（:model-value），行数据本身不会被翻转：必须把 el-switch 给出的新值当参数传进来。
+// 旧写法提交 item.isShow（旧值），导致 PUT 永远带 isShow:1，“停用”点了没效果（实测存量缺陷）
+const changeSortStatus = async (item: SortItem, nextShow: boolean) => {
   if (!item.id) return
   try {
     await adminApi.updateCategory(item.id, {
       id: item.id, name: item.name, desc: item.desc,
-      type: item.type, isShow: item.isShow, sort: item.sort,
+      type: item.type, isShow: nextShow ? 1 : 0, sort: item.sort,
     })
     ElMessage.success('修改成功！')
     getSortInfo()

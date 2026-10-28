@@ -117,3 +117,7 @@ node_modules/.vite/
 /scripts/p0_verify.ps1
 /scripts/redis_probe.py
 /scripts/run-be.ps1
+/scripts/auth-browser-harness.cjs
+
+# 验收过程产物（schema 快照、探针脚本、启动日志），只留本地不入库
+/temp/

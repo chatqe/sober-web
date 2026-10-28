@@ -111,7 +111,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  (e: 'deleted', id: number): void
+  (e: 'deleted', id: string): void
   (e: 'login'): void
 }>()
 

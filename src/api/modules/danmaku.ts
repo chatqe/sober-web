@@ -11,7 +11,8 @@ export const danmakuApi = {
     list: () => _danmakuApi.list5({ authScope: 'anonymous' }),
     latest: () => _danmakuApi.latestDanmaku({ authScope: 'anonymous' }),
     save: (params: import('../../types/modules/danmaku').Danmaku) => _danmakuApi.save2(params, { authScope: 'web' }),
-    delete: (id: number) => _danmakuApi.del({id}, { authScope: 'admin' }),
+    // 弹幕主键在后端是 Long，经全局约定按字符串传递
+    delete: (id: string) => _danmakuApi.del({id}, { authScope: 'admin' }),
     adminList: (params: AdminDanmakuPageReqDTO) =>
         request.post<PageResultAdminDanmakuVO>('/admin/danmaku/list', params, { authScope: 'admin' })
             .then(res => res.data),

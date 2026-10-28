@@ -43,11 +43,12 @@ import {ElMessage, ElMessageBox} from "element-plus";
 import {commentApi} from "@/api/index.js";
 
 // 定义接口
+// ID 全链路字符串：id/userId/source（=bizId，业务主键）在后端都是 Long，按字符串消费
 interface Comment {
-  id: number;
-  source: number;
+  id: string;
+  source: string;
   type: string;
-  userId: number;
+  userId: string;
   likeCount: number;
   commentContent: string;
   commentInfo: string;
@@ -59,12 +60,12 @@ interface Pagination {
   current: number;
   size: number;
   total: number;
-  source: number | null;
+  source: string | null;
   commentType: string;
 }
 
 interface CommentDeleteRequest {
-  id: number;
+  id: string;
 }
 
 // 从全局注入获取公共工具函数

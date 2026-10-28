@@ -9,7 +9,7 @@
       <!-- 标签 -->
       <div class="sort-warp shadow-box" v-if="!$common.isEmpty(category) && !$common.isEmpty(categoryTags)">
         <div v-for="(tag, index) in categoryTags" :key="index"
-             :class="{isActive: !$common.isEmpty(tagId) && parseInt(tagId) === tag.id}"
+             :class="{isActive: !$common.isEmpty(tagId) && String(tagId) === String(tag.id)}"
              @click="listArticle(tag)">
           <proTag :info="tag.countOfTag ? tag.name + ' ' + tag.countOfTag : tag.name"
                   :color="$constant.before_color_list[Math.floor(Math.random() * 6)]"
@@ -78,7 +78,8 @@ const pagination = ref({
   total: 0,
   searchKey: "",
   sortId: categoryId.value,
-  tagId: tagId.value ? parseInt(tagId.value) : null
+  // sortId/tagId 是分类/标签主键：路由 query 本身就是字符串，不得 parseInt 归一（否则与后端下发的 string id 永不相等）
+  tagId: tagId.value || null
 })
 const articles = ref([])
 
@@ -97,7 +98,7 @@ watch(() => route.query, () => {
     total: 0,
     searchKey: "",
     sortId: route.query.sortId,
-    tagId: route.query.labelId ? parseInt(route.query.labelId) : null
+    tagId: route.query.labelId || null
   }
   articles.value = []
   categoryId.value = route.query.sortId
@@ -115,7 +116,8 @@ const pageArticles = () => {
 
 const getCategory = () => {
   if (!$common.isEmpty(sortInfo.value)) {
-    let categoryArray = sortInfo.value.filter(f => f.id === parseInt(categoryId.value))
+    // sortInfo 里的分类 id 现为字符串，与路由 query 直接等值比较
+    let categoryArray = sortInfo.value.filter(f => String(f.id) === String(categoryId.value))
     if (!$common.isEmpty(categoryArray)) {
       category.value = categoryArray[0]
     }
@@ -126,7 +128,7 @@ const getCategory = () => {
 const getCategories = async () => {
   if (!$common.isEmpty(category.value) && category.value.id) {
     try {
-      const res = await listPublicTag(parseInt(category.value.id))
+      const res = await listPublicTag(category.value.id)
       // Orval 已剥掉 R 信封，res 即标签数组；TagWebVO 不含文章数，countOfTag 恒为空
       categoryTags.value = res || []
     } catch (error) {
@@ -144,7 +146,7 @@ const listArticle = (tag) => {
     pageSize: 10,
     total: 0,
     searchKey: "",
-    sortId: route.query.sortId ? parseInt(route.query.sortId) : null,
+    sortId: route.query.sortId || null,
     tagId: tag.id
   }
   articles.value = []

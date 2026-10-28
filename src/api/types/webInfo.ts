@@ -7,7 +7,7 @@
 
 // 网站基础信息接口
 export interface WebInfoBase {
-  id?: number;
+  id?: string;
   title: string;
   subtitle?: string;
   description?: string;
@@ -26,7 +26,7 @@ export interface WebInfoDetail extends WebInfoBase {
 
 // 爱情照片接口
 export interface LovePhoto {
-  id: number;
+  id: string;
   url: string;
   description?: string;
   createTime: string;
@@ -50,7 +50,7 @@ export interface ResourcePathListResponse {
 
 // 历史信息接口
 export interface HistoryInfo {
-  id: number;
+  id: string;
   title: string;
   content: string;
   date: string;
@@ -59,7 +59,7 @@ export interface HistoryInfo {
 
 // 树洞信息基础接口
 export interface TreeHoleBase {
-  id?: number;
+  id?: string;
   content: string;
   author?: string;
   [key: string]: any;
@@ -67,7 +67,7 @@ export interface TreeHoleBase {
 
 // 树洞信息详情接口
 export interface TreeHoleDetail extends TreeHoleBase {
-  id: number;
+  id: string;
   content: string;
   author?: string;
   createTime: string;
@@ -83,7 +83,7 @@ export interface TreeHoleListResponse {
 
 // 有趣内容接口
 export interface FunnyContent {
-  id: number;
+  id: string;
   title: string;
   content: string;
   url?: string;
@@ -93,7 +93,7 @@ export interface FunnyContent {
 
 // 收藏内容接口
 export interface CollectContent {
-  id: number;
+  id: string;
   title: string;
   url: string;
   description?: string;

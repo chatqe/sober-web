@@ -92,19 +92,19 @@ function normalizeComment(item: any): any {
 export const saveComment = async (comment: any): Promise<any> => {
   const replyToUserId = comment.replyToUserId ?? comment.parentUserId;
   const payload: {
-    bizId: number;
+    bizId: string;
     bizType: number;
     content: string;
-    parentId: number;
-    rootId: number;
-    replyToUserId?: number;
+    parentId: string;
+    rootId: string;
+    replyToUserId?: string;
   } = {
     bizId: comment.bizId ?? comment.source,
     bizType: toCommentType(comment.bizType ?? comment.type),
     content: comment.content ?? comment.commentContent ?? '',
-    // 后端以 parentId=0 标识根评论，传 null 会导致根评论列表查不到
-    parentId: comment.parentId ?? comment.parentCommentId ?? 0,
-    rootId: comment.rootId ?? comment.floorCommentId ?? 0
+    // 后端以 parentId="0" 标识根评论（Long 0 经全局序列化为字符串 "0"），传 null 会导致根评论列表查不到
+    parentId: comment.parentId ?? comment.parentCommentId ?? '0',
+    rootId: comment.rootId ?? comment.floorCommentId ?? '0'
   };
   if (replyToUserId !== null && replyToUserId !== undefined) {
     payload.replyToUserId = replyToUserId;
@@ -157,7 +157,8 @@ export const listComment = async (params: any): Promise<any> => {
 };
 
 // 获取评论总数（后端返回 Integer，request.get 已剥掉 R 信封）
-export const getCommentTotal = async (bizId: number, type: string | number): Promise<number> => {
+// bizId 是 ID，按字符串消费；保留 number 仅为兼容尚未迁移的旧调用方
+export const getCommentTotal = async (bizId: string | number, type: string | number): Promise<number> => {
   const res = await request.get<number>('/comment/getCount', {bizId, type: toCommentType(type)}, { authScope: 'anonymous' });
   return typeof res.data === 'number' ? res.data : 0;
 };

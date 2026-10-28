@@ -16,11 +16,11 @@ export interface SortAndLabelResponse {
 }
 
 // 文章基础信息接口 (对应后端 ArticleVO)
+// ID 全链路字符串：后端 ArticleVO 的 id/userId/categoryId/tagId 均为 Long，
+// 由全局 JacksonConfig + LongIdSchemaConverter 同时下发为字符串与 string schema
 export interface ArticleBase {
-  // 存量待迁移：后端 ArticleVO 的 id/userId 实际以字符串下发（@JsonFormat STRING），
-  // 但评论/微言子系统当前全链路按 number 建模（source: number），迁移需整模块一起改
-  id?: number;
-  userId?: number;
+  id?: string;
+  userId?: string;
   title: string;
   content: string;
   articleCover?: string;
@@ -61,7 +61,7 @@ export interface ArticleDetail extends ArticleBase {
 
 // 分类对象
 export interface Category {
-  id: number;
+  id: string;
   name: string;
   desc?: string;
   [key: string]: any;
@@ -69,7 +69,7 @@ export interface Category {
 
 // 标签对象
 export interface Tag {
-  id: number;
+  id: string;
   name: string;
   [key: string]: any;
 }
@@ -82,7 +82,7 @@ export interface ArticleListParams {
   searchKey?: string;
   sortId?: string;
   recommendStatus?: boolean;
-  labelId?: number;
+  labelId?: string;
   articleSearch?: string;
   [key: string]: any;
 }
@@ -96,8 +96,8 @@ export interface ArticleListResponse {
 
 // 文章状态更新参数 (对应后端 GET /admin/article/changeArticleStatus)
 export interface ArticleStatusParams {
-  articleId?: number;
-  id?: number;
+  articleId?: string;
+  id?: string;
   viewStatus?: boolean;
   commentStatus?: boolean;
   recommendStatus?: boolean;
@@ -106,16 +106,16 @@ export interface ArticleStatusParams {
 
 // 文章删除参数
 export interface ArticleDeleteParams {
-  id?: number;
+  id?: string;
   [key: string]: any;
 }
 
 // 文章点赞参数 (对应后端 ArticleDTO)
 export interface ArticleLikeParams {
-  articleId?: number;
-  userId?: number;
+  articleId?: string;
+  userId?: string;
   operation?: string;
-  commentId?: number;
+  commentId?: string;
   [key: string]: any;
 }
 
@@ -127,7 +127,7 @@ export interface QiniuTokenResponse {
 
 // 资源信息接口
 export interface ResourceInfo {
-  id?: number;
+  id?: string;
   name: string;
   url: string;
   type: string;

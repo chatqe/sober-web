@@ -6,12 +6,13 @@
  */
 
 // 微言基础信息接口 (对应后端 Moment 实体)
+// ID 全链路字符串：id/userId/source（挂靠的文章主键）在后端都是 Long
 export interface WeiYanBase {
-  id?: number;
-  userId?: number;
+  id?: string;
+  userId?: string;
   content: string;
   type?: string;
-  source?: number;
+  source?: string;
   fileJson?: string;
   isPublic?: number;
   status?: number;
@@ -22,7 +23,7 @@ export interface WeiYanBase {
 
 // 微言详情接口
 export interface WeiYanDetail extends WeiYanBase {
-  id: number;
+  id: string;
   content: string;
   createTime: string;
   updateTime: string;
@@ -52,6 +53,6 @@ export interface WeiYanListResponse {
 
 // 微言删除参数
 export interface WeiYanDeleteParams {
-  id: number;
+  id: string;
   [key: string]: any;
 }

@@ -23,7 +23,8 @@ import type { ChangeUserStatus1Params } from '@/types/modules/changeUserStatus1P
 import type { ChangeUserAdmireParams } from '@/types/modules/changeUserAdmireParams';
 
 // 安全事件只清理发起前已知属于目标用户的会话，不能清掉期间的新登录。
-async function withUserRevocation<T>(userId: number | undefined, send: () => Promise<T>): Promise<T> {
+// userId 是用户主键（后端 Long → 全链路 string），与 session.user.id 直接等值比较，不得转数字
+async function withUserRevocation<T>(userId: string | undefined, send: () => Promise<T>): Promise<T> {
     const store = useAuthStore();
     const snapshots = (['web', 'admin'] as SessionScope[]).map(scope => store.snapshot(scope))
         .filter(snapshot => userId && store.state(snapshot.scope).session?.user.id === userId);
@@ -85,7 +86,10 @@ export const changeUserAdmire = async (params: ChangeUserAdmireParams): Promise<
 };
 
 // 订阅/取消订阅专栏
-export const subscribe = async (params: { labelId: number; flag: boolean }): Promise<any> => {
+// 注意：后端 UserService.subscribe(labelId) 已无任何调用方（死代码），本函数实际打到
+// /behavior/subscribe，而后该端点接受的是 BehDTO{bizId,bizType}，与这里的 {labelId,flag} 不匹配；
+// 全站无调用点，属存量不一致，保留仅为历史 API 兼容，新代码请用 behaviorApi.subscribe
+export const subscribe = async (params: { labelId: string; flag: boolean }): Promise<any> => {
     const res = await request.post<any>('/behavior/subscribe', params, { authScope: 'web' });
     return res.data;
 };

@@ -43,8 +43,9 @@ import { Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { commentApi } from '@/api/modules'
 
+// ID 全链路字符串：留言走评论体系（CommentVO.id 是 Long），按字符串消费
 interface Comment {
-  id: number;
+  id: string;
   username?: string;
   commentContent: string;
   createTime: string;

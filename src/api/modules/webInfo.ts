@@ -94,7 +94,7 @@ export const updateSort = async (data: CategorySaveReqDTO): Promise<any> => {
 };
 
 // 删除分类
-export const deleteSort = async (params: { id: number }): Promise<any> => {
+export const deleteSort = async (params: { id: string }): Promise<any> => {
     return _adminCategoryApi.delete6(params.id, { authScope: 'admin' });
 };
 
@@ -112,7 +112,7 @@ export const updateLabel = async (data: TagSaveReqDTO): Promise<any> => {
 };
 
 // 删除标签
-export const deleteLabel = async (params: { id: number }): Promise<any> => {
+export const deleteLabel = async (params: { id: string }): Promise<any> => {
     return _adminTagApi.delete3(params.id, { authScope: 'admin' });
 };
 

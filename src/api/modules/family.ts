@@ -20,8 +20,8 @@ import type { FamilyBase, FamilyDeleteParams } from '../types';
 const publicFamilyApi = getFamilyGenerated();
 const adminFamilyApi = getAdminFamilyGenerated();
 
-/** 站点所有者（站长）的用户 ID，与 utils/constant.ts 的 $constant.userId 保持一致 */
-const OWNER_USER_ID = 1;
+/** 站点所有者（站长）的用户 ID，与 utils/constant.ts 的 $constant.userId 保持一致（ID 按字符串消费） */
+const OWNER_USER_ID = '1';
 
 /** 一次拉取的最大条数，用于在前端按 userId 匹配自己的卡片（分页接口不支持 userId 过滤） */
 const MAX_PAGE_SIZE = 200;
@@ -47,9 +47,9 @@ export async function listRandomFamily(size: number = MAX_PAGE_SIZE): Promise<Fa
 
 /**
  * 公开详情：仅启用中的卡片，字段较管理端详情少（无头像、倒计时）
- * @param {number} id - 卡片 ID
+ * @param {string} id - 卡片 ID
  */
-export async function getPublicFamily(id: number): Promise<FamilyBase> {
+export async function getPublicFamily(id: string): Promise<FamilyBase> {
   return publicFamilyApi.getDetail1(id, { authScope: 'anonymous' });
 }
 
@@ -82,31 +82,31 @@ export async function listFamily(
 
 /**
  * 管理端详情：返回封面、倒计时等完整字段
- * @param {number} id - 卡片 ID
+ * @param {string} id - 卡片 ID
  */
-export async function getFamilyDetail(id: number, scope: SessionScope): Promise<FamilyBase> {
+export async function getFamilyDetail(id: string, scope: SessionScope): Promise<FamilyBase> {
   return adminFamilyApi.getDetail3(id, { authScope: scope });
 }
 
 /**
  * 按用户查卡片：先取回列表按 userId 匹配，再取详情
- * @param {number} userId - 用户 ID
+ * @param {string} userId - 用户 ID
  * @returns 未登录或该用户没有卡片时返回 null
  */
-export async function getFamilyByUserId(userId: number, scope: SessionScope): Promise<FamilyBase | null> {
+export async function getFamilyByUserId(userId: string, scope: SessionScope): Promise<FamilyBase | null> {
   if (!isLogin(scope)) {
     return null;
   }
   const page = await listFamily({pageNum: 1, pageSize: MAX_PAGE_SIZE}, scope);
-  const mine = (page.list || []).find((item: FamilyBase) => String(item.userId) === String(userId));
+  const mine = (page.list || []).find((item: FamilyBase) => item.userId === userId);
   return mine && mine.id ? getFamilyDetail(mine.id, scope) : null;
 }
 
 /**
  * 获取当前用户的家庭卡片（用于回填编辑表单）
- * @param {number} userId - 用户 ID，缺省为站长
+ * @param {string} userId - 用户 ID，缺省为站长
  */
-export async function getFamily(userId: number, scope: SessionScope): Promise<FamilyBase | null> {
+export async function getFamily(userId: string, scope: SessionScope): Promise<FamilyBase | null> {
   return getFamilyByUserId(userId, scope);
 }
 
@@ -153,6 +153,6 @@ export async function deleteFamily(param: FamilyDeleteParams, scope: SessionScop
  * 切换启用状态：后端是 toggle 语义，入参中的 flag 仅用于兼容旧调用
  * @param params.id 卡片 ID
  */
-export async function changeLoveStatus(params: {id: number, flag?: boolean}, scope: SessionScope): Promise<any> {
+export async function changeLoveStatus(params: {id: string, flag?: boolean}, scope: SessionScope): Promise<any> {
   return adminFamilyApi.toggleStatus(params.id, { authScope: scope });
 }

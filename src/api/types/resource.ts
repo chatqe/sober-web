@@ -7,7 +7,7 @@
 
 // 资源路径基础接口 (对应后端 FileBaseVO)
 export interface ResourcePathBase {
-  id?: number;
+  id?: string;
   fileName?: string;
   filePath?: string;
   fileSize?: number;
@@ -41,6 +41,6 @@ export interface ResourcePathListResponse {
 
 // 资源路径删除参数
 export interface ResourcePathDeleteParams {
-  id: number;
+  id: string;
   [key: string]: any;
 }

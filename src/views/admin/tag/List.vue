@@ -94,16 +94,17 @@ import { tagApi } from '@/api/modules/tag'
 import { categoryApi } from '@/api/modules/category'
 import type { TagSaveReqDTO } from '@/types/modules/tagSaveReqDTO'
 
+// ID 全链路字符串：标签/分类主键在后端是 Long，下拉与表单均按字符串消费
 interface TagItem {
-  id: number
+  id: string
   name: string
   desc: string
-  categoryId: number
+  categoryId: string
   createTime: string
 }
 
 interface SortItem {
-  id: number
+  id: string
   name: string
 }
 
@@ -111,7 +112,7 @@ interface Pagination {
   pageNum: number
   pageSize: number
   total: number
-  categoryId: number | null
+  categoryId: string | null
   keyword: string
 }
 
@@ -129,7 +130,7 @@ const pagination = reactive<Pagination>({
   keyword: '',
 })
 
-const form = reactive<TagSaveReqDTO>({ id: null, categoryId: 0, name: '', desc: '' })
+const form = reactive<TagSaveReqDTO>({ id: undefined, categoryId: '', name: '', desc: '' })
 
 const rules = {
   name: [{ required: true, message: '请输入标签名称', trigger: 'blur' }],
@@ -139,16 +140,19 @@ const rules = {
 // 获取分类列表（用于下拉框和显示分类名）
 const getSorts = async () => {
   try {
-    const res: any = await categoryApi.listNavBar()
-    if (res && res.length > 0) {
-      sorts.value = res.map((item: any) => ({ id: item.id, name: item.name }))
+    // 后台页必须用后台口径的全量 options（含停用/隐藏）：以前走前台 /category/listNavBar，
+    // 那个口径会过滤掉不可见分类，导致这些分类在下拉与列表里退化成“分类{id}”（实测 TestCategory01 即如此）
+    const res = await categoryApi.listAdminCategoryOptions('all')
+    const items = (res ?? []).map((item) => ({ id: item.id, name: item.label ?? '' }))
+    if (items.length > 0) {
+      sorts.value = items
     }
   } catch (error: any) {
     ElMessage.error(error.message || '获取分类列表失败')
   }
 }
 
-const getCategoryName = (categoryId: number) => {
+const getCategoryName = (categoryId: string) => {
   const found = sorts.value.find((s) => s.id === categoryId)
   return found?.name ?? `分类${categoryId}`
 }
@@ -187,7 +191,7 @@ const handlePageChange = (val: number) => {
 }
 
 const openAdd = () => {
-  Object.assign(form, { id: null, categoryId: sorts.value[0]?.id ?? 0, name: '', desc: '' })
+  Object.assign(form, { id: null, categoryId: sorts.value[0]?.id ?? '', name: '', desc: '' })
   dialogVisible.value = true
 }
 

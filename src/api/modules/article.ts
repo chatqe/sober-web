@@ -25,10 +25,10 @@ import type { AdminArticlePageRespVO } from '../../types/modules/adminArticlePag
 
 /**
  * 根据ID获取文章详情
- * @param {number} id - 文章ID
+ * @param {string} id - 文章ID（ID 按字符串透传）
  * @returns {Promise<ArticleDetail>} 文章详情
  */
-export const getArticleById = async (id: number): Promise<ArticleDetail> => {
+export const getArticleById = async (id: string): Promise<ArticleDetail> => {
     const res = await request.get<ArticleDetail>('/article/getArticleById', {id}, { authScope: 'anonymous' });
     // ID 全链路字符串：ArticleVO 的 categoryId/tagId 下发字符串，/admin/*/options 的 id 也是字符串，
     // 两边直接严格相等匹配，不得在此做 Number() 归一（见 CLAUDE.md「ID 序列化与下拉选项契约」）
@@ -65,8 +65,8 @@ export const listAdminArticle = async (params: {
   tagId?: string;
   recommend?: boolean;
 }): Promise<AdminArticlePageRespVO> => {
-    // 走手写请求层而非 orval 生成函数：生成的 AdminArticlePageReqDTO 仍把 cateId/tagId 建模为 number（int64），
-    // 与「ID 全链路字符串」约定冲突；此处 URL/方法/报体与生成函数完全一致，仅避开生成类型
+    // 后台筛选 ID 为字符串：后端 AdminArticlePageReqDTO 的 cateId/tagId 是 Long，
+    // 在全局 Long→字符串约定下 schema 已是 string，与生成层一致，无需再绕开 orval
     const res = await request.post<AdminArticlePageRespVO>('/admin/article/pageList', params, { authScope: 'admin' });
     return res.data;
 };
@@ -162,7 +162,7 @@ export const saveFile = async (file: FileCreateReqVO): Promise<unknown> => {
  * @param {ArticleDTO} params - 文章ID、用户ID、操作类型
  * @returns {Promise<any>}
  */
-export const addArticleLikeCount = async (params: {articleId: number, userId: number | null, operation: number}): Promise<any> => {
+export const addArticleLikeCount = async (params: {articleId: string, userId: string | null, operation: number}): Promise<any> => {
     const res = await request.post('/article/addArticleLikeCount', params, { authScope: 'web' });
     return res.data;
 };
@@ -172,7 +172,7 @@ export const addArticleLikeCount = async (params: {articleId: number, userId: nu
  * @param {CheckHasLikeParams} params - 包含文章ID
  * @returns {Promise<boolean>}
  */
-export const checkHasLike = async (params: {articleId: number}): Promise<boolean> => {
+export const checkHasLike = async (params: {articleId: string}): Promise<boolean> => {
     const res = await request.get<boolean>('/article/checkHasLike', params, { authScope: 'web' });
     return res.data;
 };

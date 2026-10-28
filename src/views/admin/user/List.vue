@@ -113,7 +113,8 @@ const isOwner = computed(() => authStore.adminIsOwner)
 
 // 定义数据接口
 interface User {
-  id: number
+  // 用户主键：后端 Long，经全局 Jackson 约定下发为字符串
+  id: string
   username: string
   phoneNum: string
   email: string
@@ -137,22 +138,23 @@ interface Pagination {
 }
 
 interface ChangeUser {
-  id: number | null
+  id: string | null
   userType: ChangeUserTypeUserType | null
 }
 
+// 以下三个请求体的 userId 必须与生成层的 ChangeUser*Params.userId(string) 一致
 interface UserStatusRequest {
-  userId: number
+  userId: string
   flag: boolean
 }
 
 interface UserAdmireRequest {
-  userId: number
+  userId: string
   admire: string
 }
 
 interface UserTypeRequest {
-  userId: number
+  userId: string
   userType: ChangeUserTypeUserType
 }
 

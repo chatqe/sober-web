@@ -6,16 +6,18 @@
  */
 
 // 评论基础信息接口 (对应后端 CommentVO)
+// ID 全链路字符串：id/bizId/parentId/rootId/authorId/replyToUserId 在后端都是 Long，
+// 由全局 JacksonConfig + LongIdSchemaConverter 下发为字符串；bizType 是枚举码，保持 number
 export interface CommentBase {
-  id?: number;
-  bizId?: number;
+  id?: string;
+  bizId?: string;
   bizType?: number;
-  parentId?: number;
-  replyToUserId?: number;
-  authorId?: number;
+  parentId?: string;
+  replyToUserId?: string;
+  authorId?: string;
   likeCnt?: number;
   content: string;
-  rootId?: number;
+  rootId?: string;
   createTime?: string;
   parentUsername?: string;
   username?: string;
@@ -25,8 +27,8 @@ export interface CommentBase {
 
 // 评论详情接口
 export interface CommentDetail extends CommentBase {
-  id: number;
-  bizId: number;
+  id: string;
+  bizId: string;
   bizType: number;
   content: string;
   createTime: string;
@@ -42,17 +44,17 @@ export interface CommentListParams {
   pageSize?: number;
   order?: string;
   desc?: boolean;
-  bizId?: number;
+  bizId?: string;
   commentType?: string;
-  rootId?: number;
+  rootId?: string;
   searchKey?: string;
   articleSearch?: string;
   recommendStatus?: boolean;
   sortId?: string;
-  labelId?: number;
+  labelId?: string;
   userStatus?: number;
   userType?: number;
-  userId?: number;
+  userId?: string;
   resourceType?: number;
   status?: number;
   classify?: string;
@@ -68,7 +70,7 @@ export interface CommentListResponse {
 
 // 评论删除参数
 export interface CommentDeleteParams {
-  id: number;
+  id: string;
   [key: string]: any;
 }
 

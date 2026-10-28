@@ -7,7 +7,7 @@
 
 // 用户基础信息接口 (对应后端 UserVO)
 export interface UserBase {
-  id?: number;
+  id?: string;
   username: string;
   phoneNumber?: string;
   email?: string;
@@ -26,7 +26,7 @@ export interface UserBase {
 
 // 用户详情接口
 export interface UserDetail extends UserBase {
-  id: number;
+  id: string;
   username: string;
   phoneNumber?: string;
   email?: string;
@@ -55,7 +55,7 @@ export interface UserListParams {
   searchKey?: string;
   userStatus?: number;
   userType?: number;
-  userId?: number;
+  userId?: string;
   [key: string]: any;
 }
 
@@ -90,7 +90,7 @@ export interface LoginParams {
 
 // 登录响应
 export interface LoginResponse {
-  id: number;
+  id: string;
   username: string;
   avatar?: string;
   accessToken?: string;
@@ -99,7 +99,7 @@ export interface LoginResponse {
 
 // 用户信息 (通用)
 export interface UserInfo {
-  id: number;
+  id: string;
   username: string;
   nickname?: string;
   avatar?: string;
