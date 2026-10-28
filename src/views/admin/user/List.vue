@@ -1,30 +1,34 @@
 <template>
   <div class="page-container">
-    <div class="page-card">
-      <div class="toolbar">
-        <div class="toolbar-row">
-          <el-select v-model="pagination.userType" placeholder="用户类型" class="filter-select">
-            <el-option key="1" label="Boss" :value="0"></el-option>
-            <el-option key="2" label="管理员" :value="1"></el-option>
-            <el-option key="3" label="普通用户" :value="2"></el-option>
-          </el-select>
-          <el-select v-model="pagination.userStatus" placeholder="用户状态" class="filter-select">
-            <el-option key="1" label="启用" :value="true"></el-option>
-            <el-option key="2" label="禁用" :value="false"></el-option>
-          </el-select>
-          <el-input v-model="pagination.searchKey" placeholder="用户名/手机号" class="filter-input" clearable />
-          <el-button type="primary" @click="searchUser()">搜索</el-button>
-          <el-button @click="clearSearch()">清除</el-button>
-        </div>
-        <div class="toolbar-row">
-          <el-button type="primary" @click="openAddUser">新增用户</el-button>
-        </div>
-      </div>
+    <ProTable
+      v-model:page="pagination.current"
+      :page-size="pagination.size"
+      :total="pagination.total"
+      @page-change="handlePageChange"
+      @refresh="getUsers"
+    >
+      <template #toolbar>
+        <el-select v-model="pagination.userType" placeholder="用户类型" class="filter-select">
+          <el-option key="1" label="Boss" :value="0"></el-option>
+          <el-option key="2" label="管理员" :value="1"></el-option>
+          <el-option key="3" label="普通用户" :value="2"></el-option>
+        </el-select>
+        <el-select v-model="pagination.userStatus" placeholder="用户状态" class="filter-select">
+          <el-option key="1" label="启用" :value="true"></el-option>
+          <el-option key="2" label="禁用" :value="false"></el-option>
+        </el-select>
+        <el-input v-model="pagination.searchKey" placeholder="用户名/手机号" class="filter-input" clearable />
+        <el-button type="primary" @click="searchUser()">搜索</el-button>
+        <el-button @click="clearSearch()">清除</el-button>
+      </template>
+      <template #actions>
+        <el-button type="primary" @click="openAddUser">新增用户</el-button>
+      </template>
       <el-table :data="users" border class="table" stripe header-cell-class-name="table-header">
-        <el-table-column prop="id" label="ID" width="55" align="center" />
-        <el-table-column prop="username" label="用户名" align="center" />
-        <el-table-column prop="phoneNum" label="手机号" align="center" />
-        <el-table-column prop="email" label="邮箱" align="center" />
+        <el-table-column prop="id" label="ID" width="60" align="center" />
+        <el-table-column prop="username" label="用户名" align="left" width="120" show-overflow-tooltip />
+        <el-table-column prop="phoneNum" label="手机号" align="center" width="130" show-overflow-tooltip />
+        <el-table-column prop="email" label="邮箱" align="left" min-width="180" show-overflow-tooltip />
         <el-table-column label="赞赏" width="120" align="center">
           <template #default="scope">
             <el-input size="small" maxlength="30" v-model="scope.row.admire"
@@ -42,7 +46,7 @@
         </el-table-column>
         <el-table-column label="头像" align="center" width="70">
           <template #default="scope">
-            <el-image lazy class="table-td-thumb" :src="scope.row.avatar" fit="cover" />
+            <TableThumb class="table-td-thumb" :src="scope.row.avatar" :preview="false" />
           </template>
         </el-table-column>
         <el-table-column label="性别" align="center" width="70">
@@ -52,7 +56,7 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="introduction" label="简介" align="center" show-overflow-tooltip />
+        <el-table-column prop="introduction" label="简介" align="left" min-width="160" show-overflow-tooltip />
         <el-table-column label="用户类型" align="center" width="100">
           <template #default="scope">
             <el-tag
@@ -65,26 +69,20 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="createTime" label="注册时间" align="center" width="160" />
+        <el-table-column label="注册时间" align="center" width="170">
+          <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
+        </el-table-column>
       </el-table>
-      <div class="pagination">
-        <el-pagination background layout="total, prev, pager, next"
-                       v-model:current-page="pagination.current"
-                       :page-size="pagination.size"
-                       :total="pagination.total"
-                       @current-change="handlePageChange">
-        </el-pagination>
-      </div>
-    </div>
+    </ProTable>
 
     <el-dialog title="修改用户类型"
                v-model="editVisible"
-               width="360px"
+               width="420px"
+               class="pro-dialog"
                :before-close="handleClose"
                :append-to-body="true"
-               destroy-on-close
-               center>
-      <div class="dialog-content">
+               destroy-on-close>
+      <div class="dialog-content pro-form">
         <el-radio-group v-model="changeUser.userType">
           <el-radio-button :label="0">Boss</el-radio-button>
           <el-radio-button :label="1">管理员</el-radio-button>
@@ -105,6 +103,7 @@ import type { Ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { userApi } from '@/api/index.js'
 import { useAuthStore } from '@/stores'
+import { formatDateTime } from '@/utils/time/timeFormat'
 import type { ChangeUserTypeUserType } from '@/types/modules/changeUserTypeUserType'
 
 const authStore = useAuthStore()
@@ -328,31 +327,8 @@ onMounted(() => {
 
 <style scoped>
 .page-container { display: flex; flex-direction: column; gap: 16px; }
-.page-card {
-  background: #fff;
-  border-radius: 12px;
-  padding: 20px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
-  border: 1px solid #e2e8f0;
-}
-
-.toolbar {
-  display: flex;
-  align-items: flex-start;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 16px;
-}
-.toolbar-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
 .filter-select { width: 120px; }
 .filter-input { width: 180px; }
-.table { width: 100%; font-size: 13.5px; }
-.pagination { margin-top: 16px; text-align: right; }
 .table-td-thumb {
   display: block;
   margin: auto;
@@ -363,6 +339,6 @@ onMounted(() => {
 .dialog-content {
   display: flex;
   justify-content: center;
-  padding: 10px 0;
+  padding: 6px 0;
 }
 </style>

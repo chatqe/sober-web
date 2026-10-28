@@ -32,8 +32,8 @@
               ref="ruleFormRef"
               :model="webInfo"
               :rules="rules"
-              label-width="90px"
-              class="settings-form"
+              label-width="108px"
+              class="settings-form pro-form"
             >
               <div class="form-grid">
                 <el-form-item label="网站名称" prop="webName" class="form-col">
@@ -54,46 +54,50 @@
                   </div>
                 </el-form-item>
               </div>
-              <el-form-item label="背景图片" prop="backgroundImage">
-                <div class="media-input">
-                  <el-input v-model="webInfo.backgroundImage" placeholder="请输入背景图片URL" />
-                  <el-button @click="openPicker('backgroundImage')">选择图片</el-button>
-                  <el-image
-                    v-if="webInfo.backgroundImage"
-                    class="preview-thumb"
-                    :src="webInfo.backgroundImage"
-                    fit="cover"
-                    :preview-src-list="[webInfo.backgroundImage]"
+              <div class="form-grid">
+                <el-form-item label="背景图片" prop="backgroundImage" class="form-col">
+                  <div class="media-input">
+                    <el-input v-model="webInfo.backgroundImage" placeholder="请输入背景图片URL" />
+                    <el-button @click="openPicker('backgroundImage')">选择图片</el-button>
+                    <el-image
+                      v-if="webInfo.backgroundImage"
+                      class="preview-thumb"
+                      :src="webInfo.backgroundImage"
+                      fit="cover"
+                      :preview-src-list="[webInfo.backgroundImage]"
+                    />
+                  </div>
+                  <uploadPicture
+                    class="form-uploader"
+                    scope="admin"
+                    :prefix="'webBackgroundImage'"
+                    @addPicture="addBackgroundImage"
+                    :maxSize="3"
+                    :maxNumber="1"
                   />
-                </div>
-                <uploadPicture
-                  scope="admin"
-                  :prefix="'webBackgroundImage'"
-                  @addPicture="addBackgroundImage"
-                  :maxSize="3"
-                  :maxNumber="1"
-                />
-              </el-form-item>
-              <el-form-item label="站点头像" prop="avatar">
-                <div class="media-input">
-                  <el-input v-model="webInfo.avatar" placeholder="请输入头像URL" />
-                  <el-button @click="openPicker('avatar')">选择图片</el-button>
-                  <el-image
-                    v-if="webInfo.avatar"
-                    class="preview-thumb"
-                    :src="webInfo.avatar"
-                    fit="cover"
-                    :preview-src-list="[webInfo.avatar]"
+                </el-form-item>
+                <el-form-item label="站点头像" prop="avatar" class="form-col">
+                  <div class="media-input">
+                    <el-input v-model="webInfo.avatar" placeholder="请输入头像URL" />
+                    <el-button @click="openPicker('avatar')">选择图片</el-button>
+                    <el-image
+                      v-if="webInfo.avatar"
+                      class="preview-thumb"
+                      :src="webInfo.avatar"
+                      fit="cover"
+                      :preview-src-list="[webInfo.avatar]"
+                    />
+                  </div>
+                  <uploadPicture
+                    class="form-uploader"
+                    scope="admin"
+                    :prefix="'webAvatar'"
+                    @addPicture="addAvatar"
+                    :maxSize="2"
+                    :maxNumber="1"
                   />
-                </div>
-                <uploadPicture
-                  scope="admin"
-                  :prefix="'webAvatar'"
-                  @addPicture="addAvatar"
-                  :maxSize="2"
-                  :maxNumber="1"
-                />
-              </el-form-item>
+                </el-form-item>
+              </div>
               <el-form-item label="欢迎语配置" prop="waifuJson">
                 <div class="json-editor">
                   <el-input
@@ -115,7 +119,7 @@
                 </div>
               </el-form-item>
             </el-form>
-            <div class="form-actions">
+            <div class="pro-form-actions">
               <el-button type="primary" @click="submitForm">保存基础信息</el-button>
             </div>
           </div>
@@ -149,7 +153,7 @@
               />
               <el-button v-else size="small" @click="showNoticeInput()">+ 添加公告</el-button>
             </div>
-            <div class="form-actions">
+            <div class="pro-form-actions">
               <el-button type="primary" @click="saveNotice()">保存公告</el-button>
             </div>
           </div>
@@ -185,7 +189,7 @@
               />
               <el-button v-else size="small" @click="showRandomNameInput">+ 添加名称</el-button>
             </div>
-            <div class="form-actions">
+            <div class="pro-form-actions">
               <el-button type="primary" @click="saveRandomName()">保存名称库</el-button>
             </div>
           </div>
@@ -232,7 +236,7 @@
                 :maxNumber="5"
               />
             </div>
-            <div class="form-actions">
+            <div class="pro-form-actions">
               <el-button type="primary" @click="saveRandomAvatar()">保存头像库</el-button>
             </div>
           </div>
@@ -279,7 +283,7 @@
                 :maxNumber="5"
               />
             </div>
-            <div class="form-actions">
+            <div class="pro-form-actions">
               <el-button type="primary" @click="saveRandomCover()">保存封面库</el-button>
             </div>
           </div>
@@ -675,6 +679,16 @@ const updateWebInfo = async (value) => {
   align-items: center;
   gap: 10px;
 }
+.settings-form {
+  /* 双列网格已限制列宽，字段直接跟随列宽即可 */
+  --pro-field-width: 100%;
+}
+.media-input .el-input {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  width: auto;
+}
 .preview-thumb {
   border-radius: 4px;
   width: 48px;
@@ -687,9 +701,20 @@ const updateWebInfo = async (value) => {
 .json-editor {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 4px;
   width: 100%;
 }
+.json-editor .el-input {
+  width: 100%;
+}
+.json-editor .el-button {
+  height: 32px;
+  padding: 0 18px;
+  font-size: 12.5px;
+}
+
+/* 媒体上传区由全局 .form-uploader 统一控制尺寸 */
 
 /* 标签云 */
 .tag-cloud {
@@ -750,23 +775,12 @@ const updateWebInfo = async (value) => {
   border: 1px solid #e2e8f0;
 }
 
-/* 操作栏 */
-.form-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid #f0f0f0;
-}
+/* 底部重置条 */
 .reset-bar {
   background: #fff;
   border-radius: 12px;
   border: 1px solid #e2e8f0;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
   padding: 12px 20px;
-}
-
-.el-form-item {
-  margin-bottom: 20px;
 }
 </style>

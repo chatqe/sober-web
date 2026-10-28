@@ -1,29 +1,37 @@
 <template>
   <div class="page-container">
-    <div class="page-card">
-      <div class="toolbar">
-        <div class="toolbar-row">
-          <el-select v-model="filters.visibility" placeholder="可见性" clearable class="filter-select" @change="search">
-            <el-option label="公开" :value="2" />
-            <el-option label="仅好友" :value="1" />
-            <el-option label="私密" :value="0" />
-          </el-select>
-          <el-select v-model="filters.status" placeholder="状态" clearable class="filter-select" @change="search">
-            <el-option label="草稿" :value="0" />
-            <el-option label="正常" :value="1" />
-            <el-option label="审核中" :value="2" />
-            <el-option label="违规下架" :value="3" />
-          </el-select>
-          <el-button type="primary" @click="search">搜索</el-button>
-          <el-button @click="clearSearch">清除</el-button>
-          <el-button type="primary" plain class="toolbar-right" @click="openCreate">新增动态</el-button>
-        </div>
-      </div>
+    <ProTable
+      v-model:page="pagination.current"
+      v-model:page-size="pagination.size"
+      :page-sizes="sizeOptions"
+      :total="pagination.total"
+      @page-change="handlePageChange"
+      @size-change="handleSizeChange"
+      @refresh="getMoments"
+    >
+      <template #toolbar>
+        <el-select v-model="filters.visibility" placeholder="可见性" clearable class="filter-select" @change="search">
+          <el-option label="公开" :value="2" />
+          <el-option label="仅好友" :value="1" />
+          <el-option label="私密" :value="0" />
+        </el-select>
+        <el-select v-model="filters.status" placeholder="状态" clearable class="filter-select" @change="search">
+          <el-option label="草稿" :value="0" />
+          <el-option label="正常" :value="1" />
+          <el-option label="审核中" :value="2" />
+          <el-option label="违规下架" :value="3" />
+        </el-select>
+        <el-button type="primary" @click="search">搜索</el-button>
+        <el-button @click="clearSearch">清除</el-button>
+      </template>
+      <template #actions>
+        <el-button type="primary" plain @click="openCreate">新增动态</el-button>
+      </template>
 
       <el-table :data="moments" border class="table" stripe header-cell-class-name="table-header">
         <el-table-column prop="id" label="ID" width="70" align="center" />
-        <el-table-column prop="authorName" label="作者" width="130" align="center" show-overflow-tooltip />
-        <el-table-column prop="contentSummary" label="内容" align="left" show-overflow-tooltip />
+        <el-table-column prop="authorName" label="作者" width="130" align="left" show-overflow-tooltip />
+        <el-table-column prop="contentSummary" label="内容" min-width="220" align="left" show-overflow-tooltip />
         <el-table-column label="可见性" width="90" align="center">
           <template #default="scope">
             <el-tag :type="visibilityTag(scope.row.visibility).type" size="small">
@@ -43,7 +51,9 @@
             {{ scope.row.likesCount ?? 0 }} / {{ scope.row.commentsCount ?? 0 }} / {{ scope.row.viewsCount ?? 0 }}
           </template>
         </el-table-column>
-        <el-table-column prop="createTime" label="创建时间" width="170" align="center" />
+        <el-table-column label="创建时间" width="170" align="center">
+          <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
+        </el-table-column>
         <el-table-column label="操作" width="130" align="center" fixed="right">
           <template #default="scope">
             <el-button type="primary" link @click="openEdit(scope.row)">编辑</el-button>
@@ -51,29 +61,17 @@
           </template>
         </el-table-column>
       </el-table>
-
-      <div class="pagination">
-        <el-pagination
-          background
-          layout="total, sizes, prev, pager, next, jumper"
-          v-model:current-page="pagination.current"
-          v-model:page-size="pagination.size"
-          :page-sizes="sizeOptions"
-          :total="pagination.total"
-          @current-change="handlePageChange"
-          @size-change="handleSizeChange"
-        />
-      </div>
-    </div>
+    </ProTable>
 
     <el-dialog
       v-model="dialogVisible"
       :title="form.id ? '编辑动态' : '新增动态'"
       width="560px"
+      class="pro-dialog"
       :close-on-click-modal="false"
       destroy-on-close
     >
-      <el-form label-width="80px">
+      <el-form label-width="96px" class="pro-form">
         <el-form-item label="内容">
           <el-input
             v-model="form.content"
@@ -92,7 +90,7 @@
           </el-radio-group>
         </el-form-item>
         <el-form-item label="状态">
-          <el-select v-model="form.status" class="status-select">
+          <el-select v-model="form.status">
             <el-option label="草稿" :value="0" />
             <el-option label="正常" :value="1" />
             <el-option label="审核中" :value="2" />
@@ -113,6 +111,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import * as weiYanApi from '@/api/modules/weiYan'
 import type { AdminMomentItem } from '@/api/modules/weiYan'
+import { formatDateTime } from '@/utils/time/timeFormat'
 
 const moments = ref<AdminMomentItem[]>([])
 const sizeOptions = [10, 20, 50, 100]
@@ -249,28 +248,5 @@ onMounted((): void => {
 
 <style scoped>
 .page-container { display: flex; flex-direction: column; gap: 16px; }
-.page-card {
-  background: #fff;
-  border-radius: 12px;
-  padding: 20px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
-  border: 1px solid #e2e8f0;
-}
-.toolbar {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 16px;
-}
-.toolbar-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
 .filter-select { width: 140px; }
-.toolbar-right { margin-left: auto; }
-.table { width: 100%; font-size: 13.5px; }
-.pagination { margin-top: 16px; text-align: right; }
-.status-select { width: 160px; }
 </style>

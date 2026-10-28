@@ -1,11 +1,17 @@
 <template>
   <div class="page-container">
-    <div class="page-card">
-      <div class="toolbar">
-        <div class="toolbar-row">
-          <el-button type="primary" @click="openAddSort">新增分类</el-button>
-        </div>
-      </div>
+    <ProTable
+      v-model:page="sortPagination.current"
+      v-model:page-size="sortPagination.size"
+      :page-sizes="sizeOptions"
+      :total="sortPagination.total"
+      @page-change="handleSortPageChange"
+      @size-change="handleSizeChange"
+      @refresh="getSortInfo"
+    >
+      <template #actions>
+        <el-button type="primary" @click="openAddSort">新增分类</el-button>
+      </template>
 
       <el-table
         :data="sortInfo"
@@ -27,9 +33,9 @@
                 </el-button>
               </div>
               <el-table :data="row.tags ?? []" border class="tag-table" size="small">
-                <el-table-column prop="id" label="ID" width="55" align="center" />
-                <el-table-column prop="name" label="标签名称" align="center" />
-                <el-table-column prop="desc" label="标签描述" align="center" show-overflow-tooltip />
+                <el-table-column prop="id" label="ID" width="60" align="center" />
+                <el-table-column prop="name" label="标签名称" width="140" align="left" show-overflow-tooltip />
+                <el-table-column prop="desc" label="标签描述" min-width="200" align="left" show-overflow-tooltip />
                 <el-table-column prop="articleCount" label="文章数" align="center" width="80">
                   <template #default="{ row: t }">
                     <el-tag size="small" type="info" effect="plain">{{ t.articleCount ?? 0 }}</el-tag>
@@ -119,30 +125,17 @@
           </template>
         </el-table-column>
       </el-table>
-
-      <div class="pagination">
-        <el-pagination
-          background
-          layout="total, sizes, prev, pager, next, jumper"
-          v-model:current-page="sortPagination.current"
-          v-model:page-size="sortPagination.size"
-          :page-sizes="sizeOptions"
-          :total="sortPagination.total"
-          @current-change="handleSortPageChange"
-          @size-change="handleSizeChange"
-        />
-      </div>
-    </div>
+    </ProTable>
 
     <!-- 分类编辑弹窗 -->
     <el-dialog
       v-model="sortDialog"
       :title="sortForHttp.id ? '编辑分类' : '新增分类'"
-      width="440px"
+      width="520px"
+      class="pro-dialog"
       destroy-on-close
-      center
     >
-      <el-form ref="sortFormRef" :model="sortForHttp" :rules="sortRules" label-width="80px" class="dialog-form">
+      <el-form ref="sortFormRef" :model="sortForHttp" :rules="sortRules" label-width="96px" class="pro-form">
         <el-form-item label="分类名称" prop="name">
           <el-input v-model="sortForHttp.name" placeholder="请输入分类名称" maxlength="20" show-word-limit />
         </el-form-item>
@@ -156,7 +149,7 @@
           </el-radio-group>
         </el-form-item>
         <el-form-item label="优先级" prop="sort">
-          <el-input-number v-model="sortForHttp.sort" :min="0" :max="999" controls-position="right" style="width: 120px" />
+          <el-input-number v-model="sortForHttp.sort" :min="0" :max="999" controls-position="right" />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -169,11 +162,11 @@
     <el-dialog
       v-model="labelDialog"
       :title="labelForHttp.id ? '编辑标签' : '新增标签'"
-      width="440px"
+      width="520px"
+      class="pro-dialog"
       destroy-on-close
-      center
     >
-      <el-form ref="labelFormRef" :model="labelForHttp" :rules="labelRules" label-width="80px" class="dialog-form">
+      <el-form ref="labelFormRef" :model="labelForHttp" :rules="labelRules" label-width="96px" class="pro-form">
         <el-form-item label="标签名称" prop="name">
           <el-input v-model="labelForHttp.name" placeholder="请输入标签名称" maxlength="20" show-word-limit />
         </el-form-item>
@@ -404,13 +397,6 @@ onMounted(() => { getSortInfo() })
 
 <style scoped>
 .page-container { display: flex; flex-direction: column; gap: 16px; }
-.page-card {
-  background: #fff;
-  border-radius: 12px;
-  padding: 20px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
-  border: 1px solid #e2e8f0;
-}
 
 /* 展开行面板 */
 .tag-expand-panel {
@@ -448,16 +434,8 @@ onMounted(() => { getSortInfo() })
   font-weight: 500;
 }
 
-/* 表单 */
-.dialog-form { padding: 4px 0; }
-.dialog-form .el-form-item { margin-bottom: 18px; }
-
-/* 分页 */
-.pagination { margin-top: 16px; text-align: right; }
-
 /* 表格样式覆盖 */
 :deep(.el-table) { font-size: 13.5px; }
-:deep(.el-table th.el-table__cell) { background: #f8fafc; font-weight: 600; color: #475467; }
 :deep(.el-table .el-table__expand-icon) { margin-top: 2px; }
 :deep(.el-table__expand-column .cell) { padding: 0 8px; display: flex; align-items: center; justify-content: center; }
 </style>

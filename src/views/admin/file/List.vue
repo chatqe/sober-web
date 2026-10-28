@@ -1,33 +1,43 @@
 <template>
   <div class="page-container">
-    <div class="page-card">
-      <FilePageHeader
-        title="文件库"
-        description="所有已登记文件；删除后进入回收站，可恢复或永久删除。"
-        :icon="FolderOpened"
-      >
-        <template #actions>
-          <el-button link type="primary" @click="goTo('/admin/file/recycle')">回收站</el-button>
-          <el-button link type="primary" @click="goTo('/admin/file/governance')">治理工具</el-button>
-        </template>
-      </FilePageHeader>
+    <ProTable
+      v-model:page="query.current"
+      v-model:page-size="query.size"
+      :page-sizes="[20, 40, 60]"
+      :total="total"
+      @page-change="load"
+      @size-change="search"
+      @refresh="load"
+    >
+      <template #header>
+        <FilePageHeader
+          title="文件库"
+          description="所有已登记文件；删除后进入回收站，可恢复或永久删除。"
+          :icon="FolderOpened"
+        >
+          <template #actions>
+            <el-button link type="primary" @click="goTo('/admin/file/recycle')">回收站</el-button>
+            <el-button link type="primary" @click="goTo('/admin/file/governance')">治理工具</el-button>
+          </template>
+        </FilePageHeader>
+      </template>
 
-      <div class="toolbar">
+      <template #toolbar>
         <el-input v-model="query.keyword" placeholder="按文件名搜索" clearable class="filter-input"
                   @keyup.enter="search" @clear="search" />
         <el-select v-model="query.scene" placeholder="业务场景" clearable class="filter-select" @change="search">
           <el-option v-for="item in FILE_SCENES" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
         <el-button type="primary" @click="search">搜索</el-button>
-        <el-button @click="load">刷新</el-button>
         <el-segmented v-model="viewMode" :options="viewOptions" size="small" @change="onViewChange" />
-        <div class="spacer" />
+      </template>
+      <template #actions>
         <el-tooltip content="上传前需先选择业务场景" :disabled="!!query.scene" placement="top">
           <span>
             <el-button type="primary" :disabled="!query.scene" @click="uploadVisible = true">上传文件</el-button>
           </span>
         </el-tooltip>
-      </div>
+      </template>
 
       <div v-if="selectedIds.length" class="bulk">
         <span class="hint">已选 {{ selectedIds.length }} 项</span>
@@ -137,7 +147,7 @@
             <el-tag :type="statusTag(row.status)" size="small">{{ statusLabel(row.status) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="创建时间" width="160" align="center">
+        <el-table-column label="创建时间" width="170" align="center">
           <template #default="{ row }">{{ formatTime(row.createTime) }}</template>
         </el-table-column>
         <el-table-column label="操作" width="170" align="center" fixed="right">
@@ -148,49 +158,43 @@
           </template>
         </el-table-column>
       </el-table>
+    </ProTable>
 
-      <div class="pagination">
-        <el-pagination background layout="total, sizes, prev, pager, next" :total="total"
-                       v-model:current-page="query.current" v-model:page-size="query.size"
-                       :page-sizes="[20, 40, 60]" @current-change="load" @size-change="search" />
-      </div>
-    </div>
-
-    <el-dialog v-model="uploadVisible" title="上传文件" width="520px" :append-to-body="true"
-               :close-on-click-modal="false" destroy-on-close center>
-      <div class="dialog-section">
-        <div class="form-row">
-          <span class="form-label">业务场景：</span>
-          <span>{{ sceneLabel(query.scene) }}</span>
-        </div>
-        <div class="form-row">
-          <span class="form-label">存储平台：</span>
-          <el-select v-model="storeType" placeholder="存储平台" style="width: 150px">
+    <el-dialog v-model="uploadVisible" title="上传文件" width="520px" class="pro-dialog" :append-to-body="true"
+               :close-on-click-modal="false" destroy-on-close>
+      <el-form label-width="96px" class="pro-form">
+        <el-form-item label="业务场景">
+          <span class="pro-form-static">{{ sceneLabel(query.scene) }}</span>
+        </el-form-item>
+        <el-form-item label="存储平台">
+          <el-select v-model="storeType" placeholder="存储平台">
             <el-option label="七牛云" value="qiniu" />
             <el-option label="服务器" value="local" />
           </el-select>
-        </div>
-        <UploadPicture scope="admin" :prefix="query.scene" :storeType="storeType" :list-type="'text'"
-                       :accept="'image/*, video/*, audio/*'" :max-size="100" :max-number="10"
-                       @addPicture="onUploaded" />
-      </div>
+        </el-form-item>
+        <el-form-item label="上传文件">
+          <UploadPicture scope="admin" class="form-uploader" :prefix="query.scene" :storeType="storeType" :list-type="'text'"
+                         :accept="'image/*, video/*, audio/*'" :max-size="100" :max-number="10"
+                         @addPicture="onUploaded" />
+        </el-form-item>
+      </el-form>
     </el-dialog>
 
     <FileDetailDrawer v-model="detailVisible" :file-id="detailId" />
 
-    <el-dialog v-model="editVisible" title="编辑文件信息" width="460px" :append-to-body="true"
-               :close-on-click-modal="false" destroy-on-close center>
-      <el-form label-width="84px" @submit.prevent>
+    <el-dialog v-model="editVisible" title="编辑文件信息" width="520px" class="pro-dialog" :append-to-body="true"
+               :close-on-click-modal="false" destroy-on-close>
+      <el-form label-width="96px" class="pro-form" @submit.prevent>
         <el-form-item label="文件名">
-          <el-input v-model="editForm.originalName" maxlength="255" show-word-limit
+          <el-input class="pro-field--full" v-model="editForm.originalName" maxlength="255" show-word-limit
                     placeholder="输入文件名" @keyup.enter="submitEdit" />
         </el-form-item>
         <el-form-item label="业务场景">
-          <el-select v-model="editForm.scene" placeholder="选择业务场景" style="width: 100%">
+          <el-select v-model="editForm.scene" placeholder="选择业务场景">
             <el-option v-for="item in FILE_SCENES" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
         </el-form-item>
-        <div class="form-tip">存储路径、文件类型与归属由上传链路决定，不支持修改。</div>
+        <div class="pro-form-tip">存储路径、文件类型与归属由上传链路决定，不支持修改。</div>
       </el-form>
       <template #footer>
         <el-button @click="editVisible = false">取消</el-button>
@@ -390,17 +394,8 @@ onMounted(load);
 
 <style scoped>
 .page-container { display: flex; flex-direction: column; gap: 16px; }
-.page-card {
-  background: #fff;
-  border-radius: 12px;
-  padding: 20px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
-  border: 1px solid #e2e8f0;
-}
-.toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
 .filter-input { width: 220px; }
 .filter-select { width: 150px; }
-.spacer { flex: 1; }
 .hint { font-size: 12px; color: #94a3b8; }
 .bulk {
   display: flex; align-items: center; gap: 10px;
@@ -500,9 +495,4 @@ onMounted(load);
 .scene { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .size { flex-shrink: 0; }
 .grid-empty { grid-column: 1 / -1; }
-.pagination { margin-top: 16px; text-align: right; }
-.dialog-section { padding: 4px 0; }
-.form-tip { padding-left: 84px; font-size: 12px; color: #94a3b8; line-height: 1.6; }
-.form-row { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-.form-label { font-size: 14px; color: #475569; white-space: nowrap; }
 </style>

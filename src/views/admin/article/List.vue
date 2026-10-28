@@ -1,43 +1,47 @@
 <template>
   <div class="page-container">
-    <div class="page-card">
-      <div class="toolbar">
-        <div class="toolbar-row">
-          <el-select v-model="pagination.cateId" placeholder="分类" class="filter-select">
-            <el-option v-for="item in sorts" :key="item.id" :label="item.label" :value="item.id" />
-          </el-select>
-          <el-select v-model="pagination.tagId" placeholder="标签" class="filter-select">
-            <el-option v-for="item in labelsTemp" :key="item.id" :label="item.label" :value="item.id" />
-          </el-select>
-          <el-select v-model="pagination.recommendStatus" placeholder="是否推荐" class="filter-select">
-            <el-option key="1" label="是" :value="true"></el-option>
-            <el-option key="2" label="否" :value="false"></el-option>
-          </el-select>
-          <el-input v-model="pagination.titleKey" placeholder="文章标题" class="filter-input" clearable>
-            <template #prefix><el-icon size="14"><Document /></el-icon></template>
-          </el-input>
-          <el-button type="primary" @click="searchArticles()">搜索</el-button>
-          <el-button @click="clearSearch()">清除</el-button>
-        </div>
-        <div class="toolbar-row">
-          <el-button type="primary" @click="$router.push({ path: '/admin/article/edit' })">新增文章</el-button>
-        </div>
-      </div>
+    <ProTable
+      v-model:page="pagination.current"
+      :page-size="pagination.size"
+      :total="pagination.total"
+      @page-change="handlePageChange"
+      @refresh="getArticles"
+    >
+      <template #toolbar>
+        <el-select v-model="pagination.cateId" placeholder="分类" class="filter-select">
+          <el-option v-for="item in sorts" :key="item.id" :label="item.label" :value="item.id" />
+        </el-select>
+        <el-select v-model="pagination.tagId" placeholder="标签" class="filter-select">
+          <el-option v-for="item in labelsTemp" :key="item.id" :label="item.label" :value="item.id" />
+        </el-select>
+        <el-select v-model="pagination.recommendStatus" placeholder="是否推荐" class="filter-select">
+          <el-option key="1" label="是" :value="true"></el-option>
+          <el-option key="2" label="否" :value="false"></el-option>
+        </el-select>
+        <el-input v-model="pagination.titleKey" placeholder="文章标题" class="filter-input" clearable>
+          <template #prefix><el-icon size="14"><Document /></el-icon></template>
+        </el-input>
+        <el-button type="primary" @click="searchArticles()">搜索</el-button>
+        <el-button @click="clearSearch()">清除</el-button>
+      </template>
+      <template #actions>
+        <el-button type="primary" @click="$router.push({ path: '/admin/article/edit' })">新增文章</el-button>
+      </template>
       <el-table :data="articles" border class="table" stripe header-cell-class-name="table-header">
-        <el-table-column prop="id" label="ID" width="55" align="center" />
-        <el-table-column prop="authorName" label="作者" width="100" align="center" />
-        <el-table-column prop="articleTitle" label="文章标题" align="center" show-overflow-tooltip />
-        <el-table-column prop="categoryName" label="分类" align="center" width="100" />
-        <el-table-column prop="tagName" label="标签" align="center" width="100" />
+        <el-table-column prop="id" label="ID" width="60" align="center" />
+        <el-table-column prop="authorName" label="作者" width="100" align="left" show-overflow-tooltip />
+        <el-table-column prop="articleTitle" label="文章标题" min-width="200" align="left" show-overflow-tooltip />
+        <el-table-column prop="categoryName" label="分类" align="left" width="100" show-overflow-tooltip />
+        <el-table-column prop="tagName" label="标签" align="left" width="100" show-overflow-tooltip />
         <el-table-column prop="viewCount" label="浏览" width="70" align="center" />
         <el-table-column prop="likeCount" label="点赞" width="70" align="center" />
         <el-table-column prop="commentCount" label="评论" width="70" align="center" />
         <el-table-column label="封面" align="center" width="70">
           <template #default="scope">
-            <el-image lazy class="table-td-thumb" :src="scope.row.articleCover" fit="cover" />
+            <TableThumb class="table-td-thumb" :src="scope.row.articleCover" :preview="false" />
           </template>
         </el-table-column>
-        <el-table-column label="可见" align="center" width="80">
+        <el-table-column label="可见" align="center" width="96">
           <template #default="scope">
             <el-tag :type="scope.row.viewStatus === false ? 'danger' : 'success'" disable-transitions size="small">
               {{ scope.row.viewStatus === false ? '隐藏' : '显示' }}
@@ -45,7 +49,7 @@
             <el-switch @click="changeStatus(scope.row, 1)" v-model="scope.row.viewStatus" size="small" />
           </template>
         </el-table-column>
-        <el-table-column label="评论" align="center" width="90">
+        <el-table-column label="评论" align="center" width="96">
           <template #default="scope">
             <el-tag :type="scope.row.commentStatus === false ? 'danger' : 'success'" disable-transitions size="small">
               {{ scope.row.commentStatus === false ? '关闭' : '开启' }}
@@ -53,7 +57,7 @@
             <el-switch @click="changeStatus(scope.row, 2)" v-model="scope.row.commentStatus" size="small" />
           </template>
         </el-table-column>
-        <el-table-column label="推荐" align="center" width="80">
+        <el-table-column label="推荐" align="center" width="92">
           <template #default="scope">
             <el-tag :type="scope.row.recommendStatus === false ? 'danger' : 'success'" disable-transitions size="small">
               {{ scope.row.recommendStatus === false ? '否' : '是' }}
@@ -61,8 +65,12 @@
             <el-switch @click="changeStatus(scope.row, 3)" v-model="scope.row.recommendStatus" size="small" />
           </template>
         </el-table-column>
-        <el-table-column prop="createTime" label="创建时间" align="center" width="155" />
-        <el-table-column prop="updateTime" label="修改时间" align="center" width="155" />
+        <el-table-column label="创建时间" align="center" width="170">
+          <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
+        </el-table-column>
+        <el-table-column label="修改时间" align="center" width="170">
+          <template #default="{ row }">{{ formatDateTime(row.updateTime) }}</template>
+        </el-table-column>
         <el-table-column label="操作" width="120" align="center" fixed="right">
           <template #default="scope">
             <el-button type="primary" link size="small" @click="handleEdit(scope.row)">编辑</el-button>
@@ -70,12 +78,7 @@
           </template>
         </el-table-column>
       </el-table>
-      <div class="pagination">
-        <el-pagination background layout="total, prev, pager, next" v-model:current-page="pagination.current"
-          :page-size="pagination.size" :total="pagination.total" @current-change="handlePageChange">
-        </el-pagination>
-      </div>
-    </div>
+    </ProTable>
   </div>
 </template>
 
@@ -87,6 +90,7 @@ import { articleApi, categoryApi } from '@/api/index.js'
 import type { CategoryOption, TagOption } from '@/api/types'
 import { Document } from '@element-plus/icons-vue'
 import { useUserStore, useAuthStore } from '@/stores'
+import { formatDateTime } from '@/utils/time/timeFormat'
 
 // 文章行中携带的分类/标签展示对象（来自后台分页列表接口）
 // ID 全链路字符串：后端主键均为 Long，经全局约定下发为字符串
@@ -329,29 +333,8 @@ onMounted((): void => {
 
 <style scoped>
 .page-container { display: flex; flex-direction: column; gap: 16px; }
-.page-card {
-  background: #fff;
-  border-radius: 12px;
-  padding: 20px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
-  border: 1px solid #e2e8f0;
-}
-.toolbar {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 16px;
-}
-.toolbar-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
 .filter-select { width: 120px; }
 .filter-input { width: 160px; }
-.table { width: 100%; font-size: 13.5px; }
-.pagination { margin-top: 16px; text-align: right; }
 .table-td-thumb {
   display: block;
   margin: auto;

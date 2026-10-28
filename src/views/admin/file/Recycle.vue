@@ -1,27 +1,37 @@
 <template>
   <div class="page-container">
-    <div class="page-card">
-      <FilePageHeader
-        title="回收站"
-        description="移入回收站的文件仍占用存储；恢复后重新出现在文件库，永久删除不可恢复。"
-        :icon="Delete"
-      >
-        <template #actions>
-          <el-button link type="primary" @click="router.push('/admin/file/list')">返回文件库</el-button>
-        </template>
-      </FilePageHeader>
+    <ProTable
+      v-model:page="query.current"
+      v-model:page-size="query.size"
+      :page-sizes="[10, 20, 50]"
+      :total="total"
+      :loading="loading"
+      @page-change="load"
+      @size-change="search"
+      @refresh="load"
+    >
+      <template #header>
+        <FilePageHeader
+          title="回收站"
+          description="移入回收站的文件仍占用存储；恢复后重新出现在文件库，永久删除不可恢复。"
+          :icon="Delete"
+        >
+          <template #actions>
+            <el-button link type="primary" @click="router.push('/admin/file/list')">返回文件库</el-button>
+          </template>
+        </FilePageHeader>
+      </template>
 
-      <div class="toolbar">
+      <template #toolbar>
         <el-input v-model="query.keyword" placeholder="按文件名搜索" clearable class="filter-input"
                   @keyup.enter="search" @clear="search" />
         <el-select v-model="query.scene" placeholder="业务场景" clearable class="filter-select" @change="search">
           <el-option v-for="item in FILE_SCENES" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
         <el-button type="primary" @click="search">搜索</el-button>
-        <el-button @click="load">刷新</el-button>
-      </div>
+      </template>
 
-      <el-table v-loading="loading" :data="files" border stripe header-cell-class-name="table-header"
+      <el-table :data="files" border stripe header-cell-class-name="table-header"
                 empty-text="回收站为空">
         <el-table-column prop="id" label="ID" width="70" align="center" />
         <el-table-column prop="originalName" label="名称" min-width="180" show-overflow-tooltip />
@@ -34,7 +44,7 @@
         <el-table-column label="存储" width="90" align="center">
           <template #default="{ row }">{{ storageLabel(row.thirdPartyName) }}</template>
         </el-table-column>
-        <el-table-column label="进入回收站" width="160" align="center">
+        <el-table-column label="进入回收站" width="170" align="center">
           <template #default="{ row }">{{ formatTime(row.deletedAt) }}</template>
         </el-table-column>
         <el-table-column label="操作" width="150" align="center" fixed="right">
@@ -44,13 +54,7 @@
           </template>
         </el-table-column>
       </el-table>
-
-      <div class="pagination">
-        <el-pagination background layout="total, sizes, prev, pager, next" :total="total"
-                       v-model:current-page="query.current" v-model:page-size="query.size"
-                       :page-sizes="[10, 20, 50]" @current-change="load" @size-change="search" />
-      </div>
-    </div>
+    </ProTable>
   </div>
 </template>
 
@@ -129,15 +133,6 @@ onMounted(load);
 
 <style scoped>
 .page-container { display: flex; flex-direction: column; gap: 16px; }
-.page-card {
-  background: #fff;
-  border-radius: 12px;
-  padding: 20px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
-  border: 1px solid #e2e8f0;
-}
-.toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
 .filter-input { width: 220px; }
 .filter-select { width: 150px; }
-.pagination { margin-top: 16px; text-align: right; }
 </style>

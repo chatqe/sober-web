@@ -1,11 +1,19 @@
 <template>
   <div class="page-container">
-    <div class="page-card">
-      <div class="section-header">
-        <el-icon size="16"><CreditCard /></el-icon>
-        <span>资源聚合</span>
-      </div>
-      <div class="toolbar">
+    <ProTable
+      v-model:page="pagination.current"
+      :page-size="pagination.size"
+      :total="pagination.total"
+      @page-change="handlePageChange"
+      @refresh="getResourcePaths"
+    >
+      <template #header>
+        <div class="section-header">
+          <el-icon size="16"><Grid /></el-icon>
+          <span>资源聚合</span>
+        </div>
+      </template>
+      <template #toolbar>
         <el-select clearable v-model="pagination.resourceType" placeholder="资源路径类型" class="filter-select">
           <el-option v-for="(item, i) in resourceTypes" :key="i" :label="item.label" :value="item.value" />
         </el-select>
@@ -14,21 +22,23 @@
           <el-option key="2" label="禁用" :value="false"></el-option>
         </el-select>
         <el-button type="primary" @click="search">搜索</el-button>
+      </template>
+      <template #actions>
         <el-button type="primary" @click="addResourcePathDialog = true">新增资源路径</el-button>
-      </div>
+      </template>
       <el-table :data="resourcePaths" border class="table" stripe header-cell-class-name="table-header">
-        <el-table-column prop="id" label="ID" width="55" align="center" />
-        <el-table-column prop="title" label="标题" align="center" />
+        <el-table-column prop="id" label="ID" width="60" align="center" />
+        <el-table-column prop="title" label="标题" align="left" min-width="140" show-overflow-tooltip />
         <el-table-column prop="classify" label="分类" align="center" width="100" />
-        <el-table-column prop="introduction" label="简介" align="center" show-overflow-tooltip />
+        <el-table-column prop="introduction" label="简介" align="left" min-width="180" show-overflow-tooltip />
         <el-table-column label="封面" align="center" width="70">
           <template #default="scope">
-            <el-image lazy :preview-src-list="[scope.row.cover]" class="table-td-thumb" :src="scope.row.cover" fit="cover" />
+            <TableThumb class="table-td-thumb" :src="scope.row.cover" />
           </template>
         </el-table-column>
-        <el-table-column prop="url" label="链接" align="center" show-overflow-tooltip />
+        <el-table-column prop="url" label="链接" align="left" min-width="180" show-overflow-tooltip />
         <el-table-column prop="type" label="资源类型" align="center" width="100" />
-        <el-table-column label="状态" align="center" width="100">
+        <el-table-column label="状态" align="center" width="104">
           <template #default="scope">
             <el-tag :type="scope.row.status === false ? 'danger' : 'success'" disable-transitions size="small">
               {{ scope.row.status === false ? '禁用' : '启用' }}
@@ -36,8 +46,10 @@
             <el-switch @change="changeStatus(scope.row)" v-model="scope.row.status" size="small" />
           </template>
         </el-table-column>
-        <el-table-column prop="remark" label="备注" align="center" show-overflow-tooltip />
-        <el-table-column prop="createTime" label="创建时间" align="center" width="155" />
+        <el-table-column prop="remark" label="备注" align="left" width="160" show-overflow-tooltip />
+        <el-table-column label="创建时间" align="center" width="170">
+          <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
+        </el-table-column>
         <el-table-column label="操作" width="120" align="center" fixed="right">
           <template #default="scope">
             <el-button type="primary" link size="small" @click="handleEdit(scope.row)">编辑</el-button>
@@ -45,35 +57,27 @@
           </template>
         </el-table-column>
       </el-table>
-      <div class="pagination">
-        <el-pagination background layout="total, prev, pager, next"
-                       :current-page="pagination.current"
-                       :page-size="pagination.size"
-                       :total="pagination.total"
-                       @current-change="handlePageChange">
-        </el-pagination>
-      </div>
-    </div>
+    </ProTable>
 
     <el-dialog title="上传封面"
                v-model="coverDialog"
-               width="400px"
+               width="420px"
                :append-to-body="true"
                :close-on-click-modal="false"
                destroy-on-close
-               center>
-      <uploadPicture scope="admin" :prefix="resourcePath.type + 'Cover'" @addPicture="addPicture" :maxSize="2"
+               class="pro-dialog">
+      <uploadPicture scope="admin" class="form-uploader" :prefix="resourcePath.type + 'Cover'" @addPicture="addPicture" :maxSize="2"
                      :maxNumber="1" />
     </el-dialog>
 
     <el-dialog title="上传文件"
                v-model="uploadDialog"
-               width="400px"
+               width="420px"
                :append-to-body="true"
                :close-on-click-modal="false"
                destroy-on-close
-               center>
-      <uploadPicture scope="admin" :prefix="resourcePath.type + 'Url'" @addPicture="addFile" :maxSize="10"
+               class="pro-dialog">
+      <uploadPicture scope="admin" class="form-uploader" :prefix="resourcePath.type + 'Url'" @addPicture="addFile" :maxSize="10"
                      :maxNumber="1" :listType="'text'" :accept="'image/*, video/*, audio/*'" />
     </el-dialog>
 
@@ -83,45 +87,42 @@
                :before-close="clearDialog"
                :append-to-body="true"
                :close-on-click-modal="false"
-               center>
-      <div class="dialog-form">
-        <div class="form-row">
-          <span class="form-label">标题：</span>
-          <el-input maxlength="60" v-model="resourcePath.title" style="flex:1" />
-        </div>
-        <div class="form-row">
-          <span class="form-label">分类：</span>
+               class="pro-dialog">
+      <el-form :model="resourcePath" label-width="72px" class="pro-form">
+        <el-form-item label="标题">
+          <el-input maxlength="60" v-model="resourcePath.title" />
+        </el-form-item>
+        <el-form-item label="分类">
           <el-input :disabled="!['friendUrl', 'lovePhoto', 'funny', 'favorites'].includes(resourcePath.type)"
-                    maxlength="30" v-model="resourcePath.classify" style="flex:1" />
-        </div>
-        <div class="form-row">
-          <span class="form-label">简介：</span>
+                    maxlength="30" v-model="resourcePath.classify" />
+        </el-form-item>
+        <el-form-item label="简介">
           <el-input :disabled="!['friendUrl', 'favorites'].includes(resourcePath.type)"
-                    maxlength="1000" v-model="resourcePath.introduction" style="flex:1" />
-        </div>
-        <div class="form-row">
-          <span class="form-label">封面：</span>
-          <el-input v-model="resourcePath.cover" style="flex:1" />
-          <el-button type="primary" size="small" @click="addResourcePathCover">上传</el-button>
-        </div>
-        <div class="form-row">
-          <span class="form-label">链接：</span>
-          <el-input :disabled="!['friendUrl', 'funny', 'favorites'].includes(resourcePath.type)"
-                    v-model="resourcePath.url" style="flex:1" />
-          <el-button type="primary" size="small" @click="addResourcePathUrl" :disabled="!['funny'].includes(resourcePath.type)">上传</el-button>
-        </div>
-        <div class="form-row">
-          <span class="form-label">类型：</span>
-          <el-select v-model="resourcePath.type" placeholder="资源路径类型" style="flex:1">
+                    class="pro-field--full" maxlength="1000" v-model="resourcePath.introduction" />
+        </el-form-item>
+        <el-form-item label="封面">
+          <div class="field-inline">
+            <el-input v-model="resourcePath.cover" />
+            <el-button type="primary" @click="addResourcePathCover">上传</el-button>
+          </div>
+        </el-form-item>
+        <el-form-item label="链接">
+          <div class="field-inline">
+            <el-input :disabled="!['friendUrl', 'funny', 'favorites'].includes(resourcePath.type)"
+                      v-model="resourcePath.url" />
+            <el-button type="primary" @click="addResourcePathUrl" :disabled="!['funny'].includes(resourcePath.type)">上传</el-button>
+          </div>
+        </el-form-item>
+        <el-form-item label="类型">
+          <el-select v-model="resourcePath.type" placeholder="资源路径类型">
             <el-option v-for="(item, i) in resourceTypes" :key="i" :label="item.label" :value="item.value" />
           </el-select>
-        </div>
-        <div class="form-row">
-          <span class="form-label">备注：</span>
+        </el-form-item>
+        <el-form-item label="备注">
           <el-input :disabled="![].includes(resourcePath.type)"
-                    maxlength="1000" v-model="resourcePath.remark" type="textarea" :rows="3" style="flex:1" />
-        </div>
-      </div>
+                    maxlength="1000" v-model="resourcePath.remark" type="textarea" :rows="3" />
+        </el-form-item>
+      </el-form>
       <template #footer>
         <el-button @click="clearDialog">取消</el-button>
         <el-button type="primary" @click="addResourcePath">提交</el-button>
@@ -133,7 +134,9 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
+import { Grid } from '@element-plus/icons-vue';
 import * as resourceApi from '@/api/modules/resource';
+import { formatDateTime } from '@/utils/time/timeFormat';
 
 // 响应式数据
 const resourceTypes = ref([
@@ -328,33 +331,17 @@ onMounted(() => {
 
 <style scoped>
 .page-container { display: flex; flex-direction: column; gap: 16px; }
-.page-card {
-  background: #fff;
-  border-radius: 12px;
-  padding: 20px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
-  border: 1px solid #e2e8f0;
-}
 .section-header {
   display: flex; align-items: center; gap: 8px;
   font-size: 15px; font-weight: 600; color: #1a1d2e;
   margin-bottom: 16px; padding-bottom: 12px;
   border-bottom: 1px solid #f0f0f0;
 }
-.toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
 .filter-select { width: 160px; }
-.table { width: 100%; font-size: 13.5px; }
-.pagination { margin-top: 16px; text-align: right; }
 .table-td-thumb {
   display: block; margin: auto;
   width: 36px; height: 36px;
   border-radius: 6px;
 }
 .el-switch { margin: 5px; }
-.dialog-form { padding: 4px 0; }
-.form-row {
-  display: flex; align-items: center; gap: 8px;
-  margin-bottom: 12px;
-}
-.form-label { font-size: 14px; color: #475569; white-space: nowrap; }
 </style>

@@ -1,40 +1,35 @@
 <template>
   <div class="page-container">
-    <div class="page-card">
-      <div class="toolbar">
-        <div class="toolbar-row">
-          <el-input v-model="pagination.keyword" placeholder="搜索弹幕内容" class="filter-input" clearable>
-            <template #prefix><el-icon size="14"><Search /></el-icon></template>
-          </el-input>
-          <el-button type="primary" @click="search">搜索</el-button>
-          <el-button @click="clearSearch">清除</el-button>
-        </div>
-      </div>
+    <ProTable
+      v-model:page="pagination.current"
+      v-model:page-size="pagination.size"
+      :page-sizes="sizeOptions"
+      :total="pagination.total"
+      @page-change="handlePageChange"
+      @size-change="handleSizeChange"
+      @refresh="getDanmakus"
+    >
+      <template #toolbar>
+        <el-input v-model="pagination.keyword" placeholder="搜索弹幕内容" class="filter-input" clearable>
+          <template #prefix><el-icon size="14"><Search /></el-icon></template>
+        </el-input>
+        <el-button type="primary" @click="search">搜索</el-button>
+        <el-button @click="clearSearch">清除</el-button>
+      </template>
 
       <el-table :data="danmakus" border class="table" stripe header-cell-class-name="table-header">
-        <el-table-column prop="id" label="ID" width="55" align="center" />
-        <el-table-column prop="message" label="留言内容" align="center" show-overflow-tooltip />
-        <el-table-column prop="createTime" label="创建时间" align="center" width="160" />
+        <el-table-column prop="id" label="ID" width="60" align="center" />
+        <el-table-column prop="message" label="留言内容" min-width="220" align="left" show-overflow-tooltip />
+        <el-table-column label="创建时间" align="center" width="170">
+          <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
+        </el-table-column>
         <el-table-column label="操作" width="100" align="center" fixed="right">
           <template #default="scope">
             <el-button type="danger" link @click="handleDelete(scope.row)">删除</el-button>
           </template>
         </el-table-column>
       </el-table>
-
-      <div class="pagination">
-        <el-pagination
-          background
-          layout="total, sizes, prev, pager, next, jumper"
-          v-model:current-page="pagination.current"
-          v-model:page-size="pagination.size"
-          :page-sizes="sizeOptions"
-          :total="pagination.total"
-          @current-change="handlePageChange"
-          @size-change="handleSizeChange"
-        />
-      </div>
-    </div>
+    </ProTable>
   </div>
 </template>
 
@@ -44,6 +39,7 @@ import { Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { danmakuApi } from '@/api/modules'
 import type { Danmaku } from '@/types/modules/danmaku'
+import { formatDateTime } from '@/utils/time/timeFormat'
 
 const danmakus = ref<Danmaku[]>([])
 const sizeOptions = [10, 20, 50, 100]
@@ -114,26 +110,5 @@ onMounted((): void => {
 
 <style scoped>
 .page-container { display: flex; flex-direction: column; gap: 16px; }
-.page-card {
-  background: #fff;
-  border-radius: 12px;
-  padding: 20px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
-  border: 1px solid #e2e8f0;
-}
-.toolbar {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 16px;
-}
-.toolbar-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
 .filter-input { width: 220px; }
-.table { width: 100%; font-size: 13.5px; }
-.pagination { margin-top: 16px; text-align: right; }
 </style>

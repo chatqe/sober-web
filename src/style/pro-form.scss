@@ -1,0 +1,309 @@
+// ==========================================
+//  后台表单统一视觉层
+//  用法：
+//    弹窗容器：<el-dialog class="pro-dialog" ...>
+//    表单本体：<el-form class="pro-form" label-width="96px">
+//    页面卡片：<ProFormCard title="..." :icon="...">（见 components/base/ProFormCard.vue）
+//  约定：
+//    - 控件高度 36px，字段间距 18px（弹窗 16px），label 96/108/132px 三档
+//    - 字段宽度分档：短文本/下拉 360px（弹窗内 280px），数字 168px（弹窗内 140px）
+//    - 长字段（URL、简介、备注、文件名）加 .pro-field--full 占满内容区；文本域最小 80px
+//    - 页面级表单（.pro-form--page）字段跟随卡片满宽，不做阅读宽度封顶：编辑页右侧有预览区，容器仍要宽
+//    - 表格列：短枚举/数字/时间定宽居中，文本列左对齐，至少一列用 min-width 吸收剩余宽度
+// ==========================================
+
+.pro-form {
+  // 控件高度由 EP 的设计令牌驱动，同时作用于 input / select / input-number / date-picker
+  --el-component-size: 36px;
+  --el-component-size-small: 30px;
+  --el-component-size-large: 40px;
+  // 字段宽度分档：短字段定宽上限，长字段用 .pro-field--full 整行，窄容器下自动收缩
+  --pro-field-width: 360px;
+  --pro-field-width-sm: 168px;
+
+  .el-form-item {
+    margin-bottom: 18px;
+  }
+
+  .el-form-item:last-child {
+    margin-bottom: 0;
+  }
+
+  .el-form-item__label {
+    padding-right: 14px;
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 1.45;
+    color: #475467;
+  }
+
+  .el-form-item__content {
+    line-height: 1.45;
+  }
+
+  // 长度：单行字段给定舒适上限，避免宽容器里被拉成整行
+  .el-input,
+  .el-select,
+  .el-date-editor.el-input,
+  .el-cascader {
+    width: 100%;
+    max-width: var(--pro-field-width);
+  }
+
+  // 数字、计数类字段单独短宽，和文本字段形成主次
+  .el-input-number {
+    width: 100%;
+    max-width: var(--pro-field-width-sm);
+  }
+
+  // 长内容字段（URL、简介、备注、文件名等）整行显示
+  .el-input.pro-field--full,
+  .el-select.pro-field--full {
+    max-width: none;
+  }
+
+  // el-select 的 wrapper 写死了 32px 最小高度，需显式跟进设计令牌
+  .el-select__wrapper {
+    min-height: var(--el-component-size);
+    font-size: 13.5px;
+  }
+
+  .el-input__wrapper,
+  .el-select__wrapper,
+  .el-textarea__inner {
+    border-radius: 8px;
+  }
+
+  .el-input__inner,
+  .el-select__placeholder {
+    font-size: 13.5px;
+  }
+
+  // EP 会按 rows 写入内联 min-height，必须用 !important 才能守住统一的最小高度
+  .el-textarea__inner {
+    min-height: 80px !important;
+    padding: 9px 12px;
+    line-height: 1.65;
+  }
+
+  // 单选按钮组与输入框同高同字号，避免弹窗内出现矮一档的控件
+  .el-radio-button__inner {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: var(--el-component-size);
+    padding: 0 16px;
+    font-size: 13.5px;
+    line-height: 1;
+  }
+
+  .el-form-item__error {
+    padding-top: 3px;
+    font-size: 12px;
+  }
+
+  .el-switch,
+  .el-slider,
+  .el-radio-group {
+    min-height: var(--el-component-size);
+  }
+}
+
+// 表单内的横向字段组合（输入框 + 按钮/缩略图），保持输入框自适应剩余宽度
+// 不限定在 .pro-form 内，弹窗里的自定义行也可直接复用
+.field-inline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+
+  > .el-input {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    max-width: none;
+  }
+
+  > .el-button,
+  > .el-image {
+    flex: 0 0 auto;
+  }
+}
+
+// 表单内的上传区：限定与字段同级的宽度，避免拖拽框撑满整行（同样不限定必须在 .pro-form 内）
+.form-uploader {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  margin-top: 12px;
+
+  .el-upload {
+    width: 100%;
+  }
+
+  .el-upload-dragger {
+    padding: 14px 12px;
+  }
+
+  .el-upload__text svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  .el-upload__text {
+    font-size: 12.5px;
+  }
+
+  .el-upload__tip {
+    margin-top: 4px;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  // 组件内部用内联 margin 居中提交按钮，这里对齐表单左侧
+  > div:last-child {
+    margin-top: 8px !important;
+    text-align: left !important;
+  }
+
+  .el-button {
+    height: 30px;
+    font-size: 12px;
+  }
+}
+
+// 弹窗内比页面窄一档，短字段不至于在大弹窗里过度留白
+.el-dialog.pro-dialog .pro-form {
+  --pro-field-width: 280px;
+  --pro-field-width-sm: 140px;
+
+  .el-form-item {
+    margin-bottom: 16px;
+  }
+}
+
+// 页面级表单：字段跟随内容区满宽。后台编辑页（文章/动态）右侧带预览区，
+// 容器宽度优先给编辑器，不给卡片强加阅读宽度上限
+.pro-form--page {
+  --pro-field-width: 100%;
+}
+
+// 只读字段值：与控件同高同字号，避免为它单独写一套 form-row/form-value 样式
+.pro-form .pro-form-static {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--el-component-size);
+  font-size: 13.5px;
+  color: #1a1d2e;
+}
+
+// 表单内的补充说明（例如“存储路径、文件类型由上传链路决定”）
+.pro-form-tip {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #94a3b8;
+}
+
+// 表单操作区：与字段区用分割线分层，按钮右对齐
+.pro-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #f0f2f5;
+
+  .el-button {
+    min-width: 88px;
+    height: 36px;
+  }
+}
+
+// 弹窗容器：标题区/字段区/操作区三段分层，圆角与卡片保持 12~14px
+.el-dialog.pro-dialog {
+  overflow: hidden;
+  border-radius: 14px;
+
+  .el-dialog__header {
+    margin: 0;
+    padding: 18px 22px 14px;
+    border-bottom: 1px solid #f0f2f5;
+  }
+
+  .el-dialog__title {
+    font-size: 15.5px;
+    font-weight: 600;
+    color: #1a1d2e;
+  }
+
+  .el-dialog__headerbtn {
+    top: 15px;
+    right: 14px;
+    width: 30px;
+    height: 30px;
+  }
+
+  .el-dialog__body {
+    padding: 20px 22px 8px;
+  }
+
+  .el-dialog__footer {
+    padding: 6px 22px 18px;
+  }
+
+  .el-dialog__footer .el-button {
+    min-width: 80px;
+    height: 34px;
+  }
+
+  .el-form-item__label {
+    color: #475467;
+  }
+}
+
+// 窄屏：label 改为顶部堆叠，避免 label 挤压控件可用宽度
+@media (max-width: 640px) {
+  .pro-form {
+    .el-form-item {
+      display: block;
+    }
+
+    .el-form-item__label {
+      width: 100% !important;
+      padding: 0 0 6px;
+      text-align: left !important;
+    }
+
+    .el-form-item__content {
+      margin-left: 0 !important;
+    }
+
+    .el-input-number {
+      width: 100%;
+      max-width: none;
+    }
+
+    .el-input,
+    .el-select,
+    .el-date-editor.el-input,
+    .el-cascader {
+      max-width: none;
+    }
+  }
+
+  .pro-form-actions {
+    justify-content: stretch;
+
+    .el-button {
+      flex: 1;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .el-dialog.pro-dialog * {
+    transition: none !important;
+  }
+}

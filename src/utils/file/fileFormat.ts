@@ -6,6 +6,7 @@
  */
 import type { FileItem } from '@/api/types';
 import { FILE_SCENES } from '@/api/types';
+import { formatDateTime } from '@/utils/time/timeFormat';
 
 /** 字节数转可读体积 */
 export const formatBytes = (bytes?: number): string => {
@@ -15,9 +16,8 @@ export const formatBytes = (bytes?: number): string => {
   return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
 };
 
-/** 后端 LocalDateTime 转 yyyy-MM-dd HH:mm:ss */
-export const formatTime = (value?: string): string =>
-  value ? value.replace('T', ' ').slice(0, 19) : '-';
+/** 后端 LocalDateTime 转 yyyy-MM-dd HH:mm:ss（统一复用公共实现） */
+export const formatTime = (value?: string): string => formatDateTime(value);
 
 export const isImageFile = (item: Pick<FileItem, 'mimeType'>): boolean =>
   !!item.mimeType && item.mimeType.startsWith('image/');

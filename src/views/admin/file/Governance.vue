@@ -100,7 +100,7 @@
         <el-table-column label="引用数" width="80" align="center">
           <template #default="{ row }">{{ row.refCount ?? 0 }}</template>
         </el-table-column>
-        <el-table-column label="创建时间" width="160" align="center">
+        <el-table-column label="创建时间" width="170" align="center">
           <template #default="{ row }">{{ formatTime(row.createTime) }}</template>
         </el-table-column>
       </el-table>

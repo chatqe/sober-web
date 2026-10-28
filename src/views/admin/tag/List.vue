@@ -1,31 +1,37 @@
 <template>
   <div class="page-container">
-    <div class="page-card">
-      <div class="toolbar">
-        <div class="toolbar-row">
-          <el-select v-model="pagination.categoryId" placeholder="分类" class="filter-select" clearable>
-            <el-option v-for="item in sorts" :key="item.id" :label="item.name" :value="item.id" />
-          </el-select>
-          <el-input v-model="pagination.keyword" placeholder="标签名称" class="filter-input" clearable />
-          <el-button type="primary" @click="searchTags">搜索</el-button>
-          <el-button @click="clearSearch">清除</el-button>
-        </div>
-        <div class="toolbar-row">
-          <el-button type="primary" @click="openAdd">新增</el-button>
-        </div>
-      </div>
+    <ProTable
+      v-model:page="pagination.pageNum"
+      :page-size="pagination.pageSize"
+      :total="pagination.total"
+      @page-change="handlePageChange"
+      @refresh="getTags"
+    >
+      <template #toolbar>
+        <el-select v-model="pagination.categoryId" placeholder="分类" class="filter-select" clearable>
+          <el-option v-for="item in sorts" :key="item.id" :label="item.name" :value="item.id" />
+        </el-select>
+        <el-input v-model="pagination.keyword" placeholder="标签名称" class="filter-input" clearable />
+        <el-button type="primary" @click="searchTags">搜索</el-button>
+        <el-button @click="clearSearch">清除</el-button>
+      </template>
+      <template #actions>
+        <el-button type="primary" @click="openAdd">新增</el-button>
+      </template>
 
       <el-table :data="tags" border class="table" stripe header-cell-class-name="table-header">
         <el-table-column prop="id" label="ID" width="60" align="center" />
-        <el-table-column prop="name" label="标签名称" min-width="120" align="center" />
-        <el-table-column prop="desc" label="标签描述" min-width="180" show-overflow-tooltip align="center" />
-        <el-table-column prop="categoryId" label="分类ID" width="90" align="center">
+        <el-table-column prop="name" label="标签名称" width="200" align="left" />
+        <el-table-column prop="desc" label="标签描述" min-width="220" show-overflow-tooltip align="left" />
+        <el-table-column prop="categoryId" label="分类ID" width="160" align="center">
           <template #default="{ row }">
             <el-tag size="small" type="info" effect="plain">{{ getCategoryName(row.categoryId) }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="sort" label="排序" width="80" align="center" />
-        <el-table-column prop="createTime" label="创建时间" width="160" align="center" />
+        <el-table-column label="创建时间" width="170" align="center">
+          <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
+        </el-table-column>
         <el-table-column label="操作" width="130" align="center" fixed="right">
           <template #default="scope">
             <el-button type="primary" link size="small" @click="openEdit(scope.row)">编辑</el-button>
@@ -33,39 +39,28 @@
           </template>
         </el-table-column>
       </el-table>
-
-      <div class="pagination">
-        <el-pagination
-          background
-          layout="total, prev, pager, next"
-          v-model:current-page="pagination.pageNum"
-          :page-size="pagination.pageSize"
-          :total="pagination.total"
-          @current-change="handlePageChange"
-        />
-      </div>
-    </div>
+    </ProTable>
 
     <!-- 新增/编辑弹窗 -->
     <el-dialog
       v-model="dialogVisible"
       :title="form.id ? '编辑标签' : '新增标签'"
-      width="460px"
+      width="520px"
+      class="pro-dialog"
       destroy-on-close
-      center
     >
       <el-form
         ref="formRef"
         :model="form"
         :rules="rules"
-        label-width="80px"
-        class="dialog-form"
+        label-width="96px"
+        class="pro-form"
       >
         <el-form-item label="标签名称" prop="name">
           <el-input v-model="form.name" placeholder="请输入标签名称" maxlength="20" show-word-limit />
         </el-form-item>
         <el-form-item label="所属分类" prop="categoryId">
-          <el-select v-model="form.categoryId" placeholder="请选择分类" style="width: 100%">
+          <el-select v-model="form.categoryId" placeholder="请选择分类">
             <el-option v-for="item in sorts" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
@@ -105,6 +100,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { tagApi } from '@/api/modules/tag'
 import { categoryApi } from '@/api/modules/category'
 import type { TagSaveReqDTO } from '@/types/modules/tagSaveReqDTO'
+import { formatDateTime } from '@/utils/time/timeFormat'
 
 // ID 全链路字符串：标签/分类主键在后端是 Long，下拉与表单均按字符串消费
 interface TagItem {
@@ -270,29 +266,6 @@ onMounted(() => {
   flex-direction: column;
   gap: 16px;
 }
-.page-card {
-  background: #fff;
-  border-radius: 12px;
-  padding: 20px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
-  border: 1px solid #e2e8f0;
-}
-.toolbar {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 16px;
-}
-.toolbar-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
 .filter-select { width: 130px; }
 .filter-input { width: 160px; }
-.table { width: 100%; font-size: 13.5px; }
-.pagination { margin-top: 16px; text-align: right; }
-.dialog-form { padding: 4px 0; }
-.dialog-form .el-form-item { margin-bottom: 18px; }
 </style>

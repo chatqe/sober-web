@@ -1,7 +1,13 @@
 <template>
   <div class="page-container">
-    <div class="page-card">
-      <div class="toolbar">
+    <ProTable
+      v-model:page="pagination.current"
+      :page-size="pagination.size"
+      :total="pagination.total"
+      @page-change="handlePageChange"
+      @refresh="getComments"
+    >
+      <template #toolbar>
         <el-select v-if="isAdmin" v-model="pagination.commentType" placeholder="评论类型" class="filter-select">
           <el-option label="文章评论" value="article"/>
           <el-option label="树洞留言" value="message"/>
@@ -9,28 +15,25 @@
         <el-input v-model="pagination.source" type="number" placeholder="来源标识" class="filter-input" clearable />
         <el-button type="primary" @click="searchComments()">搜索</el-button>
         <el-button @click="clearSearch()">清除</el-button>
-      </div>
+      </template>
       <el-table :data="comments" border class="table" stripe header-cell-class-name="table-header">
-        <el-table-column prop="id" label="ID" width="55" align="center" />
-        <el-table-column prop="source" label="来源标识" align="center" width="120" />
+        <el-table-column prop="id" label="ID" width="60" align="center" />
+        <el-table-column prop="source" label="来源标识" align="left" width="120" show-overflow-tooltip />
         <el-table-column prop="type" label="来源类型" align="center" width="120" />
         <el-table-column prop="userId" label="用户ID" align="center" width="100" />
         <el-table-column prop="likeCount" label="点赞数" align="center" width="80" />
-        <el-table-column prop="commentContent" label="评论内容" align="center" show-overflow-tooltip />
-        <el-table-column prop="commentInfo" label="额外信息" align="center" show-overflow-tooltip />
-        <el-table-column prop="createTime" label="创建时间" align="center" width="155" />
+        <el-table-column prop="commentContent" label="评论内容" min-width="220" align="left" show-overflow-tooltip />
+        <el-table-column prop="commentInfo" label="额外信息" width="160" align="left" show-overflow-tooltip />
+        <el-table-column label="创建时间" align="center" width="170">
+          <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
+        </el-table-column>
         <el-table-column label="操作" width="100" align="center" fixed="right">
           <template #default="scope">
             <el-button type="danger" link size="small" @click="handleDelete(scope.row)">删除</el-button>
           </template>
         </el-table-column>
       </el-table>
-      <div class="pagination">
-        <el-pagination background layout="total, prev, pager, next"
-          :current-page="pagination.current" :page-size="pagination.size"
-          :total="pagination.total" @current-change="handlePageChange" />
-      </div>
-    </div>
+    </ProTable>
   </div>
 </template>
 
@@ -41,6 +44,7 @@ import {useAuthStore, useUserStore} from '@/stores'
 
 import {ElMessage, ElMessageBox} from "element-plus";
 import {commentApi} from "@/api/index.js";
+import { formatDateTime } from '@/utils/time/timeFormat'
 
 // 定义接口
 // ID 全链路字符串：id/userId/source（=bizId，业务主键）在后端都是 Long，按字符串消费
@@ -180,20 +184,7 @@ const handleDelete = async (item: Comment): Promise<void> => {
 
 <style scoped>
 .page-container { display: flex; flex-direction: column; gap: 16px; }
-.page-card {
-  background: #fff;
-  border-radius: 12px;
-  padding: 20px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
-  border: 1px solid #e2e8f0;
-}
-.toolbar {
-  display: flex; align-items: center; gap: 10px;
-  margin-bottom: 16px; flex-wrap: wrap;
-}
 .filter-select { width: 130px; }
 .filter-input { width: 160px; }
-.table { width: 100%; font-size: 13.5px; }
-.pagination { margin-top: 16px; text-align: right; }
 :deep(.el-input__inner)::-webkit-inner-spin-button { appearance: none; }
 </style>

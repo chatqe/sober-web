@@ -1,18 +1,14 @@
 <template>
   <div class="page-container">
-    <div class="page-card">
-      <div class="section-header">
-        <el-icon size="16"><Document /></el-icon>
-        <span>文章信息</span>
-      </div>
-      <el-form :model="article" :rules="rules" ref="ruleForm" label-width="150px"
-               class="demo-ruleForm">
+    <ProFormCard title="文章信息" :icon="Document">
+      <el-form :model="article" :rules="rules" ref="ruleForm" label-width="132px"
+               class="pro-form pro-form--page">
       <el-form-item label="标题" prop="articleTitle">
         <el-input maxlength="30" v-model="article.articleTitle"></el-input>
       </el-form-item>
 
       <el-form-item label="视频链接" prop="videoUrl">
-        <el-input maxlength="1000" v-model="article.videoUrl"></el-input>
+        <el-input class="pro-field--full" maxlength="1000" v-model="article.videoUrl"></el-input>
       </el-form-item>
 
       <el-form-item label="内容" prop="articleContent">
@@ -52,17 +48,12 @@
       </el-form-item>
 
       <el-form-item label="封面" prop="articleCover">
-        <div style="display: flex">
+        <div class="field-inline">
           <el-input v-model="article.articleCover"></el-input>
-          <el-button style="margin-left: 10px" @click="coverPickerVisible = true">从图片库选择</el-button>
-          <el-image class="table-td-thumb"
-                    lazy
-                    style="margin-left: 10px"
-                    :preview-src-list="[article.articleCover]"
-                    :src="article.articleCover"
-                    fit="cover"></el-image>
+          <el-button @click="coverPickerVisible = true">从图片库选择</el-button>
+          <TableThumb class="table-td-thumb" :src="article.articleCover" />
         </div>
-        <uploadPicture scope="admin" :prefix="'articleCover'" style="margin-top: 10px" @addPicture="addArticleCover"
+        <uploadPicture scope="admin" class="form-uploader" :prefix="'articleCover'" @addPicture="addArticleCover"
                        :maxSize="8"
                        :maxNumber="1"></uploadPicture>
       </el-form-item>
@@ -88,21 +79,21 @@
         </el-select>
       </el-form-item>
       </el-form>
-      <div class="form-actions">
+      <template #actions>
         <el-button type="primary" @click="submitForm('ruleForm')">保存</el-button>
         <el-button type="danger" @click="resetForm('ruleForm')">重置所有修改</el-button>
-      </div>
-    
-      <!-- 封面选图容器：没有合适素材时可在弹窗内直接上传 -->
-      <ImagePickerDialog
-        v-model="coverPickerVisible"
-        title="选择文章封面"
-        scope="admin"
-        source="library"
-        upload-prefix="articleCover"
-        :max-size="8"
-        @confirm="applyCoverPick" />
-    </div>
+      </template>
+    </ProFormCard>
+
+    <!-- 封面选图容器：没有合适素材时可在弹窗内直接上传 -->
+    <ImagePickerDialog
+      v-model="coverPickerVisible"
+      title="选择文章封面"
+      scope="admin"
+      source="library"
+      upload-prefix="articleCover"
+      :max-size="8"
+      @confirm="applyCoverPick" />
   </div>
 </template>
 
@@ -355,25 +346,10 @@ onMounted(() => {
 
 <style scoped>
   .page-container { display: flex; flex-direction: column; gap: 16px; }
-  .page-card {
-    background: #fff;
-    border-radius: 12px;
-    padding: 20px;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
-    border: 1px solid #e2e8f0;
-  }
-  .section-header {
-    display: flex; align-items: center; gap: 8px;
-    font-size: 15px; font-weight: 600; color: #1a1d2e;
-    margin-bottom: 16px; padding-bottom: 12px;
-    border-bottom: 1px solid #f0f0f0;
-  }
-  .form-actions { display: flex; gap: 10px; margin-top: 16px; padding-top: 16px; border-top: 1px solid #f0f0f0; }
   .table-td-thumb {
     border-radius: 2px;
     width: 40px;
     height: 40px;
   }
   .el-switch { margin-left: 10px; }
-  .el-form-item { margin-bottom: 20px; }
 </style>
