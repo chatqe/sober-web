@@ -140,11 +140,12 @@ const SCENE_BY_PREFIX: Record<string, string> = {
     cover: 'article-cover',
     articleCover: 'article-cover',
     articlePicture: 'article-content',
-    // 站点级素材：logo、背景图、随机头像/封面库
+    // 站点级素材：logo、背景图、随机头像
     webAvatar: 'system',
     webBackgroundImage: 'system',
     randomAvatar: 'system',
-    randomCover: 'system'
+    // 随机封面库：单独成类，便于在媒体库按“随机封面”筛选
+    randomCover: 'random-cover'
 };
 
 const sceneOf = (prefix: string): string => SCENE_BY_PREFIX[prefix] ?? 'unknown';

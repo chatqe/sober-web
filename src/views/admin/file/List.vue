@@ -113,8 +113,8 @@
         <el-table-column prop="id" label="ID" width="70" align="center" />
         <el-table-column label="预览" width="72" align="center">
           <template #default="{ row }">
-            <el-image v-if="canPreview(row)" :src="fileUrl(row)" fit="cover" class="thumb"
-                      :preview-src-list="[fileUrl(row)]" preview-teleported>
+            <el-image v-if="canPreview(row)" :src="thumbSrc(row, 120)" fit="cover" class="thumb"
+                      :preview-src-list="[fileUrl(row)]" preview-teleported @error="onThumbError(row.id)">
               <template #error><el-icon class="thumb-icon"><Document /></el-icon></template>
             </el-image>
             <el-icon v-else class="thumb-icon"><Document /></el-icon>
@@ -247,16 +247,21 @@ const viewOptions = [
 // 缩略图加载失败后回退原图，再失败由 el-image 的 error 插槽兜底
 const failedThumbs = ref<Set<string>>(new Set());
 
-const canPreview = (row: FileItem): boolean => isImageFile(row) && !!row.cdnDomain;
+// 预览可用性与"能否拿到可解析地址"对齐：绝对 URL 可直接预览，
+// 仅在彻底没有可用 URL 时才降级为文件图标（不再单纯依赖 cdnDomain 非空）
+const canPreview = (row: FileItem): boolean => isImageFile(row) && !!fileUrl(row);
 const displayName = (row: FileItem): string => row.originalName || row.storedName || row.id;
 const extLabel = (row: FileItem): string =>
   (row.fileExt || row.mimeType?.split('/')[1] || 'file').replace(/^\./, '').slice(0, 6).toUpperCase();
-const cardSrc = (row: FileItem): string =>
-  failedThumbs.value.has(row.id) ? fileUrl(row) : thumbUrl(row, 480);
 const onThumbError = (id: string): void => {
   if (failedThumbs.value.has(id)) return;
   failedThumbs.value = new Set(failedThumbs.value).add(id);
 };
+
+/** 派生缩略图：命中失败集则回退原图，再失败由 el-image 的 error 插槽兜底 */
+const thumbSrc = (row: FileItem, width: number): string =>
+  failedThumbs.value.has(row.id) ? fileUrl(row) : thumbUrl(row, width);
+const cardSrc = (row: FileItem): string => thumbSrc(row, 480);
 
 const isSelected = (id: string): boolean => selectedIds.value.includes(id);
 const toggleSelect = (id: string): void => {

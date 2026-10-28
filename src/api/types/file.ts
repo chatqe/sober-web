@@ -206,5 +206,6 @@ export const FILE_SCENES: ReadonlyArray<{ label: string; value: string }> = [
   { label: '文章封面', value: 'article-cover' },
   { label: '文章正文', value: 'article-content' },
   { label: '站点素材', value: 'system' },
+  { label: '随机封面', value: 'random-cover' },
   { label: '未知场景', value: 'unknown' },
 ]
