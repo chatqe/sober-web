@@ -24,6 +24,7 @@
             <el-tag size="small" type="info" effect="plain">{{ getCategoryName(row.categoryId) }}</el-tag>
           </template>
         </el-table-column>
+        <el-table-column prop="sort" label="排序" width="80" align="center" />
         <el-table-column prop="createTime" label="创建时间" width="160" align="center" />
         <el-table-column label="操作" width="130" align="center" fixed="right">
           <template #default="scope">
@@ -78,6 +79,17 @@
             :rows="2"
           />
         </el-form-item>
+        <el-form-item label="排序" prop="sort">
+          <!-- 留空则不提交 sort，走数据库列默认值 1（数字小的在前面） -->
+          <el-input-number
+            :model-value="form.sort ?? null"
+            :min="0"
+            :max="9999"
+            step-strictly
+            placeholder="留空默认 1"
+            @update:model-value="(v: any) => form.sort = (v == null ? undefined : Number(v))"
+          />
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
@@ -100,6 +112,7 @@ interface TagItem {
   name: string
   desc: string
   categoryId: string
+  sort?: number
   createTime: string
 }
 
@@ -130,7 +143,7 @@ const pagination = reactive<Pagination>({
   keyword: '',
 })
 
-const form = reactive<TagSaveReqDTO>({ id: undefined, categoryId: '', name: '', desc: '' })
+const form = reactive<TagSaveReqDTO>({ id: undefined, categoryId: '', name: '', desc: '', sort: undefined })
 
 const rules = {
   name: [{ required: true, message: '请输入标签名称', trigger: 'blur' }],
@@ -191,12 +204,12 @@ const handlePageChange = (val: number) => {
 }
 
 const openAdd = () => {
-  Object.assign(form, { id: null, categoryId: sorts.value[0]?.id ?? '', name: '', desc: '' })
+  Object.assign(form, { id: null, categoryId: sorts.value[0]?.id ?? '', name: '', desc: '', sort: undefined })
   dialogVisible.value = true
 }
 
 const openEdit = (row: TagItem) => {
-  Object.assign(form, { id: row.id, categoryId: row.categoryId, name: row.name, desc: row.desc ?? '' })
+  Object.assign(form, { id: row.id, categoryId: row.categoryId, name: row.name, desc: row.desc ?? '', sort: row.sort })
   dialogVisible.value = true
 }
 

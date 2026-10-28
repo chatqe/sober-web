@@ -73,7 +73,17 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="状态" width="90" align="center">
+        <el-table-column label="启用" width="80" align="center">
+          <template #default="scope">
+            <el-switch
+              size="small"
+              :model-value="scope.row.status !== 0"
+              @change="(val: any) => changeSortEnabled(scope.row, val === true || val === 1)"
+            />
+          </template>
+        </el-table-column>
+
+        <el-table-column label="展示" width="80" align="center">
           <template #default="scope">
             <el-switch
               size="small"
@@ -358,8 +368,10 @@ const getSortInfo = async () => {
 const handleSortPageChange = (val: number) => { sortPagination.current = val; getSortInfo() }
 const handleSizeChange = (val: number) => { sortPagination.size = val; sortPagination.current = 1; getSortInfo() }
 
-// 开关是单向绑定（:model-value），行数据本身不会被翻转：必须把 el-switch 给出的新值当参数传进来。
-// 旧写法提交 item.isShow（旧值），导致 PUT 永远带 isShow:1，“停用”点了没效果（实测存量缺陷）
+// 两个开关都是单向绑定（:model-value），行数据不会被组件翻转：必须把 el-switch 事件给出的新值当参数传进来。
+// 旧写法回读 item.isShow（旧值），导致 PUT 永远带 isShow:1，“隐藏”点了没效果（实测存量缺陷）。
+// 展示开关只提交 isShow：CategorySaveReqDTO 的空字段在 MyBatis-Plus 非空更新策略下会被跳过，
+// 因此不会顺手把 status 覆盖回去
 const changeSortStatus = async (item: SortItem, nextShow: boolean) => {
   if (!item.id) return
   try {
@@ -367,7 +379,22 @@ const changeSortStatus = async (item: SortItem, nextShow: boolean) => {
       id: item.id, name: item.name, desc: item.desc,
       type: item.type, isShow: nextShow ? 1 : 0, sort: item.sort,
     })
-    ElMessage.success('修改成功！')
+    ElMessage.success(nextShow ? '已设为展示！' : '已隐藏！')
+    getSortInfo()
+  } catch (error: any) { ElMessage.error(error.message) }
+}
+
+// 启用开关：只提交 status。停用后该分类不进公开口径 options（前台导航/首页消失），
+// 但后台 scope=all 仍返回且 disabled=true，存量文章的分类归属不会断
+const changeSortEnabled = async (item: SortItem, nextEnabled: boolean) => {
+  if (!item.id) return
+  try {
+    await adminApi.updateCategory(item.id, {
+      id: item.id, name: item.name, desc: item.desc,
+      type: item.type, isShow: item.isShow, sort: item.sort,
+      status: nextEnabled ? 1 : 0,
+    })
+    ElMessage.success(nextEnabled ? '已启用！' : '已停用！')
     getSortInfo()
   } catch (error: any) { ElMessage.error(error.message) }
 }
