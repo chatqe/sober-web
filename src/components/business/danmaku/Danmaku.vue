@@ -23,7 +23,7 @@
           <ul class="ui-wrap">
             <li v-for="(item, i) in danmakuList" :key="i" class="li-item">
               <div style="display: flex">
-                <el-avatar style="margin-bottom: 10px" :size="36" :src="item.avatar"></el-avatar>
+                <el-avatar style="margin-bottom: 10px" :size="36" :src="deriveImage(item.avatar, 72)"></el-avatar>
                 <div style="margin-left: 10px;height: 36px;line-height: 36px;overflow: hidden;max-width: 80px">
                   {{ item.message }}
                 </div>
@@ -43,6 +43,7 @@ import type {Ref} from 'vue'
 import {ElMessage} from 'element-plus'
 import {Vue3SeamlessScroll} from "vue3-seamless-scroll";
 import {danmakuApi} from '@/api/modules'
+import { deriveImage } from '@/utils/file/fileFormat'
 
 interface CommonUtils {
   isEmpty: (value: any) => boolean

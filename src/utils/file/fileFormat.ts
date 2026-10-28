@@ -7,6 +7,7 @@
 import type { FileItem } from '@/api/types';
 import { FILE_SCENES } from '@/api/types';
 import { formatDateTime } from '@/utils/time/timeFormat';
+import { APP_CONSTANTS } from '@/utils/constant';
 
 /** 字节数转可读体积 */
 export const formatBytes = (bytes?: number): string => {
@@ -46,6 +47,22 @@ export const thumbUrl = (item: FileItem, width = 480): string => {
 /** 1-本地 3-七牛云，其余按未知处理 */
 export const storageLabel = (thirdPartyName?: number): string =>
   thirdPartyName === 3 ? '七牛云' : thirdPartyName === 1 ? '服务器' : '-';
+
+/**
+ * 原始图片 URL 的派生缩略图（七牛 imageView2 在线变换，零额外存储）。
+ *
+ * 仅对本站七牛域名下的图片生效；gif、外链、内联图与未知类型一律原样返回，
+ * 供头像等按展示尺寸（建议 2x 物理像素）取对应小图，避免直连原图浪费带宽。
+ */
+export const deriveImage = (url: string | undefined, width: number): string => {
+  if (!url) return url ?? '';
+  const lower = url.toLowerCase();
+  if (!lower.startsWith('http') || lower.includes('.gif')) return url;
+  const cdnHost = (APP_CONSTANTS.qiniuDownload || '').replace(/^https?:\/\//, '');
+  if (!cdnHost || !lower.replace(/^https?:\/\//, '').startsWith(cdnHost)) return url;
+  if (!/\.(png|jpe?g|webp|bmp)(\?|#|$)/.test(lower)) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}imageView2/2/w/${width}/q/75`;
+};
 
 export const sceneLabel = (scene?: string): string =>
   FILE_SCENES.find(item => item.value === scene)?.label ?? (scene || '未知场景');

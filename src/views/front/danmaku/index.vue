@@ -39,7 +39,7 @@
                      :randomChannel="true">
           <template #danmu="{ danmu }">
             <div class="danmu-item" :style="{ color: getRandomColor() }">
-              <img class="img" :src="danmu.avatar" alt=""/>
+              <img class="img" :src="deriveImage(danmu.avatar, 60)" alt=""/>
               <span style="margin-right: 5px;">{{ danmu.msg }}</span>
             </div>
           </template>
@@ -55,6 +55,7 @@ import { useUserStore } from '@/stores';
 import { ElMessage } from 'element-plus';
 import vueDanmaku from 'vue-danmaku'
 import { danmakuApi } from '@/api/modules';
+import { deriveImage } from '@/utils/file/fileFormat';
 import type { CommonUtils } from '@/types'
 
 const $common = inject<CommonUtils>('$common')!
