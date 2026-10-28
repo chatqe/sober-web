@@ -52,8 +52,8 @@
             <span v-html="item.commentContent"></span>
           </div>
           <!-- 回复模块 -->
-          <div v-if="!$common.isEmpty(item.childComments) && !$common.isEmpty(item.childComments.records)">
-            <div class="commentInfo-detail" v-for="(childItem, i) in item.childComments.records" :key="i">
+          <div v-if="!$common.isEmpty(item.childComments) && !$common.isEmpty(item.childComments.list)">
+            <div class="commentInfo-detail" v-for="(childItem, i) in item.childComments.list" :key="i">
               <!-- 头像 -->
               <el-avatar shape="square" class="commentInfo-avatar" :size="30" :src="childItem.avatar"></el-avatar>
 
@@ -80,7 +80,7 @@
               </div>
             </div>
             <!-- 分页 -->
-            <div class="pagination-wrap" v-if="item.childComments.records.length < item.childComments.total">
+            <div class="pagination-wrap" v-if="item.childComments.list.length < item.childComments.total">
               <div class="pagination"
                    @click="toChildPage(item)">
                 展开
@@ -225,9 +225,9 @@ function emoji(commentsList: Comment[], flag: boolean): void {
     c.commentContent = $common.faceReg(c.commentContent)
     c.commentContent = $common.pictureReg(c.commentContent)
     if (flag) {
-      if (!c.childComments || !c.childComments.records) return
-      if ($common.isEmpty(c.childComments) || $common.isEmpty(c.childComments.records)) return
-      c.childComments.records.forEach(cc => {
+      if (!c.childComments || !c.childComments.list) return
+      if ($common.isEmpty(c.childComments) || $common.isEmpty(c.childComments.list)) return
+      c.childComments.list.forEach(cc => {
         // 修复这里的错误，应该是cc.commentContent而不是c.commentContent
         cc.commentContent = cc.commentContent.replace(/\n/g, '<br/>')
         cc.commentContent = $common.faceReg(cc.commentContent)
@@ -240,11 +240,11 @@ function emoji(commentsList: Comment[], flag: boolean): void {
 function getComments(pageData: Pagination, comment: Comment = {id: '', source: '', type: '', userId: '', likeCount: 0, commentContent: '', commentInfo: '', createTime: ''}, isToPage: boolean = false): void {
   commentApi.listComment(pageData)
     .then((res) => {
-      if (!res || !res.records) return
-      if ($common.isEmpty(res) || $common.isEmpty(res.records)) return
+      if (!res || !res.list) return
+      if ($common.isEmpty(res) || $common.isEmpty(res.list)) return
 
       if ($common.isEmpty(comment)) {
-        comments.value = res.records
+        comments.value = res.list
         pageData.total = res.total
         emoji(comments.value, true)
       } else {
@@ -252,10 +252,10 @@ function getComments(pageData: Pagination, comment: Comment = {id: '', source: '
           comment.childComments = res
         } else {
           comment.childComments.total = res.total
-          if (!comment.childComments.records) comment.childComments.records = []
-          comment.childComments.records = comment.childComments.records.concat(res.records)
+          if (!comment.childComments.list) comment.childComments.list = []
+          comment.childComments.list = comment.childComments.list.concat(res.list)
         }
-        emoji(comment.childComments.records, false)
+        emoji(comment.childComments.list, false)
       }
       
       nextTick(() => {

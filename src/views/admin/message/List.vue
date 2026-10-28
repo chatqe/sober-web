@@ -17,8 +17,8 @@
 
       <el-table :data="comments" border class="table" stripe header-cell-class-name="table-header">
         <el-table-column prop="id" label="ID" width="60" align="center" />
-        <el-table-column prop="username" label="留言者" width="120" align="left" show-overflow-tooltip />
-        <el-table-column prop="commentContent" label="留言内容" min-width="220" align="left" show-overflow-tooltip />
+        <el-table-column prop="authorName" label="留言者" width="120" align="left" show-overflow-tooltip />
+        <el-table-column prop="content" label="留言内容" min-width="220" align="left" show-overflow-tooltip />
         <el-table-column label="创建时间" align="center" width="170">
           <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
         </el-table-column>
@@ -39,11 +39,12 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { commentApi } from '@/api/modules'
 import { formatDateTime } from '@/utils/time/timeFormat'
 
-// ID 全链路字符串：留言走评论体系（CommentVO.id 是 Long），按字符串消费
+// ID 全链路字符串：留言走评论体系（Comment.id 是 Long，序列化为字符串），按字符串消费
+// 字段对齐后端原始 Comment 实体：content=留言内容、authorName=留言者冗余字段
 interface Comment {
   id: string;
-  username?: string;
-  commentContent: string;
+  authorName?: string;
+  content: string;
   createTime: string;
   [key: string]: any;
 }
@@ -72,7 +73,7 @@ const getMessages = async (): Promise<void> => {
       searchKey: pagination.keyword || undefined
     })
     if (res && res.list) {
-      comments.value = res.list
+      comments.value = res.list as unknown as Comment[]
       pagination.total = res.total ?? 0
     }
   } catch (error: any) {

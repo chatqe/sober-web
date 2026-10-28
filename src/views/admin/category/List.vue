@@ -247,7 +247,7 @@ const fetchTags = async (row: SortItem) => {
   try {
     const res: any = await adminApi.getTagPage({ categoryId: row.id })
     // 同上：客户端已剥 R 信封
-    row.tags = res?.list ?? res?.records ?? []
+    row.tags = res?.list ?? []
   } catch (error: any) {
     ElMessage.error(error.message)
   } finally {
@@ -350,7 +350,7 @@ const getSortInfo = async () => {
     const res: any = await adminApi.getCategoryPage({ pageNum: sortPagination.current, pageSize: sortPagination.size })
     // orval 客户端（responseHandler.handleResponse）已剥掉 R 信封，res 就是 {list,total}；
     // 再取 res.data 会永远为 undefined，导致分类表常空（存量缺陷，与 ID 字符串化无关）
-    const items = res?.list ?? res?.records
+    const items = res?.list
     if (items) {
       sortInfo.value = items
       sortPagination.total = res?.total ?? 0

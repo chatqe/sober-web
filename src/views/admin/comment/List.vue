@@ -125,7 +125,7 @@ const getComments = async (): Promise<void> => {
     }
 
     if (!($common.isEmpty(res))) {
-      comments.value = res.records;
+      comments.value = res.list;
       pagination.value.total = res.total;
     }
   } catch (error: any) {

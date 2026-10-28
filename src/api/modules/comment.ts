@@ -56,13 +56,13 @@ function toCommentType(type: string | number | null | undefined): number {
 }
 
 /**
- * 子评论分页对象归一化（后端 childComments 是 MyBatis-Plus 的 Page）
+ * 子评论分页对象归一化（后端 childComments 统一为 PageResult，数据在 list）
  */
 function normalizeCommentPage(page: any): any {
-  if (!page || !Array.isArray(page.records)) {
+  if (!page || !Array.isArray(page.list)) {
     return page;
   }
-  return { ...page, records: page.records.map(normalizeComment) };
+  return { ...page, list: page.list.map(normalizeComment) };
 }
 
 /**
@@ -153,7 +153,7 @@ export const listComment = async (params: any): Promise<any> => {
   }
   const res = await request.post<any>('/comment/list', payload, { authScope: 'anonymous' });
   const data = res.data || {};
-  return { ...data, records: (data.records || []).map(normalizeComment) };
+  return { ...data, list: (data.list || []).map(normalizeComment) };
 };
 
 // 获取评论总数（后端返回 Integer，request.get 已剥掉 R 信封）

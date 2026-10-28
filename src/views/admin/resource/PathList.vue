@@ -313,6 +313,8 @@ const clearDialog = () => {
   isUpdate.value = false;
   addResourcePathDialog.value = false;
   Object.assign(resourcePath, {
+    id: undefined,
+    status: undefined,
     title: "",
     classify: "",
     introduction: "",

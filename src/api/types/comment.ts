@@ -63,7 +63,7 @@ export interface CommentListParams {
 
 // 评论列表响应
 export interface CommentListResponse {
-  records: CommentDetail[];
+  list: CommentDetail[];
   total: number;
   [key: string]: any;
 }

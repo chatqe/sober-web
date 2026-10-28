@@ -200,7 +200,7 @@ const getUsers = async (): Promise<void> => {
   try {
     const res: any = await userApi.listUsers(pagination)
     if (!$common.isEmpty(res)) {
-      users.value = res.records
+      users.value = res.list
       pagination.total = res.total
     }
   } catch (error: any) {

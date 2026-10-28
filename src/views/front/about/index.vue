@@ -142,7 +142,7 @@ async function loadSponsorship(): Promise<void> {
   try {
     const { getAboutProjects } = await import('@/api/modules/about')
     const res: any = await getAboutProjects('sponsorship')
-    const record = res?.records?.[0]
+    const record = res?.list?.[0]
     if (record?.url) {
       sponsorshipImg.value = record.url
       sponsorshipEmpty.value = false
@@ -157,9 +157,9 @@ async function loadProjects(): Promise<void> {
   try {
     const { getAboutProjects } = await import('@/api/modules/about')
     const programs: any = await getAboutProjects('Programs')
-    programsList.value = programs?.records ?? []
+    programsList.value = programs?.list ?? []
     const learnings: any = await getAboutProjects('Learnings')
-    learningsList.value = learnings?.records ?? []
+    learningsList.value = learnings?.list ?? []
   } catch (e: any) {
     ElMessage.error(e?.message || '获取项目列表失败')
   }

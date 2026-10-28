@@ -143,7 +143,7 @@ const changePhoto = async (): Promise<void> => {
   try {
     const res: any = await webInfoApi.listResourcePath(photoPagination.value)
     if (!$common.isEmpty(res)) {
-      photoList.value = photoList.value.concat(res.records)
+      photoList.value = photoList.value.concat(res.list)
       photoPagination.value.total = res.total
     }
   } catch (error: any) {

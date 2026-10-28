@@ -48,14 +48,14 @@ export const ABOUT_PROJECT_CLASSIFY = ['Programs', 'Learnings'] as const;
 
 /**
  * 获取关于页项目卡片数据
- * 后端端点：POST /resAgg/listWeblinks，支持 classify 过滤
- * @returns { records, total }
+ * 后端端点：POST /resAgg/listWeblinks，支持 classify 过滤（统一返回 PageResult，数据在 list）
+ * @returns { list, total }
  */
-export const getAboutProjects = async (classify: string): Promise<{ records: any[]; total: number }> => {
-  const res = await request.post<{ records?: any[]; total?: number }>(
+export const getAboutProjects = async (classify: string): Promise<{ list: any[]; total: number }> => {
+  const res = await request.post<{ list?: any[]; total?: number }>(
     '/resAgg/listWeblinks',
     { pageNum: 1, pageSize: 50, classify }, { authScope: 'anonymous' }
   );
-  const data = res.data ?? { records: [], total: 0 };
-  return { records: data.records ?? [], total: data.total ?? 0 };
+  const data = res.data ?? { list: [], total: 0 };
+  return { list: data.list ?? [], total: data.total ?? 0 };
 };
