@@ -1,7 +1,7 @@
 # 技术债清单
 
-> 更新时间：2026-10-05
-> 来源：API 解包重构（commit b4302c9 ~ e805152）+ 后续收尾
+> 更新时间：2026-10-28
+> 来源：API 解包重构（commit b4302c9 ~ e805152）+ ID 全链路字符串对齐（2026-10-28）+ 后续收尾
 
 ---
 
@@ -119,14 +119,39 @@
 - **涉及文件**：`src/components/business/danmaku/Danmaku.vue:18-22`
 - **优先级**：低
 
-### 10. 后端返回的 id 类字段为字符串而非数字
+### 10. 后端返回的 id 类字段为字符串而非数字（已解决 2026-10-28）
 
 - **现象**：`getArticleById` 接口返回的 `id`、`userId`、`categoryId`、`tagId` 字段均为字符串（如 `"1"`），而 `ArticleDetail` / `ArticleVO` 类型声明为 `number`（或 `number | undefined`）
 - **影响**：前端若用 `===` 比较数字会失败（`"1" === 1` → false）；若用于算术运算会得到 `NaN`
-- **涉及文件**：`src/views/front/article/index.vue:144,188`（模板中 `article.id`、`article.userId` 直接传入 prop）
-- **验证结果**：chrome-devtools 截图显示文章详情页正常渲染，无 `undefined` 字样；JS 弱类型自动转换使当前功能不受影响，但类型层面存在隐患
-- **建议**：后端修正 Swagger 定义（`format: int64`），前端在 API 层统一做类型转换；或更新 `ArticleDetail` 类型为 `id?: string | number`
-- **优先级**：中
+- **结论**：未按原建议“改回数字”，而是按主流标准把 **ID 全链路定为字符串**坐实：后端用全局 Jackson
+  `ToStringSerializer` + springdoc `LongIdSchemaConverter` 保证出参与 schema 一致为 string，守卫
+  `IdSerializationGuardTest` 锁死类型契约；前端 `pnpm orval` 重生成后模型为 `string`，比较与级联不再出 NaN
+- **优先级**：已解决
+
+### 11. 首次写接口可能触发 axios 10s 超时（已实测确认，暂搁置）
+
+- **现象**：新建分类服务端耗时 10052ms，前端 axios（`TIMEOUT.DEFAULT = 10000`）报 `ERR_ABORTED` 提示保存失败，
+  但数据**已落库**；用户重试则因 `uk_name` 唯一键返回 code:500
+- **影响**：容易误导用户重复提交，形成“看似失败实则成功”的脏数据认知
+- **涉及文件**：`src/api/request` 封装的 axios 实例超时配置；后端 `save` 接口无幂等注解
+- **建议**：二选一（或并行）——给 `save`/`update` 加 `@Idempotent`，或区分“首写/冷启动”提高超时阈值；
+  需先定位 10s 耗时的真实成因（冷启动连接池/类加载 vs 真实业务慢）再定方案
+- **优先级**：中（2026-10-28 与用户确认：本轮搁置）
+
+### 12. 后台列表「文章数」恒为 0（已确认，暂搁置）
+
+- **现象**：分类/标签后台列表的文章数量列一直展示 0，与实际存量文章数不符
+- **涉及文件**：后台 `src/views/admin/category/List.vue`、`src/views/admin/tag/List.vue` 及对应后端统计字段
+- **优先级**：低（2026-10-28 与用户确认：只记录不修）
+
+### 13. 后端存量测试失败 4 例（与本轮改动无关）
+
+- `DatabaseTests.saveDanmakuList`、`DatabaseTests.updateArticleCoverUrl`、
+  `FileAdminHttpContractTest.saveAndUploadStillDeclareOwnerOnlyAdminScope:166`、
+  `AuthHttpContractTest.ownerOnlyAspectRejectsManagerWithoutRenewing`
+- **已用基线对照确认**：本轮改动前后失败用例同名同因，非回归；详细记录见后端
+  `docs/开发规范-ID序列化与下拉选项.md` 的「口径缺口的处置记录」
+- **优先级**：中（需单独一轮修复，否则守卫跑不通）
 
 ---
 
