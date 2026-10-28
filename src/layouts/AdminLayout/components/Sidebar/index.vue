@@ -79,21 +79,21 @@ const menuItems = computed(() =>
       { index: '/admin/article/list', title: '文章列表' },
       { index: '/admin/article/edit', title: '文章编辑' },
     ]},
-    { icon: EditPen,       index: '/admin/comment/list',      title: '评论管理', isAdmin: false },
-    { icon: Notebook,      index: '/admin/category/list',     title: '分类管理', isAdmin: true  },
-    { icon: Sugar,         index: '/admin/loveList',         title: '表白墙',   isAdmin: true  },
-    { icon: ChatDotRound,  index: '/admin/danmaku/list',        title: '弹幕管理', isAdmin: true  },
-    { icon: Paperclip,     index: '/admin/file',           title: '文件管理', isAdmin: true, subs: [
+    { icon: Notebook,      index: '/admin/category/list',    title: '分类管理', isAdmin: true  },
+    { icon: CollectionTag, index: '/admin/tag/list',         title: '标签管理', isAdmin: true  },
+    { icon: Paperclip,     index: '/admin/file',             title: '文件管理', isAdmin: true, subs: [
       { index: '/admin/file/list', title: '文件库' },
       { index: '/admin/file/recycle', title: '回收站' },
       { index: '/admin/file/governance', title: '治理工具' },
     ]},
+    { icon: ChatLineSquare, index: '/admin/moment/list',     title: '动态管理', isAdmin: false },
+    { icon: EditPen,       index: '/admin/comment/list',     title: '评论管理', isAdmin: false },
+    { icon: CollectionTag, index: '/admin/message/list',     title: '留言管理', isAdmin: true  },
+    { icon: ChatDotRound,  index: '/admin/danmaku/list',     title: '弹幕管理', isAdmin: true  },
+    { icon: Sugar,         index: '/admin/loveList',         title: '表白墙',   isAdmin: true  },
+    { icon: User,          index: '/admin/user/list',        title: '用户管理', isAdmin: true  },
     { icon: CreditCard,    index: '/admin/resourcePathList', title: '资源聚合', isAdmin: true  },
-    { icon: CollectionTag, index: '/admin/tag/list',         title: '标签管理', isAdmin: true  },
     { icon: Setting,       index: '/admin/webEdit',          title: '网站设置', isAdmin: true  },
-    { icon: User,          index: '/admin/user/list',         title: '用户管理', isAdmin: true  },
-    { icon: CollectionTag, index: '/admin/message/list',      title: '留言管理', isAdmin: true  },
-{ icon: ChatLineSquare, index: '/admin/moment/list',       title: '动态管理', isAdmin: false },
   ] as any[]).filter(item => authStore.admin.status === 'verified'
     && menuVisible(item, authStore.admin.session?.user.userType))
 )
