@@ -33,7 +33,7 @@
                 </el-button>
               </div>
               <el-table :data="row.tags ?? []" border class="tag-table" size="small">
-                <el-table-column prop="id" label="ID" width="60" align="center" />
+                <el-table-column prop="id" label="ID" min-width="90" align="center" show-overflow-tooltip />
                 <el-table-column prop="name" label="标签名称" width="140" align="left" show-overflow-tooltip />
                 <el-table-column prop="desc" label="标签描述" min-width="200" align="left" show-overflow-tooltip />
                 <el-table-column prop="articleCount" label="文章数" align="center" width="80">

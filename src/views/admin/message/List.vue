@@ -16,7 +16,7 @@
       </template>
 
       <el-table :data="comments" border class="table" stripe header-cell-class-name="table-header">
-        <el-table-column prop="id" label="ID" width="60" align="center" />
+        <el-table-column prop="id" label="ID" min-width="90" align="center" show-overflow-tooltip />
         <el-table-column prop="authorName" label="留言者" width="120" align="left" show-overflow-tooltip />
         <el-table-column prop="content" label="留言内容" min-width="220" align="left" show-overflow-tooltip />
         <el-table-column label="创建时间" align="center" width="170">

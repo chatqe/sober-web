@@ -291,7 +291,7 @@ const saveArticle = async (value) => {
       message: "保存成功！",
       type: "success"
     });
-    router.push({path: '/article/list'});
+    router.push({path: '/admin/article/list'});
   } catch (error) {
     if (error !== 'cancel') {
       ElMessage({
@@ -322,7 +322,7 @@ const updateArticle = async (value) => {
       message: "保存成功！",
       type: "success"
     });
-    router.push({path: '/article/list'});
+    router.push({path: '/admin/article/list'});
   } catch (error) {
     if (error !== 'cancel') {
       ElMessage({

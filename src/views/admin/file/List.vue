@@ -110,7 +110,7 @@
                 header-cell-class-name="table-header" :empty-text="emptyText"
                 @selection-change="onSelect">
         <el-table-column type="selection" width="46" />
-        <el-table-column prop="id" label="ID" width="70" align="center" />
+        <el-table-column prop="id" label="ID" min-width="90" align="center" show-overflow-tooltip />
         <el-table-column label="预览" width="72" align="center">
           <template #default="{ row }">
             <el-image v-if="canPreview(row)" :src="thumbSrc(row, 120)" fit="cover" class="thumb"
