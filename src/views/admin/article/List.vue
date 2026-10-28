@@ -28,7 +28,7 @@
         <el-button type="primary" @click="$router.push({ path: '/admin/article/edit' })">新增文章</el-button>
       </template>
       <el-table :data="articles" border class="table" stripe header-cell-class-name="table-header">
-        <el-table-column prop="id" label="ID" width="60" align="center" />
+        <el-table-column prop="id" label="ID" min-width="90" align="center" show-overflow-tooltip />
         <el-table-column prop="authorName" label="作者" width="100" align="left" show-overflow-tooltip />
         <el-table-column prop="articleTitle" label="文章标题" min-width="200" align="left" show-overflow-tooltip />
         <el-table-column prop="categoryName" label="分类" align="left" width="100" show-overflow-tooltip />

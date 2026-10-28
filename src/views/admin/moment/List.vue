@@ -29,7 +29,7 @@
       </template>
 
       <el-table :data="moments" border class="table" stripe header-cell-class-name="table-header">
-        <el-table-column prop="id" label="ID" width="70" align="center" />
+        <el-table-column prop="id" label="ID" min-width="90" align="center" show-overflow-tooltip />
         <el-table-column prop="authorName" label="作者" width="130" align="left" show-overflow-tooltip />
         <el-table-column prop="contentSummary" label="内容" min-width="220" align="left" show-overflow-tooltip />
         <el-table-column label="可见性" width="90" align="center">

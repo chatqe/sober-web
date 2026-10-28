@@ -20,7 +20,7 @@
       </template>
 
       <el-table :data="tags" border class="table" stripe header-cell-class-name="table-header">
-        <el-table-column prop="id" label="ID" width="60" align="center" />
+        <el-table-column prop="id" label="ID" min-width="90" align="center" show-overflow-tooltip />
         <el-table-column prop="name" label="标签名称" width="200" align="left" />
         <el-table-column prop="desc" label="标签描述" min-width="220" show-overflow-tooltip align="left" />
         <el-table-column prop="categoryId" label="分类ID" width="160" align="center">

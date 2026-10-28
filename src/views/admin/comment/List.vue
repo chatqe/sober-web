@@ -17,7 +17,7 @@
         <el-button @click="clearSearch()">清除</el-button>
       </template>
       <el-table :data="comments" border class="table" stripe header-cell-class-name="table-header">
-        <el-table-column prop="id" label="ID" width="60" align="center" />
+        <el-table-column prop="id" label="ID" min-width="90" align="center" show-overflow-tooltip />
         <el-table-column prop="source" label="来源标识" align="left" width="120" show-overflow-tooltip />
         <el-table-column prop="type" label="来源类型" align="center" width="120" />
         <el-table-column prop="userId" label="用户ID" align="center" width="100" />

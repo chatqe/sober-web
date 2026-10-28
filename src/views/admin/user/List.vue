@@ -25,7 +25,7 @@
         <el-button type="primary" @click="openAddUser">新增用户</el-button>
       </template>
       <el-table :data="users" border class="table" stripe header-cell-class-name="table-header">
-        <el-table-column prop="id" label="ID" width="60" align="center" />
+        <el-table-column prop="id" label="ID" min-width="90" align="center" show-overflow-tooltip />
         <el-table-column prop="username" label="用户名" align="left" width="120" show-overflow-tooltip />
         <el-table-column prop="phoneNum" label="手机号" align="center" width="130" show-overflow-tooltip />
         <el-table-column prop="email" label="邮箱" align="left" min-width="180" show-overflow-tooltip />

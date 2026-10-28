@@ -33,7 +33,7 @@
 
       <el-table :data="files" border stripe header-cell-class-name="table-header"
                 empty-text="回收站为空">
-        <el-table-column prop="id" label="ID" width="70" align="center" />
+        <el-table-column prop="id" label="ID" min-width="90" align="center" show-overflow-tooltip />
         <el-table-column prop="originalName" label="名称" min-width="180" show-overflow-tooltip />
         <el-table-column label="场景" width="110" align="center">
           <template #default="{ row }">{{ sceneLabel(row.scene) }}</template>
