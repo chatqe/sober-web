@@ -5,8 +5,14 @@
       <div
         v-for="item in items"
         :key="item.id ?? item.title"
-        class="project-card shadow-box"
+        class="project-card"
       >
+        <!-- 右上角角标图标（对齐 ragnote：Programs 分支图标 / Learnings 文档图标） -->
+        <el-icon class="project-card-corner">
+          <Share v-if="cornerIcon === 'branch'" />
+          <Document v-else />
+        </el-icon>
+
         <div class="project-card-main">
           <div class="project-card-title" @click="openUrl(item.url)">
             {{ item.title }}
@@ -53,9 +59,8 @@
 </template>
 
 <script setup lang="ts">
-import { inject } from 'vue'
 import { ElButton } from 'element-plus'
-import { Link, View, Document } from '@element-plus/icons-vue'
+import { Link, View, Document, Share } from '@element-plus/icons-vue'
 import { useCommon } from '@/composables/useCommon'
 
 interface ProjectItem {
@@ -73,9 +78,12 @@ const props = withDefaults(defineProps<{
   title: string
   items: ProjectItem[]
   emptyText?: string
+  /** 右上角角标图标：branch = 分支图标，其余默认文档图标 */
+  cornerIcon?: 'branch' | 'doc'
 }>(), {
   items: () => [],
   emptyText: '暂无数据',
+  cornerIcon: 'doc',
 })
 
 const $common = useCommon()
@@ -108,32 +116,33 @@ function openUrl(url?: string): void {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 110px;
+  min-height: 130px;
   background: var(--white);
-  border-radius: 10px;
+  border-radius: 12px;
   padding: 18px 20px;
-  overflow: hidden;
-  /* 渐变描边：参考图 RAGnote 卡片样式 */
-  position: relative;
 }
 
+/* 彩虹渐变描边：常显（对齐 ragnote 卡片风格） */
 .project-card::before {
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: 10px;
+  border-radius: 12px;
   padding: 1.5px;
-  background: linear-gradient(120deg, #f43f3b, #ec008c, #15c6ff);
+  background: conic-gradient(from 180deg, #f472b6, #fb923c, #facc15, #4ade80, #22d3ee, #818cf8, #e879f9, #f472b6);
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   mask-composite: exclude;
-  opacity: 0;
-  transition: opacity 0.3s ease;
   pointer-events: none;
 }
 
-.project-card:hover::before {
-  opacity: 1;
+.project-card-corner {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  font-size: 16px;
+  color: var(--fontColor);
 }
 
 .project-card-main {
@@ -169,6 +178,21 @@ function openUrl(url?: string): void {
   display: flex;
   gap: 8px;
   margin-top: 14px;
+}
+
+/* 灰底圆形链接按钮（对齐 ragnote） */
+.project-card-links .el-button.is-circle {
+  width: 30px;
+  height: 30px;
+  border: none;
+  background: var(--maxMaxLightGray, #f0f0f0);
+  color: var(--fontColor);
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.project-card-links .el-button.is-circle:hover {
+  background: var(--lightGray, #e4e4e4);
+  color: var(--themeBackground);
 }
 
 .project-empty {

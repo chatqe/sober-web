@@ -1,13 +1,8 @@
 <template>
-  <div class="contrib-heatmap shadow-box">
-    <div class="contrib-header">
-      <span class="contrib-title">Github Activities</span>
-      <div class="contrib-nav">
-        <el-button class="contrib-year-btn" :disabled="year <= minYear" @click="prevYear">&laquo;</el-button>
-        <span class="contrib-year">{{ year }} contributions</span>
-        <el-button class="contrib-year-btn" :disabled="year >= maxYear" @click="nextYear">&raquo;</el-button>
-      </div>
-    </div>
+  <div class="contrib-heatmap">
+    <!-- 内联标题区（对齐 ragnote：无卡片背景，小标题 + 计数行） -->
+    <div class="contrib-title">Github Activities</div>
+    <div class="contrib-count-line"><strong>{{ total }} contributions in {{ year }}</strong></div>
 
     <div v-if="loading" class="contrib-state">
       <el-icon class="is-loading"><Loading /></el-icon>
@@ -15,44 +10,46 @@
     </div>
 
     <div v-else class="contrib-body">
-      <div class="contrib-count-line">
-        <strong>{{ total }} contributions in {{ year }}</strong>
-      </div>
+      <div class="contrib-main">
+        <button class="contrib-arrow" type="button" :disabled="year <= minYear" title="上一年" @click="prevYear">&laquo;</button>
 
-      <div class="contrib-scroll">
-        <div class="contrib-chart">
-          <!-- 月份刻度 -->
-          <div class="contrib-months">
-            <span
-              v-for="(m, i) in monthMarks"
-              :key="i"
-              class="contrib-month"
-              :style="{ left: m.offset + '%' }"
-            >{{ m.label }}</span>
-          </div>
-
-          <!-- 周次格子：grid-flow-column 让 7 列按周换列 -->
-          <div class="contrib-grid-wrap">
-            <div class="contrib-weekdays">
-              <span></span>
-              <span>Mon</span>
-              <span></span>
-              <span>Wed</span>
-              <span></span>
-              <span>Fri</span>
-              <span></span>
-            </div>
-            <div class="contrib-grid">
-              <div
-                v-for="(day, i) in days"
+        <div class="contrib-scroll">
+          <div class="contrib-chart">
+            <!-- 月份刻度 -->
+            <div class="contrib-months">
+              <span
+                v-for="(m, i) in monthMarks"
                 :key="i"
-                class="contrib-cell"
-                :class="levelClass(day.count)"
-                :title="day.title"
-              ></div>
+                class="contrib-month"
+                :style="{ left: m.offset + '%' }"
+              >{{ m.label }}</span>
+            </div>
+
+            <!-- 周次格子：grid-flow-column 让 7 列按周换列 -->
+            <div class="contrib-grid-wrap">
+              <div class="contrib-weekdays">
+                <span></span>
+                <span>Mon</span>
+                <span></span>
+                <span>Wed</span>
+                <span></span>
+                <span>Fri</span>
+                <span></span>
+              </div>
+              <div class="contrib-grid">
+                <div
+                  v-for="(day, i) in days"
+                  :key="i"
+                  class="contrib-cell"
+                  :class="levelClass(day.count)"
+                  :title="day.title"
+                ></div>
+              </div>
             </div>
           </div>
         </div>
+
+        <button class="contrib-arrow" type="button" :disabled="year >= maxYear" title="下一年" @click="nextYear">&raquo;</button>
       </div>
 
       <div class="contrib-legend">
@@ -173,41 +170,18 @@ const monthMarks = computed(() => {
 </script>
 
 <style scoped>
+/* 去卡片化：内联在正文流中（对齐 ragnote /projects） */
 .contrib-heatmap {
-  background: var(--white);
-  border-radius: 10px;
-  padding: 20px 24px;
-  margin: 16px 0;
-}
-
-.contrib-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
+  background: transparent;
+  border-radius: 0;
+  padding: 0;
+  margin: 8px 0 0;
 }
 
 .contrib-title {
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--black, #333);
-}
-
-.contrib-nav {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.contrib-year {
-  font-size: 14px;
+  font-size: 16px;
   color: var(--greyFont);
-}
-
-.contrib-year-btn {
-  min-width: 32px;
-  padding: 4px 8px;
-  font-size: 14px;
+  margin-bottom: 14px;
 }
 
 .contrib-state {
@@ -220,11 +194,46 @@ const monthMarks = computed(() => {
 
 .contrib-count-line {
   font-size: 14px;
+  color: var(--fontColor);
+  margin-bottom: 18px;
+}
+
+/* 年份切换箭头：垂直居中在热力图两侧 */
+.contrib-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.contrib-arrow {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
   color: var(--greyFont);
-  margin-bottom: 12px;
+  font-size: 16px;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.contrib-arrow:hover:not(:disabled) {
+  background: var(--maxMaxLightGray, #f0f0f0);
+  color: var(--fontColor);
+}
+
+.contrib-arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 
 .contrib-scroll {
+  flex: 1;
+  min-width: 0;
   overflow-x: auto;
   padding-bottom: 4px;
 }
@@ -301,7 +310,7 @@ const monthMarks = computed(() => {
   gap: 4px;
   font-size: 12px;
   color: var(--greyFont);
-  margin-top: 10px;
+  margin-top: 12px;
 }
 
 .legend-cell {
@@ -319,7 +328,7 @@ const monthMarks = computed(() => {
 .contrib-empty {
   text-align: center;
   color: var(--greyFont);
-  padding: 20px 0;
+  padding: 12px 0 0;
   font-size: 14px;
 }
 </style>
