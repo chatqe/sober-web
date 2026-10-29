@@ -4,7 +4,8 @@
       <el-form :model="article" :rules="rules" ref="ruleForm" label-width="132px"
                class="pro-form pro-form--page">
       <el-form-item label="标题" prop="articleTitle">
-        <el-input maxlength="30" v-model="article.articleTitle"></el-input>
+        <!-- 后端仅校验非空（Schema maxLength=200），这里限制 100 字符 -->
+        <el-input maxlength="100" v-model="article.articleTitle"></el-input>
       </el-form-item>
 
       <el-form-item label="视频链接" prop="videoUrl">
