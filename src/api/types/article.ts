@@ -34,6 +34,8 @@ export interface ArticleBase {
   tips?: string;
   viewStatus?: boolean;
   hasVideo?: boolean;
+  // 发布状态：0=草稿，1=已发布（后端 ArticleVO.publishStatus）
+  publishStatus?: number;
   // 后端 ArticleVO 用 categoryId/tagId 接收分类与标签，旧字段名 sortId/labelId 会被 @NotNull 拦住；
   // ID 全链路字符串，直接与 options 返回的 id 严格相等匹配，不再做数字归一
   categoryId?: string;
@@ -101,6 +103,8 @@ export interface ArticleStatusParams {
   viewStatus?: boolean;
   commentStatus?: boolean;
   recommendStatus?: boolean;
+  // 草稿箱发布：1=发布（草稿→已发布）；0=转为草稿。对应后端 changeArticleStatus 的 publishStatus 入参
+  publishStatus?: number;
   [key: string]: any;
 }
 

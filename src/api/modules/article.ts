@@ -36,6 +36,15 @@ export const getArticleById = async (id: string): Promise<ArticleDetail> => {
 };
 
 /**
+ * 后台专用：按ID获取文章详情（不拦截草稿，供草稿箱“编辑”加载未发布文章）
+ * @param {string} id - 文章ID（字符串透传）
+ */
+export const getAdminArticleById = async (id: string): Promise<ArticleDetail> => {
+    const res = await request.get<ArticleDetail>('/admin/article/getArticleWithPwd', { id }, { authScope: 'admin' });
+    return res.data;
+};
+
+/**
  * 获取文章列表
  * 后端 ArticlePageDTO 只认 categoryId，分类页过来的 sortId 需在此改写
  * @param {ArticleListParams} params - 查询参数
@@ -64,6 +73,8 @@ export const listAdminArticle = async (params: {
   cateId?: string;
   tagId?: string;
   recommend?: boolean;
+  // 文章发布状态：0=草稿，1=已发布，null/undefined=不筛选（草稿箱传 0）
+  publishStatus?: number;
 }): Promise<AdminArticlePageRespVO> => {
     // 后台筛选 ID 为字符串：后端 AdminArticlePageReqDTO 的 cateId/tagId 是 Long，
     // 在全局 Long→字符串约定下 schema 已是 string，与生成层一致，无需再绕开 orval

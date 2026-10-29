@@ -136,6 +136,10 @@ const routes: AppRouteRecordRaw[] = [
                 name: 'articleEdit',
                 component: () => import('@/views/admin/article/Edit.vue')
             }, {
+                path: 'article/draft',
+                name: 'articleDraft',
+                component: () => import('@/views/admin/article/Draft.vue')
+            }, {
                 path: 'category/list',
                 name: 'categoryList',
                 component: () => import('../views/admin/category/List.vue')
@@ -248,7 +252,7 @@ router.beforeEach(async (to: RouteLocationNormalized) => {
 // 浏览器标签页标题：后台（含 /verify 登录页）与前台区分
 router.afterEach((to: RouteLocationNormalized) => {
     const isAdmin = to.path === '/verify' || to.path === '/admin' || to.path.startsWith('/admin/')
-    document.title = isAdmin ? 'SoberUP-Admin' : 'SoberUP-Web'
+    document.title = isAdmin ? 'SoberUP-Admin' : 'SoberUP'
 })
 
 export default router

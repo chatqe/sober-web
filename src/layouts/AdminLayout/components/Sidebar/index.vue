@@ -77,6 +77,7 @@ const menuItems = computed(() =>
     { icon: House,         index: '/admin/main',             title: '报表管理', isAdmin: true  },
     { icon: Document,      index: '/admin/article/list',     title: '文章管理', isAdmin: false, subs: [
       { index: '/admin/article/list', title: '文章列表' },
+      { index: '/admin/article/draft', title: '草稿箱' },
       { index: '/admin/article/edit', title: '文章编辑' },
     ]},
     { icon: Notebook,      index: '/admin/category/list',    title: '分类管理', isAdmin: true  },
