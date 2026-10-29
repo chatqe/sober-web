@@ -8,7 +8,7 @@
 // 无冲突的模块直接导出
 export * from './comment';
 export * from './family';
-export * from './weiYan';
+export * from './moment';
 
 // 下拉选项类型（对应后端 OptionVO，ID 全链路字符串）
 export * from './option';

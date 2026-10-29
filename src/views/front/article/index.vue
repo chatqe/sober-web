@@ -102,7 +102,7 @@
         </div>
 
         <div class="article-info-news"
-             @click="weiYanDialogVisible = true"
+             @click="momentDialogVisible = true"
              v-if="!$common.isEmpty(currentUser) && currentUser.id === article.userId">
           <svg width="30" height="30" viewBox="0 0 1024 1024">
             <path d="M0 0h1024v1024H0V0z" fill="#202425" opacity=".01"></path>
@@ -252,7 +252,7 @@
       </el-dialog>
 
       <el-dialog title="最新进展"
-                 v-model="weiYanDialogVisible"
+                 v-model="momentDialogVisible"
                  width="40%"
                  :append-to-body="true"
                  :close-on-click-modal="false"
@@ -269,7 +269,7 @@
             </el-date-picker>
           </div>
           <commentBox :disableGraffiti="true"
-                      @submitComment="submitWeiYan">
+                      @submitComment="submitMoment">
           </commentBox>
         </div>
       </el-dialog>
@@ -317,7 +317,7 @@ import { MdEditor } from 'md-editor-v3'
 import { behaviorApi } from '@/api/modules'
 
 // 导入API模块
-import { articleApi, userApi, weiYanApi } from '@/api/index.js'
+import { articleApi, userApi, momentApi } from '@/api/index.js'
 
 // 导入组件
 const myFooter = defineAsyncComponent(() => import('../../../components/business/MyFooter.vue'))
@@ -328,7 +328,7 @@ const proButton = defineAsyncComponent(() => import('../../../components/base/Pr
 const videoPlayer = defineAsyncComponent(() => import('../../../components/media/VideoPlayer.vue'))
 
 // 导入类型
-import type { CommonUtils, AppConstants, Article, Sort, Label, WeiYan } from '@/types'
+import type { CommonUtils, AppConstants, Article, Sort, Label, Moment } from '@/types'
 import type { ArticleDetail } from '@/api/types'
 
 // 获取注入的全局属性
@@ -350,8 +350,8 @@ const id = ref<string>(route.query.id as string)
 const subscribe = ref<boolean>(false)
 const article = ref<ArticleDetail | null>(null)
 const articleContentHtml = ref<string>("")
-const treeHoleList = ref<WeiYan[]>([])
-const weiYanDialogVisible = ref<boolean>(false)
+const treeHoleList = ref<Moment[]>([])
+const momentDialogVisible = ref<boolean>(false)
 const copyrightDialogVisible = ref<boolean>(false)
 const newsTime = ref<string>("")
 const showPasswordDialog = ref<boolean>(false)
@@ -488,7 +488,7 @@ const deleteTreeHole = async (holeId: string): Promise<void> => {
       }
     )
     
-    await weiYanApi.deleteWeiYan(holeId)
+    await momentApi.delMoment(holeId)
     
     ElMessage({
       type: 'success',
@@ -510,18 +510,18 @@ const deleteTreeHole = async (holeId: string): Promise<void> => {
     }
   }
 }
-// 提交微言
-const submitWeiYan = async (content: string): Promise<void> => {
-  let weiYan: WeiYan = {
+// 提交动态
+const submitMoment = async (content: string): Promise<void> => {
+  let moment: Moment = {
     content: content,
     createTime: newsTime.value,
     source: article.value?.id ?? ''
   }
 
   try {
-    await weiYanApi.saveWeiYan(weiYan)
+    await momentApi.saveMoment(moment)
 
-    weiYanDialogVisible.value = false;
+    momentDialogVisible.value = false;
     newsTime.value = "";
     getNews();
   } catch (error: any) {
@@ -534,7 +534,7 @@ const submitWeiYan = async (content: string): Promise<void> => {
 // 获取树洞消息列表
 const getNews = async (): Promise<void> => {
   try {
-    const res = await weiYanApi.listWeiYan({
+    const res = await momentApi.listMoments({
       current: 1,
       size: 9999,
       source: article.value?.id ?? ''

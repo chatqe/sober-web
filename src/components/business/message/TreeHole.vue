@@ -106,7 +106,7 @@ const deleteTreeHole = (id) => {
     left: 50%;
     transform: translateX(-50%);
     background-color: var(--white);
-    animation: weiYanShadowFlashing 1.5s linear infinite;
+    animation: momentShadowFlashing 1.5s linear infinite;
   }
 
   .tree-hole-li {

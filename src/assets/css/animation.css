@@ -178,7 +178,7 @@
 }
 
 /* 阴影变化 */
-@keyframes weiYanShadowFlashing {
+@keyframes momentShadowFlashing {
     0% {
         box-shadow: none;
     }

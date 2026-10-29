@@ -136,9 +136,9 @@ export interface Label {
 }
 
 /**
- * 微言信息
+ * 动态信息
  */
-export interface WeiYan {
+export interface Moment {
   id?: string;
   content: string;
   type?: string;

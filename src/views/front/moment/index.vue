@@ -1,45 +1,32 @@
 <template>
   <div class="moment-page">
-    <!-- 背景 Hero：透出 FrontLayout 背景 -->
-    <div class="moment-hero"></div>
+    <!-- 封面 Hero：透出 FrontLayout 背景，站长信息悬浮右下角（朋友圈风格） -->
+    <div class="moment-hero">
+      <div class="hero-owner">
+        <span class="hero-owner-name">{{ ownerInfo.username || '随笔作者' }}</span>
+        <el-avatar
+          :src="ownerInfo.avatar || defaultAvatar"
+          :size="64"
+          class="hero-owner-avatar"
+        />
+      </div>
+    </div>
 
-    <!-- Moment 内容区：压入 Hero 底部 -->
-    <div class="moment-content">
-      <!-- 个人信息区 + Tab -->
-      <div class="moment-header-card">
-        <div class="moment-profile">
-          <el-avatar
-            :src="ownerInfo.avatar || defaultAvatar"
-            :size="72"
-            class="profile-avatar"
-          />
-          <div class="profile-info">
-            <div class="profile-name">
-              <span>{{ ownerInfo.username || '随笔作者' }}</span>
-              <span class="profile-badge">随笔作者</span>
-            </div>
-            <div class="profile-stats">
-              <span class="stat"><strong>{{ pagination.total }}</strong> 动态</span>
-              <span class="stat-divider">·</span>
-              <span class="stat"><strong>{{ totalLikes }}</strong> 获赞</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Tab 切换 -->
-        <div class="moment-tabs">
-          <span
-            class="tab-item"
-            :class="{ active: activeTab === 'public' }"
-            @click="switchTab('public')"
-          >公开动态</span>
-          <span
-            v-if="isOwner"
-            class="tab-item"
-            :class="{ active: activeTab === 'my' }"
-            @click="switchTab('my')"
-          >我的动态</span>
-        </div>
+    <!-- 白色动态流：全宽铺满，内容居中限宽 -->
+    <div class="moment-feed">
+      <!-- Tab 切换：右上角胶囊分段 -->
+      <div class="moment-tabs">
+        <span
+          class="tab-item"
+          :class="{ active: activeTab === 'public' }"
+          @click="switchTab('public')"
+        >公开动态</span>
+        <span
+          v-if="isOwner"
+          class="tab-item"
+          :class="{ active: activeTab === 'my' }"
+          @click="switchTab('my')"
+        >我的动态</span>
       </div>
 
       <!-- 加载中 -->
@@ -134,9 +121,9 @@ import { ref, reactive, computed, onMounted, inject, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { useAuthStore, useUiStore, useUserStore } from '@/stores'
-import * as weiYanApi from '@/api/modules/weiYan'
+import * as momentApi from '@/api/modules/moment'
 import { getPortalOwner } from '@/api/modules/portal'
-import type { MomentItem } from '@/api/modules/weiYan'
+import type { MomentItem } from '@/api/modules/moment'
 import type { PortalOwner } from '@/api/modules/portal'
 import MomentCard from './MomentCard.vue'
 import proPage from '@/components/base/ProPage.vue'
@@ -159,11 +146,6 @@ const activeTab = ref<'public' | 'my'>('public')
 const moments = ref<MomentItem[]>([])
 const loading = ref(false)
 const pagination = reactive({ pageNum: 1, pageSize: 10, total: 0 })
-
-// 计算总获赞数
-const totalLikes = computed(() =>
-  moments.value.reduce((sum, m) => sum + (m.likesCount || 0), 0)
-)
 
 // 发布
 const showPublish = ref(false)
@@ -191,8 +173,8 @@ async function loadMoments() {
   try {
     const params = { pageNum: pagination.pageNum, pageSize: pagination.pageSize }
     const result = activeTab.value === 'my'
-      ? await weiYanApi.getMyTimeline(params)
-      : await weiYanApi.getTimeline(params)
+      ? await momentApi.getMyTimeline(params)
+      : await momentApi.getTimeline(params)
 
     moments.value = (result.list || []) as MomentItem[]
     pagination.total = result.total ?? 0
@@ -221,7 +203,7 @@ async function handlePublish() {
   }
   publishing.value = true
   try {
-    await weiYanApi.publishMoment({
+    await momentApi.publishMoment({
       content: publishForm.content,
       visibility: publishForm.visibility
     })
@@ -269,121 +251,82 @@ onMounted(() => {
   min-height: calc(100vh - 120px);
 }
 
-/* ── Hero：纯背景区域，透出 FrontLayout 背景图 ── */
+/* ── Hero 封面：透出 FrontLayout 背景图，站长信息悬浮右下角 ── */
 .moment-hero {
-  height: 30vh;
-  min-height: 220px;
-}
-
-/* ── 内容区：叠层压入 Hero 底部 ── */
-.moment-content {
-  width: min(960px, calc(100% - 32px));
-  margin: -70px auto 0;
   position: relative;
-  z-index: 2;
+  height: 38vh;
+  min-height: 260px;
 }
 
-/* ── Header Card（profile + tabs）── */
-.moment-header-card {
-  background: rgba(255, 255, 255, 0.95);
-  border-radius: 12px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
-  overflow: hidden;
-}
-
-/* 个人信息区 */
-.moment-profile {
+.hero-owner {
+  position: absolute;
+  right: 24px;
+  bottom: 20px;
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 20px 24px 16px;
+  gap: 14px;
 }
 
-.profile-avatar {
-  border: 3px solid #fff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+.hero-owner-name {
+  font-size: 20px;
+  font-weight: 600;
+  color: #fff;
+  letter-spacing: 1px;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.hero-owner-avatar {
+  border: 2px solid #fff;
+  border-radius: 10px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
   flex-shrink: 0;
 }
 
-.profile-info {
-  flex: 1;
-  min-width: 0;
+/* ── 动态流：白色全宽背景，内容居中限宽 ── */
+.moment-feed {
+  background: #fff;
+  min-height: 50vh;
+  padding-bottom: 40px;
 }
 
-.profile-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 18px;
-  font-weight: 600;
-  color: #1a1a1a;
-  margin-bottom: 4px;
+.moment-feed > .moment-tabs,
+.moment-feed > .moment-list,
+.moment-feed > .moment-loading,
+.moment-feed > .moment-empty,
+.moment-feed > .moment-pagination {
+  width: min(720px, calc(100% - 32px));
+  margin-left: auto;
+  margin-right: auto;
 }
 
-.profile-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  background: linear-gradient(135deg, #ee7752, #e73c7e);
-  color: #fff;
-  font-size: 11px;
-  font-weight: 500;
-  border-radius: 10px;
-  letter-spacing: 0.5px;
-}
-
-.profile-stats {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: #888;
-}
-
-.profile-stats .stat strong {
-  color: #333;
-  font-weight: 600;
-}
-
-.stat-divider {
-  color: #ccc;
-}
-
-/* Tabs */
+/* Tabs：右上角胶囊分段 */
 .moment-tabs {
   display: flex;
-  border-top: 1px solid #f0f0f0;
-  padding-top: 0;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 16px 0 4px;
 }
 
 .tab-item {
-  padding: 12px 20px;
-  font-size: 14px;
-  color: #888;
+  padding: 6px 16px;
+  font-size: 13px;
+  color: #576b95;
   cursor: pointer;
-  position: relative;
-  transition: color 0.2s;
+  border-radius: 6px;
+  background: #f2f2f2;
   font-weight: 500;
+  transition: background 0.2s, color 0.2s;
+  user-select: none;
 }
 
 .tab-item:hover {
-  color: #333;
+  background: #ebebeb;
 }
 
 .tab-item.active {
-  color: #ee7752;
+  background: #e0e6f2;
+  color: #576b95;
   font-weight: 600;
-}
-
-.tab-item.active::after {
-  content: '';
-  position: absolute;
-  bottom: -1px;
-  left: 20px;
-  right: 20px;
-  height: 2px;
-  background: #ee7752;
-  border-radius: 1px;
 }
 
 /* Loading */
@@ -399,7 +342,7 @@ onMounted(() => {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #ee7752;
+  background: #576b95;
   animation: dot-pulse 1.4s infinite ease-in-out;
 }
 
@@ -415,10 +358,7 @@ onMounted(() => {
 .moment-empty {
   text-align: center;
   padding: 80px 24px;
-  margin-top: 40px;
-  background: rgba(255, 255, 255, 0.92);
-  border-radius: 12px;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.06);
+  margin-top: 16px;
   color: #bbb;
 }
 
@@ -439,13 +379,12 @@ onMounted(() => {
   color: #ccc !important;
 }
 
-/* 动态列表 */
+/* 动态列表：条目间用细分割线（样式在 MomentCard 内） */
 .moment-list {
   display: flex;
   flex-direction: column;
-  gap: 16px;
   width: 100%;
-  padding: 16px 0;
+  padding: 8px 0 0;
   animation: list-fade-in 0.3s ease;
 }
 
@@ -525,30 +464,29 @@ onMounted(() => {
 /* ── 响应式 ── */
 @media (max-width: 768px) {
   .moment-hero {
-    height: 24vh;
-    min-height: 170px;
+    height: 28vh;
+    min-height: 190px;
   }
 
-  .moment-content {
-    width: calc(100% - 20px);
-    margin-top: -50px;
+  .hero-owner {
+    right: 16px;
+    bottom: 16px;
   }
 
-  .moment-profile {
-    padding: 16px 16px 12px;
+  .hero-owner-name {
+    font-size: 17px;
   }
 
-  .profile-avatar {
-    --el-avatar-size: 56px;
+  .hero-owner-avatar {
+    --el-avatar-size: 52px;
   }
 
-  .profile-name {
-    font-size: 16px;
-  }
-
-  .tab-item {
-    padding: 10px 14px;
-    font-size: 13px;
+  .moment-feed > .moment-tabs,
+  .moment-feed > .moment-list,
+  .moment-feed > .moment-loading,
+  .moment-feed > .moment-empty,
+  .moment-feed > .moment-pagination {
+    width: calc(100% - 24px);
   }
 
   .moment-publish-btn {

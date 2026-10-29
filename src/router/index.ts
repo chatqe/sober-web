@@ -41,7 +41,7 @@ const routes: AppRouteRecordRaw[] = [
                 component: () => import('../views/front/article/index.vue')
             }, {
                 path: "/moment",
-                name: "weiYan",
+                name: "moment",
                 component: () => import('@/views/front/moment/index.vue')
             }, {
                 path: "/love",

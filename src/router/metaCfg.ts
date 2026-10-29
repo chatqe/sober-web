@@ -26,7 +26,7 @@ export const routeMeta: RouteMetaMap = {
     index: {
         gradDir: baseGradDir, // footer 渐变方向
     },
-    weiYan: {
+    moment: {
         gradDir,
     },
     travel: {

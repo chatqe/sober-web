@@ -80,7 +80,7 @@ export const APP_CONSTANTS = {
   friendLetterMiddle: 'https://cdn.cbd.int//hexo-butterfly-envelope/lib/violet.jpg',
 
   // 家页面卡片图片
-  loveWeiYan: 'https://s1.ax1x.com/2022/12/04/zsKgDs.jpg',
+  loveMoment: 'https://s1.ax1x.com/2022-12-04/zsKgDs.jpg',
   loveMessage: 'https://s1.ax1x.com/2022/12/04/zsKgDs.jpg',
   lovePhoto: 'https://s1.ax1x.com/2022/12/04/zsKh5V.jpg',
   loveLike: 'https://img.soberup.top/qingsi/static/assets/like.svg',
