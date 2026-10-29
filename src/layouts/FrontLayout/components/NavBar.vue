@@ -33,15 +33,15 @@
       <!-- 桌面端导航列表 -->
       <div v-else class="desktop-nav">
         <ul class="scroll-menu">
-          <li @click="navigate({ path: '/' })">
+          <li :class="{ 'nav-active': isNavActive('/') }" @click="navigate({ path: '/' })">
             <div class="my-menu">🏡 <span>首页</span></div>
           </li>
 
-          <li @click="navigate({ path: '/moment' })">
+          <li :class="{ 'nav-active': isNavActive('/moment') }" @click="navigate({ path: '/moment' })">
             <div class="my-menu">🏖️ <span>随笔</span></div>
           </li>
 
-          <li @click="navigate({ path: '/travel' })">
+          <li :class="{ 'nav-active': isNavActive('/travel') }" @click="navigate({ path: '/travel' })">
             <div class="my-menu">🌏 <span>旅拍</span></div>
           </li>
 
@@ -50,7 +50,7 @@
             :hide-timeout="500"
             placement="bottom"
           >
-            <li>
+            <li :class="{ 'nav-active': isNavActive('/sort') }">
               <div class="my-menu" @mouseenter="recordExpanded = true" @mouseleave="recordExpanded = false">📒 <span>记录</span></div>
             </li>
             <template #dropdown>
@@ -64,7 +64,7 @@
             </template>
           </el-dropdown>
 
-          <li @click="navigate({ path: '/love' })">
+          <li :class="{ 'nav-active': isNavActive('/love') }" @click="navigate({ path: '/love' })">
             <div class="my-menu">❤️‍🔥 <span>小窝</span></div>
           </li>
 
@@ -73,7 +73,7 @@
             :hide-timeout="500"
             placement="bottom"
           >
-            <li>
+            <li :class="{ 'nav-active': isNavActive('/favorite') }">
               <div class="my-menu" @mouseenter="toolboxExpanded = true" @mouseleave="toolboxExpanded = false">🧰 <span>百宝箱</span></div>
             </li>
             <template #dropdown>
@@ -91,19 +91,19 @@
             </template>
           </el-dropdown>
 
-          <li @click="navigate({ path: '/danmaku' })">
+          <li :class="{ 'nav-active': isNavActive('/danmaku') }" @click="navigate({ path: '/danmaku' })">
             <div class="my-menu">📪 <span>弹幕</span></div>
           </li>
 
-          <li @click="navigate({ path: '/message' })">
+          <li :class="{ 'nav-active': isNavActive('/message') }" @click="navigate({ path: '/message' })">
             <div class="my-menu">💬 <span>留言</span></div>
           </li>
 
-          <li @click="navigate({ path: '/about' })">
+          <li :class="{ 'nav-active': isNavActive('/about') }" @click="navigate({ path: '/about' })">
             <div class="my-menu">📖 <span>关于</span></div>
           </li>
 
-          <li v-if="adminLogin" @click="goAdmin({ path: '/admin' })">
+          <li v-if="adminLogin" :class="{ 'nav-active': isNavActive('/admin') }" @click="goAdmin({ path: '/admin' })">
             <div class="my-menu">💻️ <span>后台</span></div>
           </li>
         </ul>
@@ -275,6 +275,12 @@ function goUserCenter(): void {
 
 // NavBar 里 navigate 只负责路由跳转，不关闭 drawer。
 // 原因：NavBar 的菜单只在桌面端渲染（v-else 分支），移动端入口在 FrontLayout 的 el-drawer 里。
+// 菜单项选中态：按当前路由 path 判定；'/' 需精确匹配避免前缀误判
+function isNavActive(p: string): boolean {
+  if (p === '/') return route.path === '/'
+  return route.path === p || route.path.startsWith(p + '/')
+}
+
 function navigate(to: RouteLocationRaw): void {
   router.push(to)
 }
@@ -332,7 +338,7 @@ async function handleLogout(): Promise<void> {
   top: 16px;
   background-color: var(--navbar-capsule-bg);
   border: 1px solid var(--navbar-capsule-border);
-  border-radius: 16px;
+  border-radius: 18px;
   box-shadow: var(--navbar-capsule-shadow);
   padding-inline: 0.375rem;
   color: var(--navbar-text);
@@ -380,6 +386,7 @@ async function handleLogout(): Promise<void> {
   cursor: pointer;
   font-weight: 700;
   letter-spacing: 1px;
+  white-space: nowrap;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   transition: text-shadow 0.3s ease, color 0.3s ease;
 }
@@ -425,10 +432,11 @@ async function handleLogout(): Promise<void> {
 
 .scroll-menu li {
   list-style: none;
-  margin: 0 12px;
+  margin: 0 6px;
   font-size: 17px;
   height: 60px;
-  line-height: 60px;
+  display: flex;
+  align-items: center;
   position: relative;
   cursor: pointer;
 }
@@ -447,20 +455,13 @@ async function handleLogout(): Promise<void> {
   animation: scale 1.5s ease-in-out infinite;
 }
 
-.scroll-menu li .my-menu:after {
-  content: '';
-  display: block;
-  position: absolute;
-  bottom: 0;
-  height: 6px;
-  background-color: var(--themeBackground);
-  width: 100%;
-  max-width: 0;
-  transition: max-width 0.25s ease-in-out;
+/* 胶囊态：hover 与选中项用内层药丸底色（对齐 ragnote，替代原下划线） */
+.toolbar-content.not-top .scroll-menu li:hover .my-menu {
+  background-color: var(--navbar-hover-pill);
 }
 
-.scroll-menu li:hover .my-menu:after {
-  max-width: 100%;
+.toolbar-content.not-top .scroll-menu li.nav-active .my-menu {
+  background-color: var(--navbar-active-pill);
 }
 
 .scroll-menu li:focus-visible {
@@ -471,11 +472,15 @@ async function handleLogout(): Promise<void> {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 0 4px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  white-space: nowrap;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   transition:
     text-shadow 0.3s ease,
-    color 0.3s ease;
+    color 0.3s ease,
+    background-color 0.2s ease;
 }
 
 .toolbar-content.not-top .scroll-menu li .my-menu {
@@ -489,6 +494,10 @@ async function handleLogout(): Promise<void> {
 
 .toolbar-content.not-top .scroll-menu li .my-menu span {
   color: var(--navbar-text);
+}
+
+.toolbar-content.not-top .scroll-menu li.nav-active .my-menu span {
+  color: var(--navbar-text-hover);
 }
 
 .user-center {

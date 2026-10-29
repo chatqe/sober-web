@@ -1,5 +1,8 @@
 <template>
   <div class="article-detail-page">
+    <!-- 整页封面主色染色层（全宽模糊封面 + 向下淡出，CSS 背景不受跨域 canvas 污染限制） -->
+    <div v-if="!$common.isEmpty(article)" class="ad-page-tint" aria-hidden="true"
+         :style="{ backgroundImage: 'url(' + coverSrc + ')' }"></div>
     <div v-if="!$common.isEmpty(article)" class="ad-container my-animation-slide-top">
       <!-- 左侧正文 -->
       <main class="ad-main">
@@ -9,16 +12,18 @@
           <span>返回</span>
         </div>
 
-        <!-- 封面 -->
-        <el-image class="ad-cover"
-                  v-once
-                  lazy
-                  :src="!$common.isEmpty(article.articleCover)?article.articleCover:$constant.random_image+new Date()+Math.floor(Math.random()*10)"
-                  fit="cover">
-          <template #error>
-            <div class="ad-cover-fallback"></div>
-          </template>
-        </el-image>
+        <!-- 封面（含模糊背景光晕层） -->
+        <div class="ad-cover-wrap">
+          <div class="ad-cover-backdrop" :style="{ backgroundImage: 'url(' + coverSrc + ')' }" aria-hidden="true"></div>
+          <el-image class="ad-cover"
+                    lazy
+                    :src="coverSrc"
+                    fit="cover">
+            <template #error>
+              <div class="ad-cover-fallback"></div>
+            </template>
+          </el-image>
+        </div>
 
         <!-- 元信息行 -->
         <div class="ad-meta">
@@ -255,6 +260,8 @@ const copyrightDialogVisible = ref<boolean>(false)
 const showPasswordDialog = ref<boolean>(false)
 const password = ref<string>("")
 const tips = ref<string>("")
+// 封面地址（在 getArticle 里按文章稳定求值一次，供封面与背景光晕层共用）
+const coverSrc = ref<string>("")
 
 // 字号切换
 type FontKey = 's' | 'm' | 'l' | 'xl'
@@ -452,6 +459,11 @@ const getArticle = async (passwordVal?: string): Promise<void> => {
     if (!$common.isEmpty(res)) {
       article.value = res
 
+      // 封面地址稳定求值一次，供封面与背景光晕层共用
+      coverSrc.value = !$common.isEmpty(article.value.articleCover)
+        ? article.value.articleCover
+        : `${$constant.random_image}${Date.now()}${Math.floor(Math.random() * 10)}`
+
       // 使用md-editor-v3渲染文章内容（仅预览模式）
       articleContentHtml.value = article.value.articleContent
 
@@ -596,22 +608,46 @@ const pwdCloseBtn = () => {
 
 <style scoped>
 .article-detail-page {
+  position: relative;
   background: var(--background);
   min-height: 60vh;
 }
 
+/* 整页封面染色层：模糊放大的封面铺满顶部、向下淡出，营造 ragnote 式氛围底色 */
+.ad-page-tint {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 92vh;
+  background-size: 130%;
+  background-position: center top;
+  background-repeat: no-repeat;
+  filter: blur(60px) saturate(1.3);
+  opacity: var(--cover-tint-opacity, 0.28);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 40%, rgba(0, 0, 0, 0) 88%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 40%, rgba(0, 0, 0, 0) 88%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* 定宽居中阅读列 + 右侧栏：正文列宽度固定、不随视口伸缩（对齐 ragnote 布局几何） */
 .ad-container {
-  max-width: 1200px;
+  position: relative;
+  z-index: 1;
+  max-width: none;
   margin: 0 auto;
-  padding: 24px 20px 60px;
+  padding: 24px 20px 100px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: 820px 280px;
+  justify-content: center;
   gap: 28px;
   align-items: start;
 }
 
 .ad-main {
   min-width: 0;
+  padding: 0 28px;
 }
 
 /* 返回 */
@@ -620,11 +656,11 @@ const pwdCloseBtn = () => {
   align-items: center;
   gap: 4px;
   font-size: 14px;
-  color: var(--greyFont);
+  color: var(--articleGreyFontColor);
   cursor: pointer;
   padding: 6px 12px;
   border-radius: 8px;
-  background: var(--card-bg, rgba(0, 0, 0, 0.03));
+  background: var(--favoriteBg);
   margin-bottom: 16px;
   transition: all 0.25s;
   user-select: none;
@@ -636,12 +672,35 @@ const pwdCloseBtn = () => {
 }
 
 /* 封面 */
+.ad-cover-wrap {
+  position: relative;
+}
+
+/* 封面下叠一层模糊放大的同图，形成氛围光晕 */
+.ad-cover-backdrop {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 14px;
+  height: 100%;
+  background-size: cover;
+  background-position: center;
+  filter: blur(34px) saturate(1.25);
+  opacity: 0.5;
+  border-radius: 24px;
+  transform: scale(1.05);
+  z-index: 0;
+  pointer-events: none;
+}
+
 .ad-cover {
+  position: relative;
+  z-index: 1;
   width: 100%;
-  height: 320px;
+  height: 340px;
   border-radius: 14px;
   overflow: hidden;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.16);
 }
 
 .ad-cover-fallback {
@@ -658,7 +717,7 @@ const pwdCloseBtn = () => {
   gap: 8px;
   margin-top: 18px;
   font-size: 13px;
-  color: var(--greyFont);
+  color: var(--articleGreyFontColor);
   user-select: none;
 }
 
@@ -669,7 +728,7 @@ const pwdCloseBtn = () => {
 }
 
 .ad-meta-sep {
-  color: var(--maxGreyFont, #bbb);
+  color: var(--articleGreyFontColor);
 }
 
 .ad-meta-cat {
@@ -687,18 +746,18 @@ const pwdCloseBtn = () => {
   line-height: 1.35;
   font-weight: 700;
   margin: 12px 0 14px;
-  color: var(--black);
+  color: var(--articleFontColor);
 }
 
 /* 摘要 */
 .ad-summary {
   font-size: 15px;
   line-height: 1.8;
-  color: var(--greyFont);
+  color: var(--articleGreyFontColor);
   font-style: italic;
   padding: 12px 16px;
   border-left: 3px solid var(--theme, #409eff);
-  background: var(--card-bg, rgba(0, 0, 0, 0.02));
+  background: var(--favoriteBg);
   border-radius: 0 8px 8px 0;
   margin: 0 0 16px;
 }
@@ -710,10 +769,10 @@ const pwdCloseBtn = () => {
   align-items: center;
   gap: 16px;
   padding: 6px 0 18px;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  border-bottom: 1px solid var(--borderColor);
   margin-bottom: 24px;
   font-size: 13px;
-  color: var(--greyFont);
+  color: var(--articleGreyFontColor);
   user-select: none;
 }
 
@@ -739,7 +798,7 @@ const pwdCloseBtn = () => {
   gap: 2px;
   padding: 2px;
   border-radius: 8px;
-  background: rgba(0, 0, 0, 0.05);
+  background: var(--favoriteBg);
 }
 
 .ad-font-opt {
@@ -747,13 +806,13 @@ const pwdCloseBtn = () => {
   border-radius: 6px;
   font-size: 12px;
   cursor: pointer;
-  color: var(--greyFont);
+  color: var(--articleGreyFontColor);
   transition: all 0.2s;
 }
 
 .ad-font-opt.is-active {
   background: var(--white, #fff);
-  color: var(--black);
+  color: #1f1f1f;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
@@ -783,7 +842,7 @@ const pwdCloseBtn = () => {
 .ad-subscribe-icon {
   font-size: 30px;
   cursor: pointer;
-  color: var(--greyFont);
+  color: var(--articleGreyFontColor);
   transition: all 0.4s;
 }
 
@@ -797,7 +856,7 @@ const pwdCloseBtn = () => {
 
 .ad-subscribe-text {
   font-size: 14px;
-  color: var(--greyFont);
+  color: var(--articleGreyFontColor);
   cursor: pointer;
 }
 
@@ -808,22 +867,22 @@ const pwdCloseBtn = () => {
   align-items: flex-start;
   gap: 16px;
   padding: 18px 20px;
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  border: 1px solid var(--borderColor);
   border-radius: 12px;
-  background: var(--card-bg, rgba(0, 0, 0, 0.015));
+  background: var(--favoriteBg);
   margin: 8px 0 28px;
 }
 
 .ad-copy-title {
   font-size: 16px;
   font-weight: 600;
-  color: var(--black);
+  color: var(--articleFontColor);
   margin-bottom: 6px;
 }
 
 .ad-copy-url {
   font-size: 12px;
-  color: var(--maxGreyFont, #999);
+  color: var(--articleGreyFontColor);
   word-break: break-all;
   margin-bottom: 12px;
 }
@@ -837,14 +896,14 @@ const pwdCloseBtn = () => {
 .ad-copy-k {
   display: block;
   font-size: 12px;
-  color: var(--greyFont);
+  color: var(--articleGreyFontColor);
   margin-bottom: 2px;
 }
 
 .ad-copy-v {
   display: block;
   font-size: 14px;
-  color: var(--black);
+  color: var(--articleFontColor);
 }
 
 .ad-copy-link {
@@ -857,7 +916,7 @@ const pwdCloseBtn = () => {
   display: flex;
   gap: 12px;
   font-size: 20px;
-  color: var(--greyFont);
+  color: var(--articleGreyFontColor);
 }
 
 .ad-copy-actions .el-icon {
@@ -881,7 +940,7 @@ const pwdCloseBtn = () => {
   flex: 1;
   min-width: 0;
   padding: 14px 16px;
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  border: 1px solid var(--borderColor);
   border-radius: 10px;
   cursor: pointer;
   transition: all 0.25s;
@@ -906,12 +965,12 @@ const pwdCloseBtn = () => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--greyFont);
+  color: var(--articleGreyFontColor);
 }
 
 .ad-pn-title {
   font-size: 14px;
-  color: var(--black);
+  color: var(--articleFontColor);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -929,18 +988,20 @@ const pwdCloseBtn = () => {
 /* 右侧栏 */
 .ad-aside {
   position: sticky;
-  top: 80px;
+  top: 96px;
   align-self: start;
   display: flex;
   flex-direction: column;
   gap: 18px;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
 }
 
 .ad-card {
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  border: 1px solid var(--borderColor);
   border-radius: 12px;
   padding: 16px;
-  background: var(--card-bg, #fff);
+  background: var(--favoriteBg);
 }
 
 .ad-card-head {
@@ -949,7 +1010,7 @@ const pwdCloseBtn = () => {
   gap: 6px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--black);
+  color: var(--articleFontColor);
   margin-bottom: 12px;
 }
 
@@ -977,7 +1038,7 @@ const pwdCloseBtn = () => {
 .ad-related-fallback {
   width: 100%;
   height: 100%;
-  background: rgba(0, 0, 0, 0.06);
+  background: rgba(128, 128, 128, 0.22);
 }
 
 .ad-related-info {
@@ -986,7 +1047,7 @@ const pwdCloseBtn = () => {
 
 .ad-related-title {
   font-size: 13px;
-  color: var(--black);
+  color: var(--articleFontColor);
   line-height: 1.4;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -996,7 +1057,7 @@ const pwdCloseBtn = () => {
 
 .ad-related-meta {
   font-size: 12px;
-  color: var(--greyFont);
+  color: var(--articleGreyFontColor);
   margin-top: 4px;
 }
 
@@ -1018,14 +1079,23 @@ const pwdCloseBtn = () => {
   font-size: 16px;
 }
 
-/* 响应式 */
-@media screen and (max-width: 960px) {
+/* 响应式：≤1180px 收起为单列，侧栏堆叠到正文下方 */
+@media screen and (max-width: 1180px) {
   .ad-container {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .ad-aside {
     position: static;
+    max-height: none;
+    overflow: visible;
+    margin-top: 8px;
+  }
+}
+
+@media screen and (max-width: 960px) {
+  .ad-main {
+    padding: 0 8px;
   }
 
   .ad-title {
