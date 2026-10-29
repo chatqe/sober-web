@@ -297,40 +297,93 @@ body {
     height: 100px !important;
 }
 
-/* 导航栏 */
-.toolbarDrawer {
-    position: relative;
-    /*侧边导航栏背景*/
-    background: var(--toolbar) center center / cover no-repeat;
-    letter-spacing: 3px;
+/* ═══ 移动端抽屉导航（el-drawer 会 teleport 到 body，样式必须写在全局，FrontLayout 的 scoped 样式无法命中）═══
+   半透明磨砂深色底：窄屏下页面背景可透出，文字始终为浅色，不再依赖 bg 图 + ::before 遮罩补丁 */
+.toolbarDrawer.el-drawer {
+    background-color: rgba(22, 26, 33, 0.72);
+    background-image: none;
+    color: var(--white);
+    letter-spacing: 1px;
+    -webkit-backdrop-filter: blur(16px) saturate(1.2);
+    backdrop-filter: blur(16px) saturate(1.2);
+}
+
+/* 旧实现的整图遮罩层不再需要 */
+.toolbarDrawer::before {
+    display: none;
 }
 
 .toolbarDrawer .el-drawer__header {
-    font-size: 22px;
+    margin-bottom: 0;
+    padding: 20px 20px 14px;
+    font-size: 18px;
+    font-weight: 600;
     color: var(--white);
     text-align: center;
-    position: relative;
 }
 
-.toolbarDrawer::before {
-    position: absolute;
-    width: 100%;
-    height: 100%;
-    background-color: var(--maxMask);
-    content: "";
+.toolbarDrawer .el-drawer__body {
+    padding: 4px 12px 20px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
 }
 
 .small-menu {
     color: var(--white);
-    font-size: 20px;
+    font-size: 16px;
     user-select: none;
     position: relative;
+    padding-left: 0;
 }
 
 .small-menu > li {
     list-style: none;
-    line-height: 40px;
     cursor: pointer;
+    padding: 3px 0;
+}
+
+/* 一级菜单项：图标 + 文本行内排布，圆角 hover 反馈（主流移动端抽屉样式） */
+.small-menu > li > div:first-child {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 0 14px;
+    line-height: 1.4;
+    border-radius: 12px;
+    transition: background-color 0.2s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.small-menu > li > div:first-child:hover,
+.small-menu > li > div:first-child:active {
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+/* 子菜单（分类/百宝箱）：缩进列表，不再用 :after 伪元素画短线（旧定位在滚动下错位） */
+.sortMenu {
+    margin-left: 24px;
+    font-size: 14px;
+    color: rgba(255, 255, 255, 0.78);
+    line-height: 40px;
+    padding: 0 14px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.sortMenu:hover,
+.sortMenu:active {
+    color: var(--white);
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+/* 无障碍降级：系统减弱动效时关闭抽屉内过渡 */
+@media (prefers-reduced-motion: reduce) {
+    .small-menu > li > div:first-child,
+    .sortMenu {
+        transition: none;
+    }
 }
 
 .el-tooltip__popper.is-light {
