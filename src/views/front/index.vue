@@ -330,8 +330,11 @@ onMounted(() => {
 
 .background-image-index {
   width: 100vw;
-  height: 45vh;
+  /* 覆盖布局预留的 60px 导航区，避免顶部漏出未遮罩的兜底背景 */
+  height: calc(45vh + 60px);
   position: fixed;
+  top: 0;
+  left: 0;
   z-index: -1;
 }
 
@@ -366,9 +369,10 @@ onMounted(() => {
 .background-image-index-error {
   background: var(--gradualBackground);
   background-size: cover;
-  width: 100vw;
-  height: 45vh;
-  position: fixed;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
   z-index: -1;
 }
 
