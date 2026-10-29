@@ -113,7 +113,7 @@
           <div class="card-content shadow-box-mini" @click="changeCard(1)">
             <div>
               <el-avatar :size="100"
-                         :src="$constant.loveWeiYan">
+                         :src="$constant.loveMoment">
               </el-avatar>
             </div>
             <div class="card-right">
@@ -469,7 +469,7 @@ const love = reactive({
   timing: ""
 })
 
-const weiYanPagination = reactive({
+const momentPagination = reactive({
   current: 1,
   size: 10,
   total: 0,

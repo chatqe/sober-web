@@ -1,5 +1,5 @@
 /**
- * 微言模块
+ * 动态模块
  *
  * @author Joy
  * @since 2026-01-03 17:15
@@ -7,43 +7,43 @@
 
 import request from '@/utils/request';
 import type {
-  WeiYanListParams,
-  WeiYanListResponse,
-  WeiYanBase,
-  WeiYanDetail,
-  WeiYanDeleteParams
+  MomentListParams,
+  MomentListResponse,
+  MomentBase,
+  MomentDetail,
+  MomentDeleteParams
 } from '../types';
 
 
 // ── 旧版 API（兼容）──────────────────────────────────────────────
 
-// 获取微言列表（旧版，保留兼容）
-export const listWeiYan = async (pagination: WeiYanListParams): Promise<WeiYanListResponse> => {
-    const res = await request.post<WeiYanListResponse>('/moment/list', pagination, { authScope: 'anonymous' });
+// 获取动态列表（旧版，保留兼容）
+export const listMoments = async (pagination: MomentListParams): Promise<MomentListResponse> => {
+    const res = await request.post<MomentListResponse>('/moment/list', pagination, { authScope: 'anonymous' });
     return res.data;
 };
 
-// 保存微言（旧版）
-export const saveWeiYan = async (weiYan: WeiYanBase): Promise<WeiYanDetail> => {
-    const res = await request.post<WeiYanDetail>('/moment/save', weiYan, { authScope: 'web' });
+// 保存动态（旧版）
+export const saveMoment = async (moment: MomentBase): Promise<MomentDetail> => {
+    const res = await request.post<MomentDetail>('/moment/save', moment, { authScope: 'web' });
     return res.data;
 };
 
-// 删除微言（旧版）
-export const deleteWeiYan = async (id: string): Promise<boolean> => {
+// 删除动态（旧版）
+export const delMoment = async (id: string): Promise<boolean> => {
     const res = await request.get<boolean>('/moment/del', {id}, { authScope: 'web' });
     return res.data;
 };
 
-// 获取微言新闻列表（旧版）
-export const listNews = async (pagination: WeiYanListParams): Promise<WeiYanListResponse> => {
-    const res = await request.post<WeiYanListResponse>('/moment/listNews', pagination, { authScope: 'anonymous' });
+// 获取动态新闻列表（旧版）
+export const listNews = async (pagination: MomentListParams): Promise<MomentListResponse> => {
+    const res = await request.post<MomentListResponse>('/moment/listNews', pagination, { authScope: 'anonymous' });
     return res.data;
 };
 
-// 保存微言新闻（旧版）
-export const saveNews = async (weiYan: WeiYanBase): Promise<WeiYanDetail> => {
-    const res = await request.post<WeiYanDetail>('/moment/saveNews', weiYan, { authScope: 'web' });
+// 保存动态新闻（旧版）
+export const saveNews = async (moment: MomentBase): Promise<MomentDetail> => {
+    const res = await request.post<MomentDetail>('/moment/saveNews', moment, { authScope: 'web' });
     return res.data;
 };
 
@@ -132,6 +132,18 @@ export const getComments = async (id: string) => {
     likeCnt: number;
     createTime: string;
   }>>(`/moment/${id}/comments`, {}, { authScope: 'anonymous' });
+  return res.data;
+};
+
+// 获取点赞该动态的用户列表（用于展示爱心 + 点赞用户名）
+export interface MomentLikeUser {
+  id: string;
+  username: string;
+  avatar: string;
+}
+
+export const getLikeUsers = async (id: string): Promise<MomentLikeUser[]> => {
+  const res = await request.get<MomentLikeUser[]>(`/moment/${id}/likes`, {}, { authScope: 'anonymous' });
   return res.data;
 };
 

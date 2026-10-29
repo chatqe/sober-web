@@ -27,7 +27,7 @@ const COMMENT_TYPE_MAP: Record<string, number> = {
   '文章评论': 1,
   message: 2,
   treehole: 2,
-  weiyan: 2,
+  moment: 2,
   '树洞': 2,
   '树洞留言': 2,
   love: 3,

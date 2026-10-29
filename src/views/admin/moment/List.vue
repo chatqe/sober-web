@@ -111,8 +111,8 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import * as weiYanApi from '@/api/modules/weiYan'
-import type { AdminMomentItem } from '@/api/modules/weiYan'
+import * as momentApi from '@/api/modules/moment'
+import type { AdminMomentItem } from '@/api/modules/moment'
 import { formatDateTime } from '@/utils/time/timeFormat'
 
 const moments = ref<AdminMomentItem[]>([])
@@ -145,7 +145,7 @@ const statusTag = (value?: number) => {
 
 const getMoments = async (): Promise<void> => {
   try {
-    const res = await weiYanApi.adminPageMoments({
+    const res = await momentApi.adminPageMoments({
       pageNum: pagination.current,
       pageSize: pagination.size,
       visibility: filters.visibility,
@@ -212,10 +212,10 @@ const handleSubmit = async (): Promise<void> => {
       hasText: true
     }
     if (form.id) {
-      await weiYanApi.adminUpdateMoment(payload)
+      await momentApi.adminUpdateMoment(payload)
       ElMessage.success('更新成功')
     } else {
-      await weiYanApi.adminSaveMoment(payload)
+      await momentApi.adminSaveMoment(payload)
       ElMessage.success('新增成功')
     }
     dialogVisible.value = false
@@ -235,7 +235,7 @@ const handleDelete = async (row: AdminMomentItem): Promise<void> => {
       type: 'warning',
       center: true
     })
-    await weiYanApi.adminDeleteMoment(row.id)
+    await momentApi.adminDeleteMoment(row.id)
     getMoments()
     ElMessage.success('删除成功！')
   } catch (error: any) {
