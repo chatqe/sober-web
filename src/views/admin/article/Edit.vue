@@ -114,6 +114,9 @@ import ImagePickerDialog from '../../../components/media/ImagePickerDialog.vue'
 import { MdEditor } from 'md-editor-v3'
 import 'md-editor-v3/lib/style.css'
 
+// 组件 name 用于后台 keep-alive 的 include 命中：仅本页跨页签缓存，保留未保存的编辑内容
+defineOptions({ name: 'ArticleEdit' })
+
 // 使用store
 const userStore = useUserStore()
 const auth = useAuthStore()

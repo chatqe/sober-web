@@ -33,6 +33,13 @@
         <el-table-column prop="articleTitle" label="文章标题" min-width="200" align="left" show-overflow-tooltip />
         <el-table-column prop="categoryName" label="分类" align="left" width="100" show-overflow-tooltip />
         <el-table-column prop="tagName" label="标签" align="left" width="100" show-overflow-tooltip />
+        <el-table-column label="是否草稿" align="center" width="90">
+          <template #default="scope">
+            <el-tag :type="scope.row.publishStatus === 0 ? 'info' : 'success'" disable-transitions size="small">
+              {{ scope.row.publishStatus === 0 ? '草稿' : '已发布' }}
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column prop="viewCount" label="浏览" width="70" align="center" />
         <el-table-column prop="likeCount" label="点赞" width="70" align="center" />
         <el-table-column prop="commentCount" label="评论" width="70" align="center" />

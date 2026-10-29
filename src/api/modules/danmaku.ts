@@ -8,7 +8,7 @@ const _danmakuApi = getDanmaku()
 
 export const danmakuApi = {
     // 方法名取自 generated/danmaku.ts 实际导出（Orval 重新生成后数字后缀会漂移）
-    list: () => _danmakuApi.list5({ authScope: 'anonymous' }),
+    list: () => _danmakuApi.list6({ authScope: 'anonymous' }),
     latest: () => _danmakuApi.latestDanmaku({ authScope: 'anonymous' }),
     save: (params: import('../../types/modules/danmaku').Danmaku) => _danmakuApi.save2(params, { authScope: 'web' }),
     // 弹幕主键在后端是 Long，经全局约定按字符串传递
