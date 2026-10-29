@@ -245,4 +245,10 @@ router.beforeEach(async (to: RouteLocationNormalized) => {
     return true
 })
 
+// 浏览器标签页标题：后台（含 /verify 登录页）与前台区分
+router.afterEach((to: RouteLocationNormalized) => {
+    const isAdmin = to.path === '/verify' || to.path === '/admin' || to.path.startsWith('/admin/')
+    document.title = isAdmin ? 'SoberUP-Admin' : 'SoberUP-Web'
+})
+
 export default router
