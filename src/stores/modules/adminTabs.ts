@@ -6,6 +6,7 @@ import type { RouteLocationNormalized } from 'vue-router'
 
 export interface RouteTab {
   path: string
+  fullPath: string
   title: string
   name?: string
 }
@@ -16,6 +17,7 @@ const ROUTE_TITLE_MAP: Record<string, string> = {
   '/admin/webEdit': '网站设置',
   '/admin/user/list': '用户管理',
   '/admin/article/list': '文章列表',
+  '/admin/article/draft': '草稿箱',
   '/admin/article/edit': '文章编辑',
   '/admin/category/list': '分类管理',
   '/admin/tag/list': '标签管理',
@@ -55,9 +57,12 @@ export const useAdminTabsStore = defineStore('adminTabs', () => {
     if (!existing) {
       tabs.value.push({
         path: route.path,
+        fullPath: route.fullPath,
         title: getTabTitle(route.path),
         name: route.name as string | undefined,
       })
+    } else {
+      existing.fullPath = route.fullPath
     }
     openPaths.value.add(route.path)
     activePath.value = route.path
@@ -70,12 +75,19 @@ export const useAdminTabsStore = defineStore('adminTabs', () => {
       openPaths.value.add(path)
       tabs.value.push({
         path,
+        fullPath: route.fullPath,
         title: getTabTitle(path),
         name: route.name as string | undefined,
       })
-    } else if (path === homePath.value && !tabs.value.some(t => t.path === path)) {
-      // /admin/main 始终保持在 tabs 中
-      tabs.value.unshift({ path, title: getTabTitle(path) })
+    } else {
+      const existing = tabs.value.find(t => t.path === path)
+      // 同路径页签已存在：记录最近一次的具体地址(含 ?id 等查询参数)，供点击页签时还原到该编辑会话
+      if (existing) {
+        existing.fullPath = route.fullPath
+      } else if (path === homePath.value) {
+        // /admin/main 始终保持在 tabs 中
+        tabs.value.unshift({ path, fullPath: route.fullPath, title: getTabTitle(path) })
+      }
     }
     activePath.value = path
   }
@@ -101,7 +113,7 @@ export const useAdminTabsStore = defineStore('adminTabs', () => {
 
   const closeAll = (): void => {
     const path = homePath.value
-    const home = tabs.value.find(t => t.path === path) || { path, title: getTabTitle(path) }
+    const home = tabs.value.find(t => t.path === path) || { path, fullPath: path, title: getTabTitle(path) }
     tabs.value = [home]
     openPaths.value = new Set([path])
     activePath.value = path

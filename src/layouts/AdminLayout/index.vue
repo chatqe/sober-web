@@ -11,9 +11,11 @@
         ></div>
         <div ref="contentRef" class="content">
           <router-view v-slot="{ Component }">
-            <transition name="content-fade" mode="out-in">
-              <component :is="Component" :key="viewKey" />
-            </transition>
+            <keep-alive :include="keepAliveInclude" :max="15">
+              <transition name="content-fade" mode="out-in">
+                <component :is="Component" :key="viewKey" />
+              </transition>
+            </keep-alive>
           </router-view>
         </div>
       </div>
@@ -36,8 +38,11 @@ const tabStore = useAdminTabsStore()
 const uiStore = useUiStore()
 const contentRef = ref<HTMLElement | null>(null)
 
-// 刷新标识变化时重建当前路由组件，仅影响内容区
-const viewKey = computed(() => `${auth.admin.generation}-${route.path}-${uiStore.contentRefreshKey}`)
+// 仅缓存需要跨页签保留编辑态的页面(按组件 name 匹配)；其余页面保持切换即销毁、每次进入拉取最新数据
+const keepAliveInclude = ['ArticleEdit']
+
+// 刷新标识变化时重建当前路由组件，仅影响内容区；key 含 fullPath 以区分同一编辑器下的不同文章编辑会话
+const viewKey = computed(() => `${auth.admin.generation}-${route.fullPath}-${uiStore.contentRefreshKey}`)
 
 // 刷新或切换页面后回到内容区顶部
 watch(viewKey, async () => {

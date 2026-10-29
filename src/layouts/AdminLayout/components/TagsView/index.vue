@@ -5,7 +5,7 @@
         v-for="tab in tabs"
         :key="tab.path"
         :class="['tab-item', { active: tab.path === activePath }]"
-        @click="handleClick(tab.path)"
+        @click="handleClick(tab)"
       >
         <span class="tab-title">{{ tab.title }}</span>
         <el-icon
@@ -54,15 +54,17 @@ const scrollToTab = (path: string): void => {
   }
 }
 
-const handleClick = (path: string): void => {
-  router.push(path)
+const handleClick = (tab: RouteTab): void => {
+  // 优先用页签记住的 fullPath(含 ?id 等)，切回时还原到同一个 keep-alive 编辑会话
+  router.push(tab.fullPath || tab.path)
 }
 
 const handleClose = (path: string): void => {
   store.closeTab(path)
   const remaining = store.tabs
   if (remaining.length > 0) {
-    router.push(remaining[remaining.length - 1].path)
+    const last = remaining[remaining.length - 1]
+    router.push(last.fullPath || last.path)
   }
 }
 
@@ -70,7 +72,7 @@ const handleMoreCommand = (cmd: string): void => {
   if (cmd === 'closeOthers') {
     const cur = store.tabs.find(t => t.path === activePath.value)
     if (cur) store.closeOthers(cur.path)
-    router.push(cur?.path || store.homePath)
+    router.push(cur?.fullPath || cur?.path || store.homePath)
   } else {
     store.closeAll()
     router.push(store.homePath)

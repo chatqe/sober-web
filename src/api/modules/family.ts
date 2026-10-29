@@ -41,7 +41,7 @@ const isLogin = (scope: SessionScope): boolean => {
  * @param {number} size - 返回条数
  */
 export async function listRandomFamily(size: number = MAX_PAGE_SIZE): Promise<FamilyBase[]> {
-  const list = await publicFamilyApi.list7({size}, { authScope: 'anonymous' });
+  const list = await publicFamilyApi.list8({size}, { authScope: 'anonymous' });
   return list || [];
 }
 
