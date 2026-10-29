@@ -99,7 +99,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, watch, computed } from 'vue'
+import { ref, reactive, onMounted, onActivated, watch, computed, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Document } from '@element-plus/icons-vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -133,7 +133,9 @@ const id = computed(() => route.query.id)
 // 响应式数据
 const md = ref(null)
 const ruleForm = ref(null)
-const article = reactive({
+// 默认表单工厂：新增/重置时基于它回填（含 id:null，避免沿用上次编辑残留的 id）
+const defaultArticle = () => ({
+  id: null,
   articleTitle: "",
   articleContent: "",
   commentStatus: true,
@@ -147,6 +149,9 @@ const article = reactive({
   categoryId: null,
   tagId: null
 })
+const article = reactive(defaultArticle())
+// 回显文章期间置为 true，避免 categoryId 监听器误清空刚回填的 tagId
+let loadingArticle = false
 const sorts = ref([])
 const labels = ref([])
 const labelsTemp = ref([])
@@ -179,11 +184,14 @@ const rules = {
 
 // 监听分类ID变化（options 与文章详情的 ID 均为字符串，直接严格相等比较）
 watch(() => article.categoryId, (newVal, oldVal) => {
-  if (oldVal !== null) {
+  // 回显文章时跳过 tagId 重置：否则加载新文章会因 categoryId 变化把刚回填的 tagId 清空
+  if (!loadingArticle && oldVal !== null) {
     article.tagId = null;
   }
   if (newVal && labels.value.length > 0) {
     labelsTemp.value = labels.value.filter(l => l.categoryId === newVal);
+  } else if (!newVal) {
+    labelsTemp.value = labels.value;
   }
 }, { immediate: false })
 
@@ -211,17 +219,16 @@ const applyCoverPick = (file, url) => {
   article.articleCover = url;
 };
 
-// 获取分类和标签
+// 获取分类和标签（仅加载选项；文章回显统一交给 loadForRoute 编排，保证选项先于文章就绪）
+const optionsLoaded = ref(false)
 const getSortAndLabel = async () => {
   try {
     const res = await categoryApi.getSortAndLabel()
     if (res && Object.keys(res).length > 0) {
       sorts.value = res.sorts;
       labels.value = res.labels;
-      if (id.value) {
-        getArticle();
-      }
     }
+    optionsLoaded.value = true
   } catch (error) {
     ElMessage({
       message: error.message || '获取分类标签失败',
@@ -232,6 +239,7 @@ const getSortAndLabel = async () => {
 
 // 获取文章详情（走后台专用接口，可加载未发布草稿）
 const getArticle = async () => {
+  loadingArticle = true
   try {
     // getAdminArticleById 已经返回剥壳后的文章对象，不能再取 res.data
     const res = await articleApi.getAdminArticleById(id.value)
@@ -243,6 +251,9 @@ const getArticle = async () => {
       message: error.message || '获取文章失败',
       type: "error"
     });
+  } finally {
+    await nextTick()
+    loadingArticle = false
   }
 }
 
@@ -359,13 +370,38 @@ const updateArticle = async (value) => {
   }
 }
 
-// 组件挂载时获取数据
-onMounted(() => {
-  // 从草稿箱“新建草稿”进入（无 id 且 draft=1）：默认发布态为草稿
-  if (!id.value && route.query.draft === '1') {
-    article.publishStatus = 0
+// 进入/切换到编辑页时按当前 id 拉取最新数据。
+// 本页被 keep-alive 缓存，onMounted 只在首次执行；重复编辑同一篇文章时必须靠 onActivated 重新回显，
+// 否则会沿用上一次缓存实例的表单状态（可能已过期或未保存）。
+const loadForRoute = async () => {
+  if (!optionsLoaded.value) {
+    await getSortAndLabel()
   }
-  getSortAndLabel();
+  if (id.value) {
+    await getArticle()
+  } else {
+    // 新增：恢复默认表单，避免沿用上一次编辑的残留
+    Object.assign(article, defaultArticle())
+    // 从草稿箱“新建草稿”进入（无 id 且 draft=1）：默认发布态为草稿
+    if (route.query.draft === '1') {
+      article.publishStatus = 0
+    }
+  }
+}
+
+let mountedJustRan = false
+onMounted(() => {
+  mountedJustRan = true
+  loadForRoute()
+})
+
+// 首次激活紧随 onMounted，跳过重复加载；之后每次进入编辑页都重新按当前 id 回显
+onActivated(() => {
+  if (mountedJustRan) {
+    mountedJustRan = false
+    return
+  }
+  loadForRoute()
 })
 </script>
 
