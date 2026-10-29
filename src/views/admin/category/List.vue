@@ -101,6 +101,16 @@
           </template>
         </el-table-column>
 
+        <el-table-column label="首页" width="80" align="center">
+          <template #default="scope">
+            <el-switch
+              size="small"
+              :model-value="scope.row.homeShow === 1"
+              @change="(val: any) => changeHomeShow(scope.row, val === true || val === 1)"
+            />
+          </template>
+        </el-table-column>
+
         <el-table-column label="操作" width="100" align="center" fixed="right">
           <template #default="scope">
             <TableActions :items="[
@@ -355,6 +365,20 @@ const changeSortEnabled = async (item: SortItem, nextEnabled: boolean) => {
       status: nextEnabled ? 1 : 0,
     })
     ElMessage.success(nextEnabled ? '已启用！' : '已停用！')
+    getSortInfo()
+  } catch (error: any) { ElMessage.error(error.message) }
+}
+
+// 首页展示开关：只切换 homeShow，不影响导航栏/下拉/文章列表/分类页。
+// 与启用/展示开关同为单向绑定，新值由事件参数传入；不传 isShow/status，非空更新策略下不会覆盖它们
+const changeHomeShow = async (item: SortItem, nextHome: boolean) => {
+  if (!item.id) return
+  try {
+    await adminApi.updateCategory(item.id, {
+      id: item.id, name: item.name, desc: item.desc,
+      type: item.type, sort: item.sort, homeShow: nextHome ? 1 : 0,
+    })
+    ElMessage.success(nextHome ? '已设为首页展示！' : '已移出首页展示！')
     getSortInfo()
   } catch (error: any) { ElMessage.error(error.message) }
 }
