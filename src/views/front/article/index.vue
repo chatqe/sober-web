@@ -100,20 +100,6 @@
             <span>&nbsp;{{ article.likeCount }}</span>
           </div>
         </div>
-
-        <div class="article-info-news"
-             @click="momentDialogVisible = true"
-             v-if="!$common.isEmpty(currentUser) && currentUser.id === article.userId">
-          <svg width="30" height="30" viewBox="0 0 1024 1024">
-            <path d="M0 0h1024v1024H0V0z" fill="#202425" opacity=".01"></path>
-            <path
-              d="M989.866667 512c0 263.918933-213.947733 477.866667-477.866667 477.866667S34.133333 775.918933 34.133333 512 248.081067 34.133333 512 34.133333s477.866667 213.947733 477.866667 477.866667z"
-              fill="#FF7744"></path>
-            <path
-              d="M512 221.866667A51.2 51.2 0 0 1 563.2 273.066667v187.733333H750.933333a51.2 51.2 0 0 1 0 102.4h-187.733333V750.933333a51.2 51.2 0 0 1-102.4 0v-187.733333H273.066667a51.2 51.2 0 0 1 0-102.4h187.733333V273.066667A51.2 51.2 0 0 1 512 221.866667z"
-              fill="#FFFFFF"></path>
-          </svg>
-        </div>
       </div>
       <!-- 文章 -->
       <div style="background: var(--background);">
@@ -122,17 +108,6 @@
             <videoPlayer :url="{src: $common.decrypt(article.videoUrl)}"
                          :cover="!$common.isEmpty(article.articleCover)?article.articleCover:$constant.random_image+new Date()+Math.floor(Math.random()*10)">
             </videoPlayer>
-          </div>
-
-          <!-- 最新进展 -->
-          <div v-if="!$common.isEmpty(treeHoleList)" class="process-wrap">
-            <el-collapse accordion :model-value="'1'">
-              <el-collapse-item title="最新进展" name="1">
-                <process :treeHoleList="treeHoleList" @deleteTreeHole="deleteTreeHole"></process>
-              </el-collapse-item>
-            </el-collapse>
-
-            <hr>
           </div>
 
           <!-- 文章内容 -->
@@ -192,10 +167,6 @@
         <div ref="tocElementRef" class="toc"></div>
       </div>
 
-      <div style="background: var(--background)">
-        <myFooter></myFooter>
-      </div>
-
       <div ref="tocButtonRef" @click="clickTocButton()" :style="{bottom: tocButtonBottom}">
     <i class="fa fa-align-justify" aria-hidden="true"></i>
   </div>
@@ -251,28 +222,6 @@
         </div>
       </el-dialog>
 
-      <el-dialog title="最新进展"
-                 v-model="momentDialogVisible"
-                 width="40%"
-                 :append-to-body="true"
-                 :close-on-click-modal="false"
-                 destroy-on-close
-                 center>
-        <div>
-          <div class="myCenter" style="margin-bottom: 20px">
-            <el-date-picker
-              v-model="newsTime"
-              value-format="yyyy-MM-dd HH:mm:ss"
-              type="datetime"
-              align="center"
-              placeholder="选择日期时间">
-            </el-date-picker>
-          </div>
-          <commentBox :disableGraffiti="true"
-                      @submitComment="submitMoment">
-          </commentBox>
-        </div>
-      </el-dialog>
     </div>
 
     <!-- 微信 -->
@@ -317,18 +266,15 @@ import { MdEditor } from 'md-editor-v3'
 import { behaviorApi } from '@/api/modules'
 
 // 导入API模块
-import { articleApi, userApi, momentApi } from '@/api/index.js'
+import { articleApi, userApi } from '@/api/index.js'
 
 // 导入组件
-const myFooter = defineAsyncComponent(() => import('../../../components/business/MyFooter.vue'))
 const comment = defineAsyncComponent(() => import('../../../components/business/comment/CommentList.vue'))
-const process = defineAsyncComponent(() => import('../../../components/business/message/Process.vue'))
-const commentBox = defineAsyncComponent(() => import('../../../components/business/comment/CommentBox.vue'))
 const proButton = defineAsyncComponent(() => import('../../../components/base/ProButton.vue'))
 const videoPlayer = defineAsyncComponent(() => import('../../../components/media/VideoPlayer.vue'))
 
 // 导入类型
-import type { CommonUtils, AppConstants, Article, Sort, Label, Moment } from '@/types'
+import type { CommonUtils, AppConstants, Article, Sort, Label } from '@/types'
 import type { ArticleDetail } from '@/api/types'
 
 // 获取注入的全局属性
@@ -350,10 +296,7 @@ const id = ref<string>(route.query.id as string)
 const subscribe = ref<boolean>(false)
 const article = ref<ArticleDetail | null>(null)
 const articleContentHtml = ref<string>("")
-const treeHoleList = ref<Moment[]>([])
-const momentDialogVisible = ref<boolean>(false)
 const copyrightDialogVisible = ref<boolean>(false)
-const newsTime = ref<string>("")
 const showPasswordDialog = ref<boolean>(false)
 const password = ref<string>("")
 const tips = ref<string>("")
@@ -467,97 +410,6 @@ const submitPassword = (): void => {
   password.value = "";
   showPasswordDialog.value = false;
 }
-// 删除树洞消息
-const deleteTreeHole = async (holeId: string): Promise<void> => {
-  if ($common.isEmpty(currentUser.value)) {
-    ElMessage({
-      message: "请先登录！",
-      type: "error"
-    });
-    return;
-  }
-
-  try {
-    await ElMessageBox.confirm(
-      '确认删除该动态吗?', 
-      '删除确认', 
-      {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        center: true
-      }
-    )
-    
-    await momentApi.delMoment(holeId)
-    
-    ElMessage({
-      type: 'success',
-      message: '删除成功!'
-    });
-    
-    getNews();
-  } catch (error: any) {
-    if (error.name !== 'CanceledError') {
-      ElMessage({
-        message: error.message || '操作失败',
-        type: "error"
-      });
-    } else {
-      ElMessage({
-        type: 'info',
-        message: '已取消删除!'
-      });
-    }
-  }
-}
-// 提交动态
-const submitMoment = async (content: string): Promise<void> => {
-  let moment: Moment = {
-    content: content,
-    createTime: newsTime.value,
-    source: article.value?.id ?? ''
-  }
-
-  try {
-    await momentApi.saveMoment(moment)
-
-    momentDialogVisible.value = false;
-    newsTime.value = "";
-    getNews();
-  } catch (error: any) {
-    ElMessage({
-      message: error.message || '操作失败',
-      type: "error"
-    });
-  }
-}
-// 获取树洞消息列表
-const getNews = async (): Promise<void> => {
-  try {
-    const res = await momentApi.listMoments({
-      current: 1,
-      size: 9999,
-      source: article.value?.id ?? ''
-    })
-    
-    if (!res) {
-      return;
-    }
-
-    res.list.forEach(c => {
-      c.content = c.content.replace(/\n{2,}/g, '<div style="height: 12px"></div>');
-      c.content = c.content.replace(/\n/g, '<br/>');
-      c.content = $common.faceReg(c.content);
-      c.content = $common.pictureReg(c.content);
-    });
-    treeHoleList.value = res.list;
-  } catch (error: any) {
-    ElMessage({
-      message: error.message || '获取消息失败',
-      type: "error"
-    });
-  }
-}
 // 监听页面滚动
 const onScrollPage = (): void => {
   scrollTop.value = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop
@@ -613,9 +465,6 @@ const getArticle = async (passwordVal?: string): Promise<void> => {
         // 检查是否点赞的实现
       };
       checkHasLike();
-      
-      // 获取动态消息
-      getNews();
       
       // 使用md-editor-v3渲染文章内容（仅预览模式）
       articleContentHtml.value = article.value.articleContent;
@@ -816,14 +665,6 @@ const pwdCloseBtn = () => {
   color: var(--white);
 }
 
-.article-info-news {
-  position: absolute;
-  bottom: 10px;
-  right: 20%;
-  cursor: pointer;
-  animation: scale 1s ease-in-out infinite;
-}
-
 .article-title {
   font-size: 28px;
   margin-bottom: 15px;
@@ -983,10 +824,6 @@ blockquote {
   .article-info-container {
     left: 20px;
     max-width: 320px;
-  }
-
-  .article-info-news {
-    right: 20px;
   }
 }
 
