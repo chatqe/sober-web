@@ -25,15 +25,21 @@ export const useUiStore = defineStore('ui', () => {
       root.style.setProperty('--articleGreyFontColor', '#D4D4D4')
       root.style.setProperty('--commentContent', '#D4D4D4')
       root.style.setProperty('--favoriteBg', '#1e1e1e')
-      // 导航胶囊暗色变量
-      root.style.setProperty('--navbar-capsule-bg', 'rgba(30, 30, 30, 0.88)')
-      root.style.setProperty('--navbar-capsule-border', 'rgba(255, 255, 255, 0.1)')
-      root.style.setProperty(
-        '--navbar-capsule-shadow',
-        '0 8px 30px rgba(0, 0, 0, 0.3), 0 2px 6px rgba(0, 0, 0, 0.2)',
-      )
+      // 导航胶囊暗色变量（实底近黑 + 内层药丸，对齐 ragnote）
+      root.style.setProperty('--navbar-capsule-bg', '#181818')
+      root.style.setProperty('--navbar-capsule-border', 'rgba(255, 255, 255, 0.06)')
+      root.style.setProperty('--navbar-capsule-shadow', '0 10px 24px rgba(0, 0, 0, 0.45)')
       root.style.setProperty('--navbar-text', '#e4e4e4')
       root.style.setProperty('--navbar-text-hover', '#ffffff')
+      root.style.setProperty('--navbar-hover-pill', 'rgba(255, 255, 255, 0.08)')
+      root.style.setProperty('--navbar-active-pill', 'rgba(255, 255, 255, 0.14)')
+      // 深色下关闭整页封面染色层（对齐 ragnote：暗色不用封面色铺底）
+      root.style.setProperty('--cover-tint-opacity', '0')
+      // 深色下顶部全站渐变带改为低调深色，避免亮粉色压在深色导航上
+      root.style.setProperty(
+        '--gradualBackground',
+        'linear-gradient(to right bottom, #34333a, #2b2b30, #262629, #2a2d31)',
+      )
     } else {
       root.style.setProperty('--background', 'white')
       root.style.setProperty('--fontColor', 'black')
@@ -43,15 +49,21 @@ export const useUiStore = defineStore('ui', () => {
       root.style.setProperty('--articleGreyFontColor', '#616161')
       root.style.setProperty('--commentContent', '#F7F9FE')
       root.style.setProperty('--favoriteBg', '#f7f9fe')
-      // 导航胶囊亮色变量（恢复默认）
-      root.style.setProperty('--navbar-capsule-bg', 'rgba(255, 255, 255, 0.88)')
-      root.style.setProperty('--navbar-capsule-border', 'rgba(255, 255, 255, 0.7)')
-      root.style.setProperty(
-        '--navbar-capsule-shadow',
-        '0 8px 30px rgba(30, 41, 59, 0.08), 0 2px 6px rgba(30, 41, 59, 0.04)',
-      )
+      // 导航胶囊亮色变量（实底纯白 + 内层药丸，对齐 ragnote）
+      root.style.setProperty('--navbar-capsule-bg', '#ffffff')
+      root.style.setProperty('--navbar-capsule-border', 'rgba(0, 0, 0, 0.05)')
+      root.style.setProperty('--navbar-capsule-shadow', '0 10px 24px rgba(15, 23, 42, 0.08)')
       root.style.setProperty('--navbar-text', '#333333')
       root.style.setProperty('--navbar-text-hover', '#000000')
+      root.style.setProperty('--navbar-hover-pill', 'rgba(0, 0, 0, 0.04)')
+      root.style.setProperty('--navbar-active-pill', 'rgba(0, 0, 0, 0.07)')
+      // 浅色下恢复整页封面染色层强度
+      root.style.setProperty('--cover-tint-opacity', '0.28')
+      // 浅色下恢复品牌渐变（与 color.css :root 默认值一致）
+      root.style.setProperty(
+        '--gradualBackground',
+        'linear-gradient(to right bottom, #ee7752, #e73c7e, #23a6d5, #23d5ab)',
+      )
     }
   }
 
