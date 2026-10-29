@@ -122,8 +122,7 @@ const authStore = useAuthStore()
 const isLoggedIn = computed(() => !!userStore.currentUser?.id)
 const isMine = computed(() => !!userStore.currentUser?.id && userStore.currentUser.id === props.moment.userId)
 // 前台只有站长能发布/修改/删除动态，删除按钮按站长身份展示
-const canManage = computed(() => authStore.web.status === 'verified'
-  && authStore.web.session?.user.userType === 0)
+const canManage = computed(() => authStore.webIsBoss)
 
 const defaultAvatar = 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png'
 

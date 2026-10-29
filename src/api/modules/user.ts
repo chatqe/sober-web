@@ -9,6 +9,7 @@ import request from '@/utils/request';
 import { registerSession } from '@/auth/sessionActions';
 import { useAuthStore } from '@/stores/modules/auth';
 import type { SessionScope } from '@/auth/types';
+import type { AdminUserUpdateParams } from '@/api/types/user';
 import type {
   RegisterParams,
   UserListParams,
@@ -24,12 +25,15 @@ import type { ChangeUserAdmireParams } from '@/types/modules/changeUserAdmirePar
 
 // 安全事件只清理发起前已知属于目标用户的会话，不能清掉期间的新登录。
 // userId 是用户主键（后端 Long → 全链路 string），与 session.user.id 直接等值比较，不得转数字
-async function withUserRevocation<T>(userId: string | undefined, send: () => Promise<T>): Promise<T> {
+async function withUserRevocation<T>(userId: string | undefined, send: () => Promise<T>,
+    shouldRevoke: (result: T) => boolean = () => true): Promise<T> {
     const store = useAuthStore();
     const snapshots = (['web', 'admin'] as SessionScope[]).map(scope => store.snapshot(scope))
         .filter(snapshot => userId && store.state(snapshot.scope).session?.user.id === userId);
     const result = await send();
-    for (const snapshot of snapshots) store.clear(snapshot.scope, snapshot);
+    if (shouldRevoke(result)) {
+        for (const snapshot of snapshots) store.clear(snapshot.scope, snapshot);
+    }
     return result;
 }
 
@@ -63,6 +67,26 @@ export const updateUser = async (userData: UserBase): Promise<UserDetail> => {
 export const listUsers = async (params: BaseReqVO): Promise<any> => {
     const res = await request.post<any>('/admin/user/page', params, { authScope: 'admin' });
     return res.data;
+};
+
+// 管理后台：统一编辑，是否吊销会话以后端返回的真实变更结果为准。
+export const updateAdminUser = async (params: AdminUserUpdateParams): Promise<boolean> => {
+    const store = useAuthStore();
+    const snapshots = (['web', 'admin'] as SessionScope[]).map(scope => store.snapshot(scope));
+    const res = await withUserRevocation(params.id, () =>
+        request.post<boolean>('/admin/user/update', params, { authScope: 'admin' }), result => result.data === true);
+    if (!res.data) {
+        for (const snapshot of snapshots) {
+            if (store.matches(snapshot)) store.updateProfile(snapshot.scope, params);
+        }
+    }
+    return res.data;
+};
+
+// 管理后台：逻辑删除用户，清理本地属于该用户的会话。
+export const deleteAdminUser = async (userId: string): Promise<void> => {
+    await withUserRevocation(userId, () =>
+        request.delete(`/admin/user/${encodeURIComponent(userId)}`, {}, { authScope: 'admin' }));
 };
 
 // 管理后台：修改用户类型

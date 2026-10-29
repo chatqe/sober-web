@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, reactive } from 'vue'
 import { ElMessage } from 'element-plus'
-import { SESSION_KEYS, validSession } from '@/auth/types'
+import { SESSION_KEYS, USER_TYPE, validSession } from '@/auth/types'
 import type { AuthSession, SessionProfile, SessionScope, SessionSnapshot } from '@/auth/types'
 
 type Status = 'unknown' | 'loading' | 'verified' | 'anonymous' | 'unavailable'
@@ -23,7 +23,19 @@ export const useAuthStore = defineStore('authorization-v2', () => {
   const adminToken = computed(() => admin.token)
   const webCanManage = computed(() => web.status === 'verified'
     && [0, 1].includes(web.session?.user.userType))
-  const adminIsOwner = computed(() => admin.status === 'verified' && admin.session?.user.userType === 0)
+  const adminIsOwner = computed(() => admin.status === 'verified' && admin.session?.user.userType === USER_TYPE.BOSS)
+  // 前台发布权限只认已验证的 WEB 站长会话，不借用后台登录身份。
+  const webIsBoss = computed(() => web.status === 'verified' && web.session?.user.userType === USER_TYPE.BOSS)
+  const adminEditableUserTypes = computed(() => {
+    if (admin.status !== 'verified') return []
+    if (admin.session?.user.userType === USER_TYPE.BOSS) return Object.values(USER_TYPE)
+    if (admin.session?.user.userType === USER_TYPE.ADMIN) return [USER_TYPE.ADMIN, USER_TYPE.NORMAL]
+    return []
+  })
+  // 同时用于判断可编辑的目标角色和可授予的新角色，不能借用 WEB 身份。
+  function adminCanEditUser(userType: number): boolean {
+    return adminEditableUserTypes.value.some(role => role === userType)
+  }
 
   function snapshot(scope: SessionScope): SessionSnapshot {
     readStorage(scope)
@@ -103,7 +115,8 @@ export const useAuthStore = defineStore('authorization-v2', () => {
     readStorage('admin')
   }
   return {
-    web, admin, state, userToken, adminToken, webCanManage, adminIsOwner,
+    web, admin, state, userToken, adminToken, webCanManage, adminIsOwner, webIsBoss,
+    adminEditableUserTypes, adminCanEditUser,
     snapshot, matches, clear, accept, restore, updateProfile, readStorage, initialize,
   }
 })

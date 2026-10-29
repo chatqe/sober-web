@@ -5,6 +5,33 @@ const mocks = vi.hoisted(() => ({ post: vi.fn(), get: vi.fn() }));
 vi.mock('@/utils/request', () => ({ default: { post: mocks.post, get: mocks.get } }));
 
 import * as fileApi from './file';
+import { fileUrl, thumbUrl } from '@/utils/file/fileFormat';
+import { APP_CONSTANTS } from '@/utils/constant';
+
+describe('头像库文件访问地址', () => {
+  it('历史七牛记录缺少 CDN 时补齐站点访问域名', () => {
+    expect(fileUrl({ storagePath: 'qingsi/avatar/a.webp', thirdPartyName: 3 }))
+      .toBe(`${APP_CONSTANTS.qiniuDownload.replace(/\/+$/, '')}/qingsi/avatar/a.webp`);
+  });
+  it('优先使用记录自身的 CDN 并统一斜杠', () => {
+    expect(fileUrl({ storagePath: '/a.jpg', cdnDomain: 'https://cdn.example.com/', thirdPartyName: 3 }))
+      .toBe('https://cdn.example.com/a.jpg');
+  });
+  it.each(['https://external.example.com/a.jpg', '//external.example.com/a.jpg'])(
+    '完整地址 %s 不重复拼接域名', storagePath => {
+      expect(fileUrl({ storagePath, cdnDomain: 'https://cdn.example.com', thirdPartyName: 3 })).toBe(storagePath);
+    });
+  it('本地或未知存储不套用七牛域名，保留根路径', () => {
+    expect(fileUrl({ storagePath: '/uploads/a.jpg', thirdPartyName: 1 })).toBe('/uploads/a.jpg');
+    expect(fileUrl({ storagePath: 'unknown/a.jpg' })).toBe('unknown/a.jpg');
+    expect(fileUrl({ storagePath: '', thirdPartyName: 3 })).toBe('');
+  });
+  it('七牛缩略图使用完整地址，GIF保持原图', () => {
+    const file = { id: '1', storagePath: 'avatar/a.webp', thirdPartyName: 3, mimeType: 'image/webp' };
+    expect(thumbUrl(file, 112)).toBe(`${fileUrl(file)}?imageView2/2/w/112/q/75`);
+    expect(thumbUrl({ ...file, mimeType: 'image/gif' })).toBe(fileUrl(file));
+  });
+});
 
 const ADMIN = { authScope: 'admin' };
 

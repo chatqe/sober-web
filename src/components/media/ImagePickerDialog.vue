@@ -7,8 +7,7 @@
     append-to-body
     destroy-on-close
     class="image-picker"
-    @update:model-value="emit('update:modelValue', $event)"
-    @open="onOpen">
+    @update:model-value="emit('update:modelValue', $event)">
     <!-- 工具栏：类型筛选 + 关键词搜索 + 上传 + 总数 -->
     <div class="toolbar">
       <el-select v-if="!lockScene" v-model="scene" class="scene-select" placeholder="全部类型" @change="search">
@@ -104,7 +103,7 @@
  * - library：后台媒体库（/file/admin/list，站长专属）
  * - mine：当前登录账号自己上传的图片（/file/my/list，C 端可用）
  */
-import { computed, inject, ref } from 'vue';
+import { computed, inject, onUnmounted, ref, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import type { UploadRequestOptions } from 'element-plus';
 import { Check, Document, Picture, Search, Upload } from '@element-plus/icons-vue';
@@ -183,7 +182,11 @@ const storeType = computed(() => {
   return localStorage.getItem('defaultStoreType') || 'qiniu';
 });
 
+let loadVersion = 0;
+onUnmounted(() => { loadVersion += 1; });
+
 const load = async (): Promise<void> => {
+  const version = ++loadVersion;
   loading.value = true;
   try {
     const params = {
@@ -195,14 +198,17 @@ const load = async (): Promise<void> => {
     const page = props.source === 'mine'
       ? await fileApi.listMyFiles(params)
       : await fileApi.listFiles(params);
+    if (version !== loadVersion || !props.modelValue) return;
     // 选图容器只展示图片：媒体库里可能混有音视频
     list.value = (page.list || []).filter(isImage);
     total.value = page.total || 0;
   } catch {
-    list.value = [];
-    total.value = 0;
+    if (version === loadVersion) {
+      list.value = [];
+      total.value = 0;
+    }
   } finally {
-    loading.value = false;
+    if (version === loadVersion) loading.value = false;
   }
 };
 
@@ -211,13 +217,22 @@ const search = (): void => {
   load();
 };
 
-const onOpen = (): void => {
+// 兼容父组件在已打开状态下条件挂载；不依赖弹窗过渡的 open 事件。
+watch(() => props.modelValue, visible => {
+  if (!visible) {
+    loadVersion += 1;
+    selected.value = null;
+    return;
+  }
   scene.value = props.scene;
   keyword.value = '';
   selected.value = null;
+  list.value = [];
+  total.value = 0;
+  failedThumbs.value = new Set();
   current.value = 1;
-  load();
-};
+  void load();
+}, { immediate: true });
 
 const select = (item: FileItem): void => {
   selected.value = selected.value?.id === item.id ? null : item;

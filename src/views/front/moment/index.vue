@@ -84,6 +84,8 @@
     <el-button
       v-if="isOwner"
       class="moment-publish-btn"
+      aria-label="发布动态"
+      title="发布动态"
       circle
       size="large"
       @click="showPublish = true"
@@ -93,6 +95,7 @@
 
     <!-- 发布弹窗 -->
     <el-dialog
+      v-if="isOwner"
       v-model="showPublish"
       title="发布动态"
       width="520px"
@@ -127,7 +130,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, inject } from 'vue'
+import { ref, reactive, computed, onMounted, inject, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { useAuthStore, useUiStore, useUserStore } from '@/stores'
@@ -142,8 +145,7 @@ const userStore = useUserStore()
 const authStore = useAuthStore()
 const uiStore = useUiStore()
 const $constant = inject('$constant') as any
-const isOwner = computed(() => authStore.web.status === 'verified'
-  && authStore.web.session?.user.userType === 0)
+const isOwner = computed(() => authStore.webIsBoss)
 
 // 头部展示的站长信息，匿名也可见
 const ownerInfo = ref<PortalOwner>({})
@@ -167,6 +169,14 @@ const totalLikes = computed(() =>
 const showPublish = ref(false)
 const publishing = ref(false)
 const publishForm = reactive({ content: '', visibility: 2 })
+
+// 会话失效或站长角色变更时，立即收起发布弹窗并清除草稿。
+watch(isOwner, (allowed) => {
+  if (!allowed) {
+    showPublish.value = false
+    publishForm.content = ''
+  }
+})
 
 function switchTab(tab: 'public' | 'my') {
   activeTab.value = tab
@@ -200,6 +210,11 @@ function handlePageChange(page: number) {
 }
 
 async function handlePublish() {
+  if (!isOwner.value) {
+    showPublish.value = false
+    ElMessage.warning('仅 Boss 可发布动态')
+    return
+  }
   if (!publishForm.content.trim()) {
     ElMessage.warning('请输入内容')
     return

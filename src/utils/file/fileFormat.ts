@@ -23,11 +23,14 @@ export const formatTime = (value?: string): string => formatDateTime(value);
 export const isImageFile = (item: Pick<FileItem, 'mimeType'>): boolean =>
   !!item.mimeType && item.mimeType.startsWith('image/');
 
-/** CDN 前缀 + 存储路径；无前缀时返回相对路径（浏览器不可直接访问） */
-export const fileUrl = (item: Pick<FileItem, 'cdnDomain' | 'storagePath'>): string => {
-  const path = (item.storagePath || '').replace(/^\/+/, '');
-  const base = (item.cdnDomain || '').replace(/\/+$/, '');
-  return base ? `${base}/${path}` : path;
+/** 优先使用完整地址或记录的 CDN；历史七牛记录缺少 CDN 时使用站点七牛访问域名。 */
+export const fileUrl = (item: Pick<FileItem, 'cdnDomain' | 'storagePath' | 'thirdPartyName'>): string => {
+  const rawPath = (item.storagePath || '').trim();
+  if (!rawPath || /^https?:\/\//i.test(rawPath) || rawPath.startsWith('//')) return rawPath;
+  const path = rawPath.replace(/^\/+/, '');
+  const base = (item.cdnDomain?.trim() || (item.thirdPartyName === 3 ? APP_CONSTANTS.qiniuDownload : '') || '')
+    .replace(/\/+$/, '');
+  return base ? `${base}/${path}` : rawPath;
 };
 
 /**

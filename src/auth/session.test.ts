@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import axios, { AxiosError } from 'axios'
 import type { InternalAxiosRequestConfig } from 'axios'
 import { useAuthStore } from '@/stores/modules/auth'
-import { SESSION_KEYS } from './types'
+import { SESSION_KEYS, USER_TYPE, USER_TYPE_LABELS } from './types'
 import type { AuthSession, Role, SessionScope } from './types'
 import { adminHome, canAccessAdmin, safeAdminRedirect } from './navigation'
 import { ensureSession, loginSession, logoutSession } from './sessionActions'
@@ -15,7 +15,8 @@ import { useAdminTabsStore } from '@/stores/modules/adminTabs'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { nextTick } from 'vue'
 import router from '@/router'
-import { updateSecretInfo, changeUserStatus } from '@/api/modules/user'
+import { updateSecretInfo, changeUserStatus, updateAdminUser, deleteAdminUser } from '@/api/modules/user'
+import type { AdminUserUpdateParams } from '@/api/types/user'
 
 vi.mock('@/layouts/AdminLayout/index.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/views/admin/dashboard/index.vue', () => ({ default: { render: () => null } }))
@@ -61,12 +62,46 @@ beforeEach(() => {
 })
 
 describe('独立状态与角色边界', () => {
+  it('角色名称与展示文案保持原有数字编码', () => {
+    expect(USER_TYPE).toEqual({ BOSS: 0, ADMIN: 1, NORMAL: 2 })
+    expect(Object.values(USER_TYPE).map(role => USER_TYPE_LABELS[role]))
+      .toEqual(['Boss', 'Admin', 'Normal'])
+  })
+  it.each(Object.values(USER_TYPE))('仅已验证的 WEB BOSS 可显示动态发布入口：角色 %s', role => {
+    const auth = useAuthStore()
+    auth.accept('web', session('web', '11', role, 'w'))
+    expect(auth.webIsBoss).toBe(role === USER_TYPE.BOSS)
+    auth.clear('web')
+    expect(auth.webIsBoss).toBe(false)
+  })
+  it.each(['unknown', 'loading', 'anonymous', 'unavailable'] as const)(
+    '未验证状态 %s 即使残留 BOSS 资料也不能显示动态发布入口', status => {
+      const auth = useAuthStore()
+      auth.accept('web', session('web', '11', USER_TYPE.BOSS, 'w'))
+      auth.web.status = status
+      expect(auth.webIsBoss).toBe(false)
+    },
+  )
+  it('仅后台 BOSS 登录不能显示前台动态发布入口', () => {
+    const auth = useAuthStore()
+    auth.accept('admin', session('admin', '22', USER_TYPE.BOSS, 'a'))
+    expect(auth.adminIsOwner).toBe(true)
+    expect(auth.webIsBoss).toBe(false)
+  })
+  it('WEB 角色从 BOSS 变为 ADMIN 时立即收回动态发布权限', () => {
+    const auth = useAuthStore()
+    auth.accept('web', session('web', '11', USER_TYPE.BOSS, 'w'))
+    expect(auth.webIsBoss).toBe(true)
+    auth.web.session!.user.userType = USER_TYPE.ADMIN
+    expect(auth.webIsBoss).toBe(false)
+  })
   it('不同账号共存，ADMIN 身份不能显示 WEB 后台入口', () => {
     const auth = both()
     expect(auth.web.session?.user.id).toBe('11')
     expect(auth.admin.session?.user.id).toBe('22')
     expect(auth.webCanManage).toBe(false)
     expect(auth.adminIsOwner).toBe(true)
+    expect(auth.webIsBoss).toBe(false)
     expect(JSON.parse(localStorage.getItem(SESSION_KEYS.web)!)).toEqual({ token: 'w'.repeat(64) })
     auth.clear('admin')
     expect(auth.web.status).toBe('verified')
@@ -275,12 +310,162 @@ describe('安全事件本地撤销', () => {
   })
 })
 
+describe('后台用户编辑权限与会话', () => {
+  const form = (id = '11'): AdminUserUpdateParams => ({
+    id, username: '新用户名', phoneNumber: '', email: '', avatar: '', gender: 0,
+    introduction: '', admire: '', userType: 2, userStatus: 1,
+  })
+  it.each([
+    [0, 0, true], [0, 1, true], [0, 2, true],
+    [1, 0, false], [1, 1, true], [1, 2, true],
+    [2, 0, false], [2, 1, false], [2, 2, false],
+  ])('操作者 %s 编辑目标 %s：%s', (operator, target, allowed) => {
+    const auth = both()
+    // 注入异常残留角色，验证 Normal 即便绕过正常登录也没有编辑权限。
+    auth.admin.session!.user.userType = operator as Role
+    expect(auth.adminCanEditUser(target as number)).toBe(allowed)
+    expect(auth.adminEditableUserTypes.some(role => role === target)).toBe(allowed)
+    expect(auth.adminCanEditUser(-1)).toBe(false)
+  })
+  it.each(['unknown', 'loading', 'anonymous', 'unavailable'] as const)('未验证状态 %s 不能编辑', status => {
+    const auth = both()
+    auth.admin.status = status
+    expect(auth.adminEditableUserTypes).toEqual([])
+    expect(auth.adminCanEditUser(2)).toBe(false)
+  })
+  it('WEB Boss 不能借给后台编辑使用', () => {
+    const auth = useAuthStore()
+    auth.accept('web', session('web', '11', 0, 'w'))
+    expect(auth.adminCanEditUser(2)).toBe(false)
+  })
+  it('编辑使用 ADMIN 会话，ID 与数字码原样传递，支持清空资料', async () => {
+    both()
+    transport.mockImplementationOnce(async config => response(config, false))
+    await updateAdminUser(form('9007199254740993'))
+    const config = transport.mock.calls[0][0]
+    expect(config.url).toBe('/admin/user/update')
+    expect(config.method).toBe('post')
+    expect(config.headers.get('Authorization')).toBe('a'.repeat(64))
+    expect(JSON.parse(config.data)).toEqual(form('9007199254740993'))
+  })
+  it('仅资料更新不清理登录，更新对应用户资料但不从表单改角色', async () => {
+    const auth = both()
+    transport.mockImplementationOnce(async config => response(config, false))
+    await updateAdminUser({ ...form(), userType: 0 })
+    expect(auth.web.status).toBe('verified')
+    expect(auth.web.session!.user.username).toBe('新用户名')
+    expect(auth.web.session!.user.userType).toBe(2)
+    expect(auth.admin.session!.user.username).toBe('adminUser')
+  })
+  it('角色或状态变更仅清理目标账号会话', async () => {
+    const auth = both()
+    transport.mockImplementationOnce(async config => response(config, true))
+    await updateAdminUser(form())
+    expect(auth.web.status).toBe('anonymous')
+    expect(auth.admin.status).toBe('verified')
+  })
+  it.each(['phoneNumber', 'email'] as const)('修改 %s 透传字段并按服务端结果撤销目标双域会话', async field => {
+    const auth = both()
+    auth.accept('admin', session('admin', '11', 1, 'a'))
+    const request = { ...form(), [field]: field === 'phoneNumber' ? '13800138000' : 'user@example.com' }
+    transport.mockImplementationOnce(async config => response(config, true))
+    await updateAdminUser(request)
+    expect(JSON.parse(transport.mock.calls[0][0].data)).toEqual(request)
+    expect(auth.web.status).toBe('anonymous')
+    expect(auth.admin.status).toBe('anonymous')
+  })
+  it('联系方式冲突时不清理会话或改变原资料', async () => {
+    const auth = both()
+    auth.web.session!.user.email = 'old@example.com'
+    transport.mockImplementationOnce(async config => response(config, null, 400))
+    await expect(updateAdminUser({ ...form(), email: 'other@example.com' })).rejects.toBeTruthy()
+    expect(auth.web.status).toBe('verified')
+    expect(auth.web.session!.user.email).toBe('old@example.com')
+  })
+  it('编辑当前同账号时清理前后台两端会话', async () => {
+    const auth = both()
+    auth.accept('admin', session('admin', '11', 1, 'a'))
+    transport.mockImplementationOnce(async config => response(config, true))
+    await updateAdminUser(form())
+    expect(auth.web.status).toBe('anonymous')
+    expect(auth.admin.status).toBe('anonymous')
+  })
+  it('删除使用 ADMIN 身份并保持大ID字符串，不清理其他账号', async () => {
+    const auth = both()
+    const userId = '9007199254740993'
+    auth.accept('web', session('web', userId, 2, 'w'))
+    await deleteAdminUser(userId)
+    const config = transport.mock.calls[0][0]
+    expect(config.url).toBe(`/admin/user/${userId}`)
+    expect(config.method).toBe('delete')
+    expect(config.headers.get('Authorization')).toBe('a'.repeat(64))
+    expect(auth.web.status).toBe('anonymous')
+    expect(auth.admin.status).toBe('verified')
+  })
+  it('删除被拒绝时保留目标账号登录', async () => {
+    const auth = both()
+    transport.mockImplementationOnce(async config => response(config, null, 403))
+    await expect(deleteAdminUser('11')).rejects.toBeTruthy()
+    expect(auth.web.status).toBe('verified')
+  })
+  it('删除期间新登录的账号不受旧响应影响', async () => {
+    const auth = both()
+    const gate = deferred<void>()
+    transport.mockImplementationOnce(async config => { await gate.promise; return response(config, null) })
+    const mutation = deleteAdminUser('11')
+    await vi.waitFor(() => expect(transport).toHaveBeenCalledTimes(1))
+    auth.accept('web', session('web', '33', 2, 'n'))
+    gate.resolve()
+    await mutation
+    expect(auth.web.session!.user.id).toBe('33')
+  })
+  it('拒绝编辑不清理目标会话或回填资料', async () => {
+    const auth = both()
+    transport.mockImplementationOnce(async config => response(config, null, 403))
+    await expect(updateAdminUser(form())).rejects.toBeTruthy()
+    expect(auth.web.status).toBe('verified')
+    expect(auth.web.session!.user.username).toBe('webUser')
+  })
+  it.each([false, true])('旧编辑响应（撤销=%s）不影响新登录的用户', async revoked => {
+    const auth = both()
+    const gate = deferred<void>()
+    transport.mockImplementationOnce(async config => { await gate.promise; return response(config, revoked) })
+    const mutation = updateAdminUser(form())
+    await vi.waitFor(() => expect(transport).toHaveBeenCalledTimes(1))
+    auth.accept('web', session('web', '33', 2, 'n'))
+    gate.resolve()
+    await mutation
+    expect(auth.web.session!.user.id).toBe('33')
+    expect(auth.web.session!.user.username).toBe('webUser')
+  })
+})
+
 describe('实际路由守卫与跨标签页同步', () => {
+  it('后台登录页独立于受保护布局，旧链接保留回跳参数', async () => {
+    const route = router.resolve('/admin/verify')
+    expect(route.name).toBe('verify')
+    expect(route.matched.some(record => record.meta.requiresAuth)).toBe(false)
+    expect(route.matched).toHaveLength(1)
+    await router.push('/verify?redirect=/admin/user/list#login')
+    expect(router.currentRoute.value.path).toBe('/admin/verify')
+    expect(router.currentRoute.value.query.redirect).toBe('/admin/user/list')
+    expect(router.currentRoute.value.hash).toBe('#login')
+    expect(document.title).toBe('SoberUP-Admin')
+    expect(transport).not.toHaveBeenCalled()
+  })
+  it('已登录账号访问新登录页安全回跳，不能回跳登录页自身', async () => {
+    both()
+    transport.mockImplementation(async config => response(config, session('admin', '22', 0, 'a')))
+    await router.push('/admin/verify?redirect=/admin/main')
+    expect(router.currentRoute.value.path).toBe('/admin/main')
+    expect(safeAdminRedirect('/admin/verify', 0)).toBe('/admin/main')
+    expect(safeAdminRedirect('/verify', 0)).toBe('/admin/main')
+  })
   it('WEB 站长不能替代 ADMIN 登录，ADMIN 管理员登录后直接进报表页', async () => {
     const auth = useAuthStore()
     auth.accept('web', session('web', '11', 0, 'w'))
     await router.push('/admin')
-    expect(router.currentRoute.value.path).toBe('/verify')
+    expect(router.currentRoute.value.path).toBe('/admin/verify')
     auth.accept('admin', session('admin', '22', 1, 'a'))
     transport.mockImplementation(async config => response(config, session('admin', '22', 1, 'a')))
     await router.push('/admin')
@@ -292,9 +477,9 @@ describe('实际路由守卫与跨标签页同步', () => {
   })
   it.each([
     ['/admin/main', 'local'], ['/admin/main', 'storage'],
-    ['/verify?redirect=/admin/main', 'local'], ['/verify?redirect=/admin/main', 'storage'],
+    ['/admin/verify?redirect=/admin/main', 'local'], ['/admin/verify?redirect=/admin/main', 'storage'],
   ])('身份恢复完成与导航之间退出：%s / %s', async (target, source) => {
-    await router.push('/verify?case=before-race')
+    await router.push('/admin/verify?case=before-race')
     const auth = both()
     auth.admin.status = 'unknown'
     transport.mockImplementation(async config => response(config, session('admin', '22', 0, 'a')))
@@ -308,7 +493,7 @@ describe('实际路由守卫与跨标签页同步', () => {
     const removeErrorListener = router.onError(() => {})
     try {
       await expect(router.push(target)).resolves.toBeUndefined()
-      expect(router.currentRoute.value.path).toBe('/verify')
+      expect(router.currentRoute.value.path).toBe('/admin/verify')
       expect(auth.admin.session).toBeNull()
       expect(auth.web.session?.user.id).toBe('11')
     } finally {
@@ -322,7 +507,7 @@ describe('实际路由守卫与跨标签页同步', () => {
     const isolated = createRouter({ history: createMemoryHistory(), routes: [
       { path: '/admin/main', component: view, meta: { requiresAuth: true } },
       { path: '/admin/article/list', component: view, meta: { requiresAuth: true } },
-      { path: '/verify', component: view },
+      { path: '/admin/verify', component: view },
     ] })
     await isolated.push('/admin/main')
     const tabs = useAdminTabsStore()
@@ -348,7 +533,7 @@ describe('实际路由守卫与跨标签页同步', () => {
       expect(isolated.currentRoute.value.path).toBe('/admin/main')
       localStorage.removeItem(SESSION_KEYS.admin)
       window.dispatchEvent(new StorageEvent('storage', { key: SESSION_KEYS.admin, storageArea: localStorage }))
-      await vi.waitFor(() => expect(isolated.currentRoute.value.path).toBe('/verify'))
+      await vi.waitFor(() => expect(isolated.currentRoute.value.path).toBe('/admin/verify'))
       expect(tabs.tabs).toEqual([])
     } finally { dispose() }
   })
