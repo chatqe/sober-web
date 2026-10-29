@@ -190,9 +190,14 @@ const routes: AppRouteRecordRaw[] = [
         ]
     },
     {
-        path: '/verify',
+        // 独立于受保护的后台布局，避免登录页继承 requiresAuth。
+        path: '/admin/verify',
         name: 'verify',
         component: () => import('../views/admin/login/index.vue')
+    },
+    {
+        path: '/verify',
+        redirect: to => ({ path: '/admin/verify', query: to.query, hash: to.hash })
     }
 ]
 
@@ -219,13 +224,13 @@ router.beforeEach(async (to: RouteLocationNormalized) => {
         // 恢复完成后到守卫继续执行前，可能已经退出或收到其他标签页的变更。
         auth.readStorage('admin')
         if (!verified || auth.admin.status !== 'verified' || !auth.admin.session) {
-            return { path: '/verify', query: { redirect: to.fullPath } }
+            return { path: '/admin/verify', query: { redirect: to.fullPath } }
         }
         const role = auth.admin.session.user.userType
         if (to.path === '/admin' || !canAccessAdmin(to.path, role)) return adminHome(role)
         return true
     }
-    if (to.path === '/verify') {
+    if (to.path === '/admin/verify') {
         const verified = await ensureSession('admin')
         auth.readStorage('admin')
         if (verified && auth.admin.status === 'verified' && auth.admin.session) {
@@ -234,7 +239,7 @@ router.beforeEach(async (to: RouteLocationNormalized) => {
         return true
     }
     // 前台登录态页面：未验证则回首页并唤起登录弹窗，不在页面内自带登录卡
-    // 不复用 requiresAuth：该分支固定按 admin 会话校验并跳 /verify，混用会把前台用户送到后台登录页
+    // 不复用 requiresAuth：该分支固定按 admin 会话校验并跳 /admin/verify，混用会把前台用户送到后台登录页
     if (to.meta?.requiresWebAuth) {
         const verified = await ensureSession('web')
         // 恢复期间可能已退出或收到其他标签页的变更，与 admin 分支同样重读一次
@@ -249,9 +254,9 @@ router.beforeEach(async (to: RouteLocationNormalized) => {
     return true
 })
 
-// 浏览器标签页标题：后台（含 /verify 登录页）与前台区分
+// 浏览器标签页标题：后台（含 /admin/verify 登录页）与前台区分
 router.afterEach((to: RouteLocationNormalized) => {
-    const isAdmin = to.path === '/verify' || to.path === '/admin' || to.path.startsWith('/admin/')
+    const isAdmin = to.path === '/admin' || to.path.startsWith('/admin/')
     document.title = isAdmin ? 'SoberUP-Admin' : 'SoberUP'
 })
 

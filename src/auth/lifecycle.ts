@@ -15,7 +15,7 @@ export function installSessionLifecycle(router: Router): () => void {
     const route = router.currentRoute.value
     if (!route.matched.some(record => record.meta.requiresAuth)) return
     if (auth.admin.status === 'anonymous' || auth.admin.status === 'unavailable') {
-      void router.replace({ path: '/verify', query: { redirect: route.fullPath } })
+      void router.replace({ path: '/admin/verify', query: { redirect: route.fullPath } })
     } else if (auth.admin.status === 'verified') {
       const role = auth.admin.session!.user.userType
       if (!canAccessAdmin(route.path, role)) void router.replace(adminHome(role))
@@ -32,8 +32,7 @@ export function installSessionLifecycle(router: Router): () => void {
   }
   const onPageShow = (event: PageTransitionEvent) => {
     if (!event.persisted) return
-    const scope = router.currentRoute.value.path.startsWith('/admin')
-      || router.currentRoute.value.path === '/verify' ? 'admin' : 'web'
+    const scope = router.currentRoute.value.path.startsWith('/admin') ? 'admin' : 'web'
     auth.readStorage(scope)
     void ensureSession(scope, true)
   }

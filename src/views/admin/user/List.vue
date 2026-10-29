@@ -9,9 +9,12 @@
     >
       <template #toolbar>
         <el-select v-model="pagination.userType" placeholder="用户类型" class="filter-select">
-          <el-option key="1" label="Boss" :value="0"></el-option>
-          <el-option key="2" label="管理员" :value="1"></el-option>
-          <el-option key="3" label="普通用户" :value="2"></el-option>
+          <el-option
+            v-for="userType in USER_TYPE"
+            :key="userType"
+            :label="USER_TYPE_LABELS[userType]"
+            :value="userType"
+          />
         </el-select>
         <el-select v-model="pagination.userStatus" placeholder="用户状态" class="filter-select">
           <el-option key="1" label="启用" :value="true"></el-option>
@@ -26,27 +29,21 @@
       </template>
       <el-table :data="users" border class="table" stripe header-cell-class-name="table-header">
         <el-table-column prop="id" label="ID" min-width="90" align="center" show-overflow-tooltip />
-        <el-table-column prop="username" label="用户名" align="left" width="120" show-overflow-tooltip />
-        <el-table-column prop="phoneNum" label="手机号" align="center" width="130" show-overflow-tooltip />
-        <el-table-column prop="email" label="邮箱" align="left" min-width="180" show-overflow-tooltip />
-        <el-table-column label="赞赏" width="120" align="center">
-          <template #default="scope">
-            <el-input size="small" maxlength="30" v-model="scope.row.admire"
-                      @blur="changeUserAdmire(scope.row)"></el-input>
-          </template>
-        </el-table-column>
-        <el-table-column label="用户状态" align="center" width="100">
-          <template #default="scope">
-            <el-tag :type="scope.row.userStatus === false ? 'danger' : 'success'"
-                    disable-transitions size="small">
-              {{scope.row.userStatus === false ? '禁用' : '启用'}}
-            </el-tag>
-            <el-switch @click="changeUserStatus(scope.row)" v-model="scope.row.userStatus" size="small" />
-          </template>
-        </el-table-column>
         <el-table-column label="头像" align="center" width="70">
           <template #default="scope">
             <TableThumb class="table-td-thumb" :src="scope.row.avatar" :preview="false" />
+          </template>
+        </el-table-column>
+        <el-table-column prop="username" label="用户名" align="left" width="120" show-overflow-tooltip />
+        <el-table-column prop="phoneNumber" label="手机号" align="center" width="130" show-overflow-tooltip />
+        <el-table-column prop="email" label="邮箱" align="left" min-width="180" show-overflow-tooltip />
+        <el-table-column prop="admire" label="赞赏" width="120" align="center" show-overflow-tooltip />
+        <el-table-column label="用户状态" align="center" width="100">
+          <template #default="scope">
+            <el-tag :type="scope.row.userStatus === 1 ? 'success' : 'danger'"
+                    disable-transitions size="small">
+              {{ scope.row.userStatus === 1 ? '启用' : '禁用' }}
+            </el-tag>
           </template>
         </el-table-column>
         <el-table-column label="性别" align="center" width="70">
@@ -60,69 +57,129 @@
         <el-table-column label="用户类型" align="center" width="100">
           <template #default="scope">
             <el-tag
-              :type="scope.row.userType === 0 ? 'warning' : scope.row.userType === 1 ? 'primary' : 'info'"
+              :type="scope.row.userType === USER_TYPE.BOSS ? 'warning' : scope.row.userType === USER_TYPE.ADMIN ? 'primary' : 'info'"
               size="small"
-              :style="{ cursor: isOwner ? 'pointer' : 'not-allowed' }"
-              @click="isOwner && editUser(scope.row)"
               disable-transitions>
-              {{ scope.row.userType === 0 ? 'Boss' : scope.row.userType === 1 ? '管理员' : '普通用户' }}
+              {{ USER_TYPE_LABELS[scope.row.userType] || '未知' }}
             </el-tag>
           </template>
         </el-table-column>
         <el-table-column label="注册时间" align="center" width="170">
           <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
         </el-table-column>
+        <el-table-column label="操作" align="center" width="100" fixed="right">
+          <template #default="{ row }">
+            <TableActions v-if="authStore.adminCanEditUser(row.userType)" :items="[
+              { action: 'edit', onClick: () => editUser(row) },
+              { action: 'delete', onClick: () => handleDelete(row) },
+            ]" />
+            <span v-else class="readonly-label">只读</span>
+          </template>
+        </el-table-column>
       </el-table>
     </ProTable>
 
-    <el-dialog title="修改用户类型"
+    <el-dialog title="编辑用户"
                v-model="editVisible"
-               width="420px"
+               width="600px"
                class="pro-dialog"
                :before-close="handleClose"
+               :close-on-click-modal="false"
                :append-to-body="true"
                destroy-on-close>
-      <div class="dialog-content pro-form">
-        <el-radio-group v-model="changeUser.userType">
-          <el-radio-button :label="0">Boss</el-radio-button>
-          <el-radio-button :label="1">管理员</el-radio-button>
-          <el-radio-button :label="2">普通用户</el-radio-button>
-        </el-radio-group>
-      </div>
+      <el-form ref="editFormRef" :model="editForm" :rules="editRules" label-width="90px" class="pro-form" :disabled="saving">
+        <el-form-item label="用户ID"><span>{{ editForm.id }}</span></el-form-item>
+        <el-form-item label="用户名" prop="username">
+          <el-input v-model="editForm.username" maxlength="32" show-word-limit />
+        </el-form-item>
+        <el-form-item label="头像" prop="avatar" class="pro-field--full">
+          <div class="avatar-field">
+            <TableThumb class="avatar-preview" :src="deriveImage(editForm.avatar, 112)" :preview="false" />
+            <div>
+              <el-button @click="openAvatarPicker">从头像库选择</el-button>
+              <el-button v-if="editForm.avatar" @click="editForm.avatar = ''">清空</el-button>
+            </div>
+          </div>
+        </el-form-item>
+        <el-form-item label="手机号" prop="phoneNumber">
+          <el-input v-model.trim="editForm.phoneNumber" maxlength="11" placeholder="11位手机号，留空可清除" clearable />
+        </el-form-item>
+        <el-form-item label="邮箱" prop="email">
+          <el-input v-model.trim="editForm.email" maxlength="32" placeholder="邮箱地址，留空可清除" clearable />
+        </el-form-item>
+        <el-form-item label="性别" prop="gender">
+          <el-radio-group v-model="editForm.gender">
+            <el-radio :label="0">保密</el-radio>
+            <el-radio :label="1">男</el-radio>
+            <el-radio :label="2">女</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="简介" prop="introduction" class="pro-field--full">
+          <el-input v-model="editForm.introduction" type="textarea" :rows="3" maxlength="4096" show-word-limit />
+        </el-form-item>
+        <el-form-item label="赞赏信息" prop="admire">
+          <el-input v-model="editForm.admire" maxlength="32" clearable />
+        </el-form-item>
+        <el-form-item label="用户状态" prop="userStatus">
+          <el-switch v-model="editForm.userStatus" :active-value="1" :inactive-value="0" active-text="启用" inactive-text="禁用" />
+        </el-form-item>
+        <el-form-item label="用户类型" prop="userType">
+          <el-radio-group v-model="editForm.userType">
+            <el-radio-button v-for="userType in authStore.adminEditableUserTypes" :key="userType" :label="userType">
+              {{ USER_TYPE_LABELS[userType] }}
+            </el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+        <el-alert title="修改角色、状态、手机号或邮箱将使该用户的前后台登录失效；密码不在此处修改。" type="info" :closable="false" />
+      </el-form>
       <template #footer>
-        <el-button @click="handleClose()">取消</el-button>
-        <el-button type="primary" @click="saveEdit()">确定</el-button>
+        <el-button :disabled="saving" @click="handleClose()">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="saveEdit()">保存</el-button>
       </template>
     </el-dialog>
+    <ImagePickerDialog
+      v-if="editVisible && avatarPickerVisible && !saving"
+      v-model="avatarPickerVisible"
+      title="选择用户头像（文件库）"
+      scope="admin"
+      source="library"
+      scene="avatar"
+      lock-scene
+      upload-prefix="userAvatar"
+      :max-size="1"
+      @confirm="applyAvatarPick" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, computed } from 'vue'
+import { ref, reactive, onMounted, watch, nextTick } from 'vue'
 import type { Ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import type { FormInstance, FormRules } from 'element-plus'
 import { userApi } from '@/api/index.js'
 import { useAuthStore } from '@/stores'
+import { USER_TYPE, USER_TYPE_LABELS } from '@/auth/types'
 import { formatDateTime } from '@/utils/time/timeFormat'
-import type { ChangeUserTypeUserType } from '@/types/modules/changeUserTypeUserType'
+import type { AdminUserUpdateParams } from '@/api/types/user'
+import type { FileItem } from '@/api/types/file'
+import ImagePickerDialog from '@/components/media/ImagePickerDialog.vue'
+import { deriveImage } from '@/utils/file/fileFormat'
 
 const authStore = useAuthStore()
-// 修改用户类型等同授权提级，后端只允许站长，界面同步收口
-const isOwner = computed(() => authStore.adminIsOwner)
 
 // 定义数据接口
 interface User {
   // 用户主键：后端 Long，经全局 Jackson 约定下发为字符串
   id: string
   username: string
-  phoneNum: string
+  phoneNumber: string
   email: string
   admire: string
-  userStatus: boolean
+  userStatus: 0 | 1
   avatar: string
-  gender: number
+  gender: 0 | 1 | 2
   introduction: string
-  userType: number
+  userType: 0 | 1 | 2
   createTime: string
   [key: string]: any
 }
@@ -134,27 +191,6 @@ interface Pagination {
   searchKey: string
   userStatus: boolean | null
   userType: number | null
-}
-
-interface ChangeUser {
-  id: string | null
-  userType: ChangeUserTypeUserType | null
-}
-
-// 以下三个请求体的 userId 必须与生成层的 ChangeUser*Params.userId(string) 一致
-interface UserStatusRequest {
-  userId: string
-  flag: boolean
-}
-
-interface UserAdmireRequest {
-  userId: string
-  admire: string
-}
-
-interface UserTypeRequest {
-  userId: string
-  userType: ChangeUserTypeUserType
 }
 
 // 从全局注入获取公共工具函数
@@ -176,11 +212,69 @@ const pagination: Pagination = reactive({
   userType: null
 })
 const users: Ref<User[]> = ref([])
-const changeUser: ChangeUser = reactive({
-  id: null,
-  userType: null
+const emptyEditForm = (): AdminUserUpdateParams => ({
+  id: '', username: '', phoneNumber: '', email: '', avatar: '', gender: 0,
+  introduction: '', admire: '', userStatus: 1, userType: USER_TYPE.NORMAL,
 })
-const editVisible: Ref<boolean> = ref(false)
+const editForm = reactive<AdminUserUpdateParams>(emptyEditForm())
+const editFormRef = ref<FormInstance>()
+const editingUser = ref<User | null>(null)
+const editVisible = ref(false)
+const avatarPickerVisible = ref(false)
+const avatarPickerSnapshot = ref<ReturnType<typeof authStore.snapshot> | null>(null)
+const saving = ref(false)
+const deleting = ref(false)
+const editRules: FormRules = {
+  phoneNumber: [{ pattern: /^(?:1[3-9][0-9]{9})?$/, message: '请输入有效的11位手机号', trigger: 'blur' }],
+  email: [
+    { type: 'email', message: '请输入有效的邮箱地址', trigger: 'blur' },
+    { pattern: /^(?:[^\s@]+@[^\s@]+\.[^\s@]+)?$/, message: '请输入有效的邮箱地址', trigger: 'blur' },
+    { max: 32, message: '邮箱不能超过32个字符', trigger: 'blur' },
+  ],
+  avatar: [{ max: 256, message: '头像地址不能超过256个字符', trigger: 'change' }],
+  username: [
+    { required: true, whitespace: true, message: '请输入用户名', trigger: 'blur' },
+    { max: 32, message: '用户名不能超过32个字符', trigger: 'blur' },
+    { validator: (_rule, value, callback) => {
+      const name = String(value ?? '').trim()
+      callback(/^\d{11}$/.test(name) || name.includes('@') ? new Error('用户名不能为11位数字或包含@') : undefined)
+    }, trigger: 'blur' },
+  ],
+}
+
+// 会话退出、切换账号或权限失效后丢弃旧编辑草稿。
+watch(() => [authStore.admin.generation, authStore.admin.status, authStore.admin.session?.user.userType], () => {
+  editVisible.value = false
+  editingUser.value = null
+  Object.assign(editForm, emptyEditForm())
+})
+
+watch(editVisible, visible => {
+  if (!visible) {
+    avatarPickerVisible.value = false
+    avatarPickerSnapshot.value = null
+  }
+})
+
+const openAvatarPicker = (): void => {
+  if (saving.value || !editVisible.value || !editingUser.value
+      || !authStore.adminCanEditUser(editingUser.value.userType)) return
+  avatarPickerSnapshot.value = authStore.snapshot('admin')
+  avatarPickerVisible.value = true
+}
+
+// 仅回填编辑草稿，确认保存时再统一提交；旧会话的选择结果不再生效。
+const applyAvatarPick = (_file: FileItem, url: string): void => {
+  if (!avatarPickerVisible.value || !editVisible.value || saving.value || !editingUser.value
+      || !avatarPickerSnapshot.value || !authStore.matches(avatarPickerSnapshot.value)
+      || !authStore.adminCanEditUser(editingUser.value.userType)) return
+  if (!url || url.length > 256) {
+    ElMessage.warning('头像地址无效或超过256个字符，请选择其他图片')
+    return
+  }
+  editForm.avatar = url
+  void editFormRef.value?.validateField('avatar').catch(() => {})
+}
 
 // 清除搜索参数
 const clearSearch = (): void => {
@@ -211,62 +305,40 @@ const getUsers = async (): Promise<void> => {
   }
 }
 
-// 改变用户状态
-const changeUserStatus = async (user: User): Promise<void> => {
-  try {
-    const request: UserStatusRequest = { userId: user.id, flag: user.userStatus }
-    await userApi.changeUserStatus(request)
-    ElMessage({
-      message: "修改成功！",
-      type: "success"
-    })
-  } catch (error: any) {
-    ElMessage({
-      message: error.message || '修改失败',
-      type: "error"
-    })
-  }
-}
-
-// 修改用户赞赏信息
-const changeUserAdmire = async (user: User): Promise<void> => {
-  if (!$common.isEmpty(user.admire)) {
-    try {
-      await ElMessageBox.confirm('确认保存？', '提示', {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: 'warning',
-        center: true
-      })
-      
-      const request: UserAdmireRequest = { userId: user.id, admire: user.admire }
-      await userApi.changeUserAdmire(request)
-      
-      ElMessage({
-        message: "修改成功！",
-        type: "success"
-      })
-    } catch (error: any) {
-      if (error !== 'cancel') {
-        ElMessage({
-          message: error.message || '修改失败',
-          type: "error"
-        })
-      } else {
-        ElMessage({
-          type: 'warning',
-          message: '已取消保存!'
-        })
-      }
-    }
-  }
-}
-
-// 编辑用户
+// 使用独立草稿，取消编辑不会改变列表行。
 const editUser = (user: User): void => {
-  changeUser.id = user.id
-  changeUser.userType = parseInt(String(user.userType)) as unknown as ChangeUserTypeUserType | null
+  if (saving.value || deleting.value || !authStore.adminCanEditUser(user.userType)) return
+  editingUser.value = { ...user }
+  Object.assign(editForm, {
+    id: user.id, username: user.username ?? '', avatar: user.avatar ?? '',
+    phoneNumber: user.phoneNumber ?? '', email: user.email ?? '',
+    gender: user.gender ?? 0, introduction: user.introduction ?? '', admire: user.admire ?? '',
+    userStatus: user.userStatus, userType: user.userType,
+  })
   editVisible.value = true
+  nextTick(() => editFormRef.value?.clearValidate())
+}
+
+const handleDelete = async (user: User): Promise<void> => {
+  if (saving.value || deleting.value || !authStore.adminCanEditUser(user.userType)) return
+  const snapshot = authStore.snapshot('admin')
+  deleting.value = true
+  try {
+    await ElMessageBox.confirm(`确认删除用户「${user.username}」？该账号将无法登录，已有会话会失效，历史内容保留。`, '删除用户', {
+      type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消',
+    })
+    if (!authStore.matches(snapshot) || !authStore.adminCanEditUser(user.userType)) return
+    await userApi.deleteAdminUser(user.id)
+    ElMessage.success('删除成功')
+    if (authStore.matches(snapshot) && authStore.admin.status === 'verified') {
+      if (users.value.length === 1 && pagination.current > 1) pagination.current -= 1
+      await getUsers()
+    }
+  } catch (error: any) {
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(error.message || '删除失败')
+  } finally {
+    deleting.value = false
+  }
 }
 
 // 分页变化处理
@@ -289,33 +361,49 @@ const openAddUser = (): void => {
 
 // 关闭对话框
 const handleClose = (): void => {
-  Object.assign(changeUser, {
-    id: null,
-    userType: null
-  })
+  if (saving.value) return
   editVisible.value = false
+  editingUser.value = null
+  Object.assign(editForm, emptyEditForm())
 }
 
 // 保存编辑
 const saveEdit = async (): Promise<void> => {
+  if (saving.value || !editingUser.value) return
+  const snapshot = authStore.snapshot('admin')
+  if (!authStore.adminCanEditUser(editingUser.value.userType)
+      || !authStore.adminCanEditUser(editForm.userType)) {
+    ElMessage.warning('没有编辑该用户或授予该角色的权限')
+    return
+  }
+  if (!await editFormRef.value?.validate().catch(() => false)) return
+  if (!authStore.matches(snapshot) || !editingUser.value || !editVisible.value) return
+  const request = {
+    ...editForm, username: editForm.username.trim(),
+    phoneNumber: editForm.phoneNumber.trim(), email: editForm.email.trim(),
+  }
+  saving.value = true
   try {
-    if (!changeUser.id || changeUser.userType === null) return
-    
-    const request: UserTypeRequest = { userId: changeUser.id, userType: changeUser.userType }
-    await userApi.changeUserType(request)
-    
-    handleClose()
-    getUsers()
-    
-    ElMessage({
-      message: "修改成功！",
-      type: "success"
-    })
+    if (request.userType !== editingUser.value.userType || request.userStatus !== editingUser.value.userStatus
+        || request.phoneNumber !== (editingUser.value.phoneNumber ?? '').trim()
+        || request.email !== (editingUser.value.email ?? '').trim()) {
+      await ElMessageBox.confirm('角色、状态或联系方式变更后，该用户需重新登录。若修改的是当前账号，也会退出后台。确认保存？', '确认修改', {
+        type: 'warning', confirmButtonText: '确认保存', cancelButtonText: '取消',
+      })
+    }
+    if (!authStore.matches(snapshot) || !editingUser.value
+        || !authStore.adminCanEditUser(editingUser.value.userType)
+        || !authStore.adminCanEditUser(request.userType)) return
+    const revoked = await userApi.updateAdminUser(request)
+    editVisible.value = false
+    editingUser.value = null
+    Object.assign(editForm, emptyEditForm())
+    ElMessage.success(revoked ? '保存成功，该用户需重新登录' : '保存成功')
+    if (authStore.matches(snapshot) && authStore.admin.status === 'verified') await getUsers()
   } catch (error: any) {
-    ElMessage({
-      message: error.message || '修改失败',
-      type: "error"
-    })
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(error.message || '修改失败')
+  } finally {
+    saving.value = false
   }
 }
 
@@ -336,9 +424,7 @@ onMounted(() => {
   height: 36px;
   border-radius: 6px;
 }
-.dialog-content {
-  display: flex;
-  justify-content: center;
-  padding: 6px 0;
-}
+.avatar-field { display: flex; align-items: center; gap: 12px; }
+.avatar-preview { width: 56px; height: 56px; flex: none; border-radius: 8px; }
+.readonly-label { color: var(--el-text-color-placeholder); }
 </style>

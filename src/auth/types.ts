@@ -1,6 +1,13 @@
 export type SessionScope = 'web' | 'admin'
 export type AuthScope = SessionScope | 'anonymous'
-export type Role = 0 | 1 | 2
+// 与后端 UserTypeEnum 对齐，角色重命名不改变存储与接口编码。
+export const USER_TYPE = { BOSS: 0, ADMIN: 1, NORMAL: 2 } as const
+export type Role = typeof USER_TYPE[keyof typeof USER_TYPE]
+export const USER_TYPE_LABELS: Record<Role, string> = {
+  [USER_TYPE.BOSS]: 'Boss',
+  [USER_TYPE.ADMIN]: 'Admin',
+  [USER_TYPE.NORMAL]: 'Normal',
+}
 
 export interface SessionProfile {
   /** 用户主键：后端 Long，经全局 Jackson 约定下发为字符串，不得当数字用 */

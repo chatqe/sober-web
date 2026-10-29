@@ -151,7 +151,7 @@ const logout = async (): Promise<void> => {
   } catch (error: any) {
     ElMessage.error(error.message)
   }
-  if (!authStore.adminToken) await router.replace({ path: '/verify' })
+  if (!authStore.adminToken) await router.replace({ path: '/admin/verify' })
 }
 </script>
 

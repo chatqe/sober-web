@@ -66,6 +66,20 @@ export interface UserListResponse {
   [key: string]: any;
 }
 
+// 后台编辑白名单，对应 AdminUserUpdateReq；ID 保持字符串，状态与角色保持数字。
+export interface AdminUserUpdateParams {
+  id: string;
+  username: string;
+  phoneNumber: string;
+  email: string;
+  avatar: string;
+  gender: 0 | 1 | 2;
+  introduction: string;
+  admire: string;
+  userStatus: 0 | 1;
+  userType: 0 | 1 | 2;
+}
+
 // 用户更新参数
 export interface UpdateUserParams extends UserBase {
   [key: string]: any;
