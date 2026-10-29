@@ -28,7 +28,7 @@
     <el-drawer v-model="uiStore.toolbarDrawer"
                :show-close="false"
                size="65%"
-               custom-class="toolbarDrawer"
+               class="toolbarDrawer"
                title="欢迎光临"
                direction="ltr">
       <div>
@@ -284,57 +284,8 @@ async function getSortInfo(): Promise<void> {
   background-blend-mode: overlay;
 }
 
-.toolbarDrawer {
-  position: relative;
-  background: var(--toolbar) center center / cover no-repeat;
-  letter-spacing: 3px;
-}
-
-.toolbarDrawer .el-drawer__header {
-  font-size: 22px;
-  color: var(--white);
-  text-align: center;
-  position: relative;
-}
-
-.toolbarDrawer::before {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-  background-color: var(--maxMask);
-  content: "";
-}
-
-.small-menu {
-  color: var(--white);
-  font-size: 20px;
-  user-select: none;
-  position: relative;
-}
-
-.small-menu > li {
-  list-style: none;
-  line-height: 40px;
-  cursor: pointer;
-}
-
-.sortMenu {
-  margin-left: 44px;
-  font-size: 17px;
-  position: relative;
-}
-
-.sortMenu:after {
-  top: 32px;
-  width: 35px;
-  left: 0;
-  height: 2px;
-  background: var(--themeBackground);
-  content: "";
-  border-radius: 1px;
-  position: absolute;
-  transition: width 0.3s ease-in-out;
-}
+/* 手机端抽屉导航样式在 @/assets/css/index.css 全局定义：
+   el-drawer 会 teleport 到 body，scoped 样式无法命中，历史上写在这里属于死代码 */
 
 #outerImg {
   position: fixed;
