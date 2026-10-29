@@ -150,11 +150,13 @@
         <el-table-column label="创建时间" width="170" align="center">
           <template #default="{ row }">{{ formatTime(row.createTime) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="170" align="center" fixed="right">
+        <el-table-column label="操作" width="130" align="center" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="openDetail(row)">详情</el-button>
-            <el-button link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
-            <el-button link type="danger" size="small" @click="handleDelete(row)">删除</el-button>
+            <TableActions :items="[
+              { action: 'view', onClick: () => openDetail(row) },
+              { action: 'edit', onClick: () => openEdit(row) },
+              { action: 'delete', onClick: () => handleDelete(row) },
+            ]" />
           </template>
         </el-table-column>
       </el-table>

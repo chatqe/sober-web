@@ -50,10 +50,12 @@
         <el-table-column label="创建时间" align="center" width="170">
           <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="120" align="center" fixed="right">
+        <el-table-column label="操作" width="100" align="center" fixed="right">
           <template #default="scope">
-            <el-button type="primary" link size="small" @click="handleEdit(scope.row)">编辑</el-button>
-            <el-button type="danger" link size="small" @click="handleDelete(scope.row)">删除</el-button>
+            <TableActions :items="[
+              { action: 'edit', onClick: () => handleEdit(scope.row) },
+              { action: 'delete', onClick: () => handleDelete(scope.row) },
+            ]" />
           </template>
         </el-table-column>
       </el-table>

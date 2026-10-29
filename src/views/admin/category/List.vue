@@ -41,10 +41,12 @@
                     <el-tag size="small" type="info" effect="plain">{{ t.articleCount ?? 0 }}</el-tag>
                   </template>
                 </el-table-column>
-                <el-table-column label="操作" width="130" align="center">
+                <el-table-column label="操作" width="100" align="center">
                   <template #default="{ row: t }">
-                    <el-button type="primary" link size="small" @click="editLabel(t)">编辑</el-button>
-                    <el-button type="danger" link size="small" @click="deleteHandle(t.id, 2)">删除</el-button>
+                    <TableActions :items="[
+                      { action: 'edit', onClick: () => editLabel(t) },
+                      { action: 'delete', onClick: () => deleteHandle(t.id, 2) },
+                    ]" />
                   </template>
                 </el-table-column>
               </el-table>
@@ -99,29 +101,12 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" width="120" align="center" fixed="right">
+        <el-table-column label="操作" width="100" align="center" fixed="right">
           <template #default="scope">
-            <el-dropdown trigger="click" @command="(cmd) => handleAction(cmd, scope.row)">
-              <el-button type="primary" link size="small">
-                操作 <el-icon class="el-icon--right"><ArrowDown /></el-icon>
-              </el-button>
-              <template #dropdown>
-                <el-dropdown-menu>
-                  <el-dropdown-item command="edit">
-                    <el-icon><Edit /></el-icon> 编辑
-                  </el-dropdown-item>
-                  <el-dropdown-item command="tags">
-                    <el-icon><CollectionTag /></el-icon> 查看标签
-                  </el-dropdown-item>
-                  <el-dropdown-item command="addTag">
-                    <el-icon><Plus /></el-icon> 新增标签
-                  </el-dropdown-item>
-                  <el-dropdown-item command="delete" divided>
-                    <el-icon style="color: #f56c6c"><Delete /></el-icon> 删除
-                  </el-dropdown-item>
-                </el-dropdown-menu>
-              </template>
-            </el-dropdown>
+            <TableActions :items="[
+              { action: 'edit', onClick: () => openEditSort(scope.row) },
+              { action: 'delete', onClick: () => deleteHandle(scope.row.id, 1) },
+            ]" />
           </template>
         </el-table-column>
       </el-table>
@@ -186,7 +171,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
-  CollectionTag, Plus, Edit, Delete, ArrowDown
+  CollectionTag, Plus
 } from '@element-plus/icons-vue'
 import { adminApi } from '@/api/modules/admin'
 
@@ -255,16 +240,6 @@ const fetchTags = async (row: SortItem) => {
   }
 }
 
-// 操作下拉
-const handleAction = (cmd: string, row: SortItem) => {
-  switch (cmd) {
-    case 'edit': openEditSort(row); break
-    case 'tags': sayLabel(row); break
-    case 'addTag': insertLabel(row); break
-    case 'delete': deleteHandle(row.id, 1); break
-  }
-}
-
 const openAddSort = () => {
   Object.assign(sortForHttp, { id: null, name: '', desc: '', type: 1, sort: 0, isShow: null })
   sortDialog.value = true
@@ -322,14 +297,6 @@ const handleClose = () => {
   Object.assign(labelForHttp, { id: null, categoryId: null, name: '', desc: '' })
   Object.assign(sortForHttp, { id: null, name: '', desc: '', type: null, sort: null, isShow: null })
   sortDialog.value = false; labelDialog.value = false
-}
-
-const sayLabel = async (item: SortItem) => {
-  // 切换展开行
-  const idx = expandedRows.value.indexOf(item.id)
-  if (idx >= 0) expandedRows.value.splice(idx, 1)
-  else expandedRows.value = [item.id]
-  if (!item.tags) fetchTags(item)
 }
 
 const deleteHandle = async (id: string, flag: number) => {
