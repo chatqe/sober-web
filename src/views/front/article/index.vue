@@ -7,10 +7,10 @@
       <!-- 左侧正文 -->
       <main class="ad-main">
         <!-- 返回 -->
-        <div class="ad-back" @click="goBack">
-          <el-icon><ArrowLeft /></el-icon>
-          <span>返回</span>
-        </div>
+        <button class="ad-back" type="button" @click="goBack">
+          <svg class="ad-back-arrow" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="10 6 4 12 10 18"></polyline><line x1="4" y1="12" x2="20" y2="12"></line></svg>
+          <span>Back</span>
+        </button>
 
         <!-- 封面（含模糊背景光晕层） -->
         <div class="ad-cover-wrap">
@@ -70,13 +70,12 @@
 
         <!-- 正文 -->
         <div class="ad-body" :class="'fs-' + fontScale">
-          <MdEditor
+          <!-- 只读预览必须用 MdPreview：MdEditor 无 previewOnly 属性，会编辑器+预览双栏各渲染一遍正文 -->
+          <MdPreview
             v-model="articleContentHtml"
             class="entry-content"
-            :previewOnly="true"
-            :toolbars="[]"
-            :editorId="'article-editor-' + article.id"
-            ref="entryContentRef"
+            :theme="uiStore.isDark ? 'dark' : 'light'"
+            :editor-id="'article-editor-' + article.id"
           />
         </div>
 
@@ -128,8 +127,17 @@
 
       <!-- 右侧栏 -->
       <aside class="ad-aside">
-        <div class="ad-card ad-toc-card">
-          <div class="ad-card-head"><el-icon><Menu /></el-icon> 目录</div>
+        <div class="ad-toc-card">
+          <div class="ad-toc-head">
+            <div class="ad-toc-head-text">
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M9 3a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm10 0a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm2 10a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2zM9 15a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2z" clip-rule="evenodd"/></svg>
+              <span>TABLE OF CONTENTS</span>
+            </div>
+            <div class="ad-toc-actions">
+              <button class="ad-toc-action" type="button" title="回到顶部" @click="scrollToTop"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16.95 12.702L12 7.752l-4.95 4.95M12 8v12M5 4h14"/></svg></button>
+              <button class="ad-toc-action" type="button" title="评论区" @click="scrollToComment"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 11v2m6-2v2m-2-9H7a4 4 0 0 0-4 4v12h14a4 4 0 0 0 4-4v-4M20 2l.13.378a4 4 0 0 0 2.492 2.493L23 5l-.378.13a4 4 0 0 0-2.493 2.492L20 8l-.13-.378a4 4 0 0 0-2.492-2.493L17 5l.378-.13a4 4 0 0 0 2.493-2.492z"/></svg></button>
+            </div>
+          </div>
           <div ref="tocElementRef" class="toc"></div>
         </div>
 
@@ -217,11 +225,12 @@ import router from '@/router'
 import { ElMessage, ElMessageBox, ElNotification, ElIcon } from 'element-plus'
 import {
   ArrowLeft, ArrowRight, Calendar, Refresh, Clock, View, ChatDotRound,
-  User, Pointer, Star, Link, Warning, Menu, Reading, Collection
+  User, Pointer, Star, Link, Warning, Reading, Collection
 } from '@element-plus/icons-vue'
 // 导入状态管理
-import { useUserStore, useWebInfoStore } from '@/stores'
-import { MdEditor } from 'md-editor-v3'
+import { useUserStore, useWebInfoStore, useUiStore } from '@/stores'
+import { MdPreview } from 'md-editor-v3'
+import 'md-editor-v3/lib/preview.css'
 import { behaviorApi } from '@/api/modules'
 
 // 导入API模块
@@ -244,6 +253,7 @@ const $constant = inject<AppConstants>('$constant')!
 const route = useRoute()
 const userStore = useUserStore()
 const webInfoStore = useWebInfoStore()
+const uiStore = useUiStore()
 
 // 计算属性
 const currentUser = computed(() => userStore.currentUser)
@@ -340,6 +350,18 @@ const goSort = (): void => {
 const goBack = (): void => {
   if (window.history.length > 1) router.back()
   else router.push('/')
+}
+
+// 回到顶部 / 跳转评论区（目录卡片操作）
+const scrollToTop = (): void => {
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+const scrollToComment = (): void => {
+  const el = document.querySelector('#comment')
+    || document.querySelector('.ad-comment')
+    || document.querySelector('[id*=comment i]')
+  if (el) el.scrollIntoView({ behavior: 'smooth' })
+  else window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' })
 }
 
 // 跳转到其它文章
@@ -650,25 +672,34 @@ const pwdCloseBtn = () => {
   padding: 0 28px;
 }
 
-/* 返回 */
+/* 返回（复刻 ragnote .back-nav-btn：灰色半透明胶囊 + 左侧绝对定位箭头） */
 .ad-back {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 14px;
-  color: var(--articleGreyFontColor);
+  height: 36px;
+  padding: 0 14px 0 40px;
+  border: none;
+  border-radius: 9px;
+  background: rgba(128, 128, 128, 0.09);
+  color: var(--articleFontColor);
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
-  padding: 6px 12px;
-  border-radius: 8px;
-  background: var(--favoriteBg);
-  margin-bottom: 16px;
-  transition: all 0.25s;
   user-select: none;
+  margin-bottom: 16px;
+  transition: background-color 0.2s ease;
+}
+
+.ad-back-arrow {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
 }
 
 .ad-back:hover {
-  color: var(--theme);
-  transform: translateX(-2px);
+  background: rgba(128, 128, 128, 0.16);
 }
 
 /* 封面 */
@@ -823,6 +854,28 @@ const pwdCloseBtn = () => {
 /* 正文字号 */
 .ad-body {
   font-size: 16px;
+}
+
+/* 正文透明：与页面背景一致（对齐 ragnote，去掉 md-editor 预览白卡片） */
+.ad-body :deep(.md-editor),
+.ad-body :deep(.md-editor-preview-wrapper),
+.ad-body :deep(.md-editor-preview) {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.ad-body :deep(.md-editor-preview-wrapper) {
+  padding: 0;
+}
+
+/* 正文文字/分隔线颜色跟随主题变量，保证深色模式可读 */
+.entry-content {
+  --md-color: var(--articleFontColor);
+  --md-hover-color: var(--articleFontColor);
+  --md-bk-color: transparent;
+  --md-bk-color-outstand: var(--favoriteBg);
+  --md-border-color: var(--borderColor);
 }
 
 .ad-body.fs-s { font-size: 14px; }
@@ -1012,6 +1065,126 @@ const pwdCloseBtn = () => {
   font-weight: 600;
   color: var(--articleFontColor);
   margin-bottom: 12px;
+}
+
+/* 目录卡片：透明容器，对齐 ragnote .article-toc（无底色/边框，靠左侧引导线组织） */
+.ad-toc-card {
+  padding: 0;
+}
+
+.ad-toc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  padding: 0 2px;
+}
+
+.ad-toc-head-text {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--articleFontColor);
+}
+
+.ad-toc-head-text svg {
+  flex-shrink: 0;
+}
+
+.ad-toc-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ad-toc-action {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  background: transparent;
+  color: var(--articleGreyFontColor);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.ad-toc-action:hover {
+  background: var(--navbar-hover-pill);
+  color: var(--articleFontColor);
+}
+
+/* 目录列表（tocbot 渲染，:deep 穿透 scoped） */
+.toc {
+  position: relative;
+  font-size: 15px;
+}
+
+/* 左侧引导线 */
+.toc::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 6px;
+  background: var(--theme, #409eff);
+  opacity: 0.18;
+}
+
+.toc :deep(.toc-list) {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.toc :deep(.toc-link) {
+  position: relative;
+  display: block;
+  padding: 4px 12px 4px 22px;
+  line-height: 1.4;
+  color: var(--articleGreyFontColor);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 0.2s ease;
+}
+
+.toc :deep(.toc-list .toc-list .toc-link) {
+  padding-left: 38px;
+}
+
+.toc :deep(.toc-list .toc-list .toc-list .toc-link) {
+  padding-left: 52px;
+}
+
+.toc :deep(.toc-link:hover) {
+  color: var(--articleFontColor);
+}
+
+.toc :deep(.is-active-link) {
+  color: var(--theme, #409eff);
+  font-weight: 500;
+}
+
+/* 选中项在引导线上的主题色标记 */
+.toc :deep(.is-active-link::before) {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  width: 3px;
+  border-radius: 6px;
+  background: var(--theme, #409eff);
 }
 
 /* 延伸阅读 */
