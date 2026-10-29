@@ -47,10 +47,12 @@
         <el-table-column label="进入回收站" width="170" align="center">
           <template #default="{ row }">{{ formatTime(row.deletedAt) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="150" align="center" fixed="right">
+        <el-table-column label="操作" width="100" align="center" fixed="right">
           <template #default="{ row }">
-            <el-button type="primary" link size="small" @click="handleRestore(row)">恢复</el-button>
-            <el-button type="danger" link size="small" @click="handlePurge(row)">永久删除</el-button>
+            <TableActions :items="[
+              { action: 'restore', onClick: () => handleRestore(row) },
+              { action: 'delete', tooltip: '永久删除', onClick: () => handlePurge(row) },
+            ]" />
           </template>
         </el-table-column>
       </el-table>
