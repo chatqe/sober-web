@@ -80,7 +80,8 @@
       </el-form-item>
       </el-form>
       <template #actions>
-        <el-button type="primary" @click="submitForm('ruleForm')">保存</el-button>
+        <el-button type="primary" @click="submitForm('ruleForm')">保存并发布</el-button>
+        <el-button type="warning" plain @click="submitDraft">存为草稿</el-button>
         <el-button type="danger" @click="resetForm('ruleForm')">重置所有修改</el-button>
       </template>
     </ProFormCard>
@@ -135,6 +136,7 @@ const article = reactive({
   commentStatus: true,
   recommendStatus: false,
   viewStatus: true,
+  publishStatus: 1,
   password: "",
   tips: "",
   articleCover: "",
@@ -225,11 +227,11 @@ const getSortAndLabel = async () => {
   }
 }
 
-// 获取文章详情
+// 获取文章详情（走后台专用接口，可加载未发布草稿）
 const getArticle = async () => {
   try {
-    // getArticleById 已经返回剥壳后的文章对象，不能再取 res.data
-    const res = await articleApi.getArticleById(id.value)
+    // getAdminArticleById 已经返回剥壳后的文章对象，不能再取 res.data
+    const res = await articleApi.getAdminArticleById(id.value)
     if (res) {
       Object.assign(article, res);
     }
@@ -241,7 +243,7 @@ const getArticle = async () => {
   }
 }
 
-// 提交表单
+// 提交表单（发布：publish_status=1）
 const submitForm = (formName) => {
   if (article.viewStatus === false && !article.password) {
     ElMessage({
@@ -253,6 +255,7 @@ const submitForm = (formName) => {
 
   ruleForm.value.validate((valid) => {
     if (valid) {
+      article.publishStatus = 1
       if (!id.value) {
         saveArticle(article)
       } else {
@@ -268,6 +271,21 @@ const submitForm = (formName) => {
   });
 }
 
+// 存为草稿（publish_status=0）：仅要求标题与正文，便于随时暂存
+const submitDraft = () => {
+  if (!article.articleTitle || !article.articleContent) {
+    ElMessage({ message: '草稿至少需要填写标题和正文！', type: 'warning' })
+    return
+  }
+  article.publishStatus = 0
+  if (!id.value) {
+    saveArticle(article)
+  } else {
+    article.id = id.value
+    updateArticle(article)
+  }
+}
+
 // 重置表单
 const resetForm = (formName) => {
   ruleForm.value.resetFields();
@@ -279,7 +297,7 @@ const resetForm = (formName) => {
 // 保存文章
 const saveArticle = async (value) => {
   try {
-    await ElMessageBox.confirm('确认保存？', '提示', {
+    await ElMessageBox.confirm(value.publishStatus === 0 ? '确认存为草稿？' : '确认保存并发布？', '提示', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
       type: 'warning',
@@ -288,10 +306,10 @@ const saveArticle = async (value) => {
 
     await articleApi.saveArticle(value)
     ElMessage({
-      message: "保存成功！",
+      message: value.publishStatus === 0 ? '已存为草稿！' : "保存成功！",
       type: "success"
     });
-    router.push({path: '/admin/article/list'});
+    router.push({path: value.publishStatus === 0 ? '/admin/article/draft' : '/admin/article/list'});
   } catch (error) {
     if (error !== 'cancel') {
       ElMessage({
@@ -310,7 +328,7 @@ const saveArticle = async (value) => {
 // 更新文章
 const updateArticle = async (value) => {
   try {
-    await ElMessageBox.confirm('确认保存？', '提示', {
+    await ElMessageBox.confirm(value.publishStatus === 0 ? '确认存为草稿？' : '确认保存并发布？', '提示', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
       type: 'warning',
@@ -319,10 +337,10 @@ const updateArticle = async (value) => {
 
     await articleApi.updateArticle(value)
     ElMessage({
-      message: "保存成功！",
+      message: value.publishStatus === 0 ? '已存为草稿！' : "保存成功！",
       type: "success"
     });
-    router.push({path: '/admin/article/list'});
+    router.push({path: value.publishStatus === 0 ? '/admin/article/draft' : '/admin/article/list'});
   } catch (error) {
     if (error !== 'cancel') {
       ElMessage({
@@ -340,6 +358,10 @@ const updateArticle = async (value) => {
 
 // 组件挂载时获取数据
 onMounted(() => {
+  // 从草稿箱“新建草稿”进入（无 id 且 draft=1）：默认发布态为草稿
+  if (!id.value && route.query.draft === '1') {
+    article.publishStatus = 0
+  }
   getSortAndLabel();
 })
 </script>
