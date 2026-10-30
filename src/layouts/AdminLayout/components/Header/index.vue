@@ -60,23 +60,69 @@
           </div>
         </el-tooltip>
         <el-divider direction="vertical" class="header-divider" />
-        <el-dropdown placement="bottom" :show-timeout="100" :hide-timeout="150">
-          <div class="user-badge">
-            <el-avatar :size="28" :src="currentAdmin.avatar" class="user-badge-avatar">
-              {{ currentAdmin.username?.[0] || 'U' }}
-            </el-avatar>
-            <span class="user-badge-name">{{ currentAdmin.username || '管理员' }}</span>
-            <el-icon class="user-arrow"><ArrowDown /></el-icon>
-          </div>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item @click="logout">
-                <el-icon><SwitchButton /></el-icon>
-                退出登录
-              </el-dropdown-item>
-            </el-dropdown-menu>
+        <el-popover
+          v-model:visible="userExpanded"
+          trigger="hover"
+          placement="bottom-end"
+          :width="252"
+          :show-after="100"
+          :hide-after="140"
+          :offset="12"
+          :show-arrow="false"
+          popper-class="user-panel-popper"
+        >
+          <template #reference>
+            <button
+              type="button"
+              class="user-badge"
+              :class="{ 'is-expanded': userExpanded }"
+              aria-label="后台账号菜单"
+              :aria-expanded="userExpanded"
+              @click="userExpanded = !userExpanded"
+              @keydown.esc.stop="closeUserPanel"
+            >
+              <el-avatar :size="28" :src="adminAvatarSrc" class="user-badge-avatar">
+                {{ adminDisplayName[0] }}
+              </el-avatar>
+              <span class="user-badge-name" :title="adminDisplayName">{{ adminDisplayName }}</span>
+              <el-icon class="user-arrow"><ArrowDown /></el-icon>
+            </button>
           </template>
-        </el-dropdown>
+          <div class="user-panel" @keydown.esc.stop="closeUserPanel">
+            <div class="user-panel__head">
+              <el-avatar :size="52" :src="adminAvatarSrc" class="user-badge-avatar">
+                {{ adminDisplayName[0] }}
+              </el-avatar>
+              <div class="user-panel__meta">
+                <div class="user-panel__name" :title="adminDisplayName">{{ adminDisplayName }}</div>
+                <div class="user-panel__sub" :title="adminSubInfo">{{ adminSubInfo }}</div>
+              </div>
+            </div>
+
+            <div class="user-panel__divider" />
+
+            <ul class="user-panel__menu" aria-label="后台账号导航">
+              <li>
+                <button type="button" class="user-panel__item user-panel__menu-button" @click="navigateFromPanel(adminHome(currentAdmin.userType))">
+                  <el-icon class="user-panel__icon"><Monitor /></el-icon>
+                  <span>工作台</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="user-panel__item user-panel__menu-button" @click="navigateFromPanel('/')">
+                  <el-icon class="user-panel__icon"><House /></el-icon>
+                  <span>网站首页</span>
+                </button>
+              </li>
+            </ul>
+
+            <div class="user-panel__divider" />
+
+            <button type="button" class="user-panel__logout" @click="logout">
+              退出登录
+            </button>
+          </div>
+        </el-popover>
       </div>
     </div>
     <tab-bar />
@@ -84,15 +130,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore, useUserStore, useAdminTabsStore, useUiStore } from '@/stores'
 import { ElMessage } from 'element-plus'
 import {
-  House, ArrowDown, SwitchButton, Bell, FullScreen, Moon, Menu, Refresh,
+  House, ArrowDown, Monitor, Bell, FullScreen, Moon, Menu, Refresh,
   Search, ChatDotRound, Reading, Setting,
 } from '@element-plus/icons-vue'
 import { authApi } from '@/api/index.js'
+import { adminHome } from '@/auth/navigation'
 import TabBar from '../TagsView/index.vue'
 
 interface AdminUser {
@@ -110,6 +157,25 @@ const tabStore = useAdminTabsStore()
 const uiStore = useUiStore()
 
 const currentAdmin = computed(() => userStore.currentAdmin)
+// 后台卡片只读取后台会话，前台可能登录的是另一个账号。
+const adminAvatarSrc = computed(() => currentAdmin.value.avatar || '')
+const adminDisplayName = computed(() => currentAdmin.value.username || '管理员')
+const adminSubInfo = computed(
+  () => currentAdmin.value.email || currentAdmin.value.introduction || '后台管理账号'
+)
+const userExpanded = ref(false)
+
+const closeUserPanel = (): void => {
+  userExpanded.value = false
+}
+
+const navigateFromPanel = (path: string): void => {
+  closeUserPanel()
+  router.push(path)
+}
+
+watch(() => route.fullPath, closeUserPanel)
+
 const currentTabTitle = computed(
   () => tabStore.tabs.find(t => t.path === route.path)?.title || '工作台'
 )
@@ -146,6 +212,7 @@ const toggleSidebar = (): void => {
 }
 
 const logout = async (): Promise<void> => {
+  closeUserPanel()
   try {
     await authApi.logout('admin')
   } catch (error: any) {
@@ -289,14 +356,31 @@ const logout = async (): Promise<void> => {
   background: #fff;
   border: 1px solid #e2e8f0;
   border-radius: 20px;
+  font-family: inherit;
   font-size: 13px;
   color: #334155;
   cursor: pointer;
   transition: background 0.15s ease;
   margin-left: 4px;
 }
-.user-badge:hover { background: #eef2ff; }
+.user-badge:hover,
+.user-badge.is-expanded { background: #eef2ff; }
+.user-badge:focus-visible {
+  outline: 2px solid #4f46e5;
+  outline-offset: 3px;
+}
 .user-badge-avatar { flex-shrink: 0; }
+.user-panel__menu-button {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+}
+.user-panel__logout:focus-visible {
+  outline: 2px solid var(--navbar-text);
+  outline-offset: 2px;
+}
 .user-badge-name {
   font-weight: 500;
   max-width: 90px;
@@ -304,5 +388,14 @@ const logout = async (): Promise<void> => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.user-arrow { font-size: 12px; color: #94a3b8; }
+.user-arrow {
+  font-size: 12px;
+  color: #94a3b8;
+  transition: transform 0.18s ease;
+}
+.user-badge.is-expanded .user-arrow { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) {
+  .user-badge,
+  .user-arrow { transition: none; }
+}
 </style>
