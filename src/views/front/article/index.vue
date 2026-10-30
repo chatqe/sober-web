@@ -647,8 +647,9 @@ const pwdCloseBtn = () => {
   background-repeat: no-repeat;
   filter: blur(60px) saturate(1.3);
   opacity: var(--cover-tint-opacity, 0.28);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 40%, rgba(0, 0, 0, 0) 88%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 40%, rgba(0, 0, 0, 0) 88%);
+  /* 顶部保留透明缓冲后渐入光晕，与导航底色连续；缓冲也覆盖胶囊阈值内的轻微滚动。 */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 24px, #000 20%, #000 40%, transparent 88%);
+  mask-image: linear-gradient(to bottom, transparent 0, transparent 24px, #000 20%, #000 40%, transparent 88%);
   pointer-events: none;
   z-index: 0;
 }
