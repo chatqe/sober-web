@@ -1,10 +1,14 @@
 <template>
   <div class="index-container">
-    <!-- 导航栏 -->
-    <NavBar />
+    <div class="front-page-surface"
+         :data-surface="frontSurface"
+         :class="{ 'is-nav-scrolled': navScrolled }">
+      <!-- 导航栏 -->
+      <NavBar :surface="frontSurface" :not-top="navScrolled" />
 
-    <div id="main-container">
-      <router-view :key="`${authStore.web.generation}-${authStore.web.status === 'verified'}`"></router-view>
+      <div id="main-container">
+        <router-view :key="`${authStore.web.generation}-${authStore.web.status === 'verified'}`"></router-view>
+      </div>
     </div>
 
     <MyFooter v-bind="footerCfg" />
@@ -113,7 +117,7 @@ import { useUiStore } from '@/stores/modules/ui'
 import { useAuthStore, useSortInfoStore, useSysConfigStore, useScrollStore, useUserStore, useWebInfoStore } from '@/stores'
 import { authApi, systemApi, webApi } from '@/api'
 import MyFooter from '@/components/business/MyFooter.vue'
-import { routeMeta } from '@/router/metaCfg'
+import { resolveFrontSurface, routeMeta } from '@/router/metaCfg'
 import AuthModal from '@/components/business/auth/AuthModal.vue'
 import NavBar from './components/NavBar.vue'
 import FloatingTools from './components/FloatingTools.vue'
@@ -135,6 +139,8 @@ const currBgImg: Ref<string> = ref('')
 
 const adminLogin = computed(() => authStore.webCanManage)
 const listNavBar = computed(() => sortInfoStore.listNavBar)
+const frontSurface = computed(() => resolveFrontSurface(route.matched))
+const navScrolled = computed(() => scrollStore.scrollY > 20)
 
 // 回顶按钮：滚动超过一屏 + 30px 后显示
 const toolButton = computed(() => scrollStore.scrollY - scrollStore.innerHeight > 30)
@@ -142,7 +148,10 @@ const toolButton = computed(() => scrollStore.scrollY - scrollStore.innerHeight 
 const footerCfg = computed(() => {
   for (let i = route.matched.length - 1; i >= 0; i--) {
     const key = route.matched[i].name
-    if (key && typeof key === 'string' && routeMeta[key]) return routeMeta[key]
+    if (key && typeof key === 'string' && routeMeta[key]) {
+      const { gradDir, visible } = routeMeta[key]
+      return { gradDir, visible }
+    }
   }
   return undefined
 })
@@ -261,10 +270,31 @@ async function getSortInfo(): Promise<void> {
 
 <style scoped>
 #main-container {
-  padding-top: 60px;
+  padding-top: var(--front-nav-height);
+}
+
+/* 阅读底层不参与页面动画，加载和入场期间也不会露出全局图片。 */
+.front-page-surface[data-surface='reading'] {
+  min-height: 100vh;
+  min-height: 100svh;
+  background: var(--background);
+}
+
+/* 首屏导航保持透明，由布局背板隔开正文光晕；胶囊态不保留全宽横条。 */
+.front-page-surface[data-surface='reading']:not(.is-nav-scrolled)::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--front-nav-height);
+  background: var(--background);
+  z-index: 99;
+  pointer-events: none;
 }
 
 .index-container {
+  --front-nav-height: 60px;
   min-height: 100vh;
   background-image: v-bind(currBgImg);
   background-size: cover;

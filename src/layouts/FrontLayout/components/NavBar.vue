@@ -6,6 +6,7 @@
       :style="topBgStyle"
       :class="[
         { 'not-top': notTop },
+        { 'is-reading': props.surface === 'reading' },
         { 'is-hidden': !dataShow },
         { hoverEnter: (hoverEnter || route.path.includes('/favorite') || route.path === '/travel') && !notTop },
       ]"
@@ -198,6 +199,15 @@ import { useUserStore } from '@/stores/modules/user'
 import { useScrollStore } from '@/stores/modules/scroll'
 import { useSortInfoStore } from '@/stores/modules/categoryInfo'
 import type { CommonUtils } from '@/types'
+import type { FrontSurface } from '@/router/metaCfg'
+
+const props = withDefaults(defineProps<{
+  surface?: FrontSurface
+  notTop?: boolean
+}>(), {
+  surface: 'scenic',
+  notTop: false,
+})
 
 const route = useRoute()
 const router = useRouter()
@@ -226,7 +236,7 @@ const dropdownExpanded = computed(
 const hideThreshold = computed(() => Math.max(350, scrollStore.innerHeight * 0.35))
 
 // 胶囊态：滚动超过 20px
-const notTop = computed(() => scrollStore.scrollY > 20)
+const notTop = computed(() => props.notTop)
 
 // 首页缺少背景图数据时的顶部兜底：每次进入首页随机选择一组灰色渐变
 const GREY_GRADIENT_COUNT = 10
@@ -239,7 +249,7 @@ watch(() => route.path, (p) => {
 })
 // 后端返回首页背景图后保持顶部透明；仅无背景图数据时显示渐变兜底，胶囊态保持原样
 const topBgStyle = computed(() =>
-  isHome.value && !notTop.value && $common.isEmpty(webInfoStore.webInfo?.backgroundImage)
+  props.surface === 'scenic' && isHome.value && !notTop.value && $common.isEmpty(webInfoStore.webInfo?.backgroundImage)
     ? { backgroundImage: homeGradient.value }
     : {},
 )
@@ -307,7 +317,7 @@ async function handleLogout(): Promise<void> {
 <style scoped>
 .toolbar-content {
   width: 100%;
-  height: 60px;
+  height: var(--front-nav-height, 60px);
   color: var(--white);
   user-select: none;
   /* 全宽态：完全透明（含 0 值毛玻璃层）；胶囊态变量可过渡为实色+blur，
@@ -331,6 +341,11 @@ async function handleLogout(): Promise<void> {
 
 .toolbar-content.hoverEnter {
   box-shadow: 0 1px 3px 0 rgba(0, 34, 77, 0.05);
+}
+
+/* 阅读页首屏透出布局底色，前景色与主题同步。 */
+.toolbar-content.is-reading {
+  color: var(--navbar-text);
 }
 
 /* 胶囊态：边框 + 背景 + 阴影 + 模糊 + 距顶 16px（对齐原版 top: 1rem） */
@@ -392,6 +407,7 @@ async function handleLogout(): Promise<void> {
 }
 
 /* 胶囊态：白底深字，关闭投影 */
+.toolbar-content.is-reading .toolbar-title,
 .toolbar-content.not-top .toolbar-title {
   text-shadow: none;
 }
@@ -408,6 +424,7 @@ async function handleLogout(): Promise<void> {
   padding: 0;
   border: none;
   background: transparent;
+  color: inherit;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -434,7 +451,7 @@ async function handleLogout(): Promise<void> {
   list-style: none;
   margin: 0 6px;
   font-size: 17px;
-  height: 60px;
+  height: var(--front-nav-height, 60px);
   display: flex;
   align-items: center;
   position: relative;
@@ -456,10 +473,12 @@ async function handleLogout(): Promise<void> {
 }
 
 /* 胶囊态：hover 与选中项用内层药丸底色（对齐 ragnote，替代原下划线） */
+.toolbar-content.is-reading .scroll-menu li:hover .my-menu,
 .toolbar-content.not-top .scroll-menu li:hover .my-menu {
   background-color: var(--navbar-hover-pill);
 }
 
+.toolbar-content.is-reading .scroll-menu li.nav-active .my-menu,
 .toolbar-content.not-top .scroll-menu li.nav-active .my-menu {
   background-color: var(--navbar-active-pill);
 }
@@ -483,6 +502,7 @@ async function handleLogout(): Promise<void> {
     background-color 0.2s ease;
 }
 
+.toolbar-content.is-reading .scroll-menu li .my-menu,
 .toolbar-content.not-top .scroll-menu li .my-menu {
   text-shadow: none;
 }
@@ -492,10 +512,13 @@ async function handleLogout(): Promise<void> {
   transition: color 0.3s ease;
 }
 
+.toolbar-content.is-reading .scroll-menu li .my-menu span,
 .toolbar-content.not-top .scroll-menu li .my-menu span {
   color: var(--navbar-text);
 }
 
+.toolbar-content.is-reading .scroll-menu li:hover .my-menu span,
+.toolbar-content.is-reading .scroll-menu li.nav-active .my-menu span,
 .toolbar-content.not-top .scroll-menu li.nav-active .my-menu span {
   color: var(--navbar-text-hover);
 }
@@ -503,7 +526,7 @@ async function handleLogout(): Promise<void> {
 .user-center {
   display: flex;
   align-items: center;
-  height: 60px;
+  height: var(--front-nav-height, 60px);
   margin-right: 25px;
 }
 
