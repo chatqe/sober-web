@@ -34,7 +34,12 @@
                     {{ article.tag.name }}
                   </span>
                 </span>
-                <span class="row-arrow"><el-icon><ArrowRight /></el-icon></span>
+                <span class="row-arrow">
+                  <svg class="arrow-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line class="arrow-shaft" x1="5" y1="12" x2="19" y2="12"/>
+                    <polyline class="arrow-head" points="12 5 19 12 12 19"/>
+                  </svg>
+                </span>
               </div>
             </div>
           </div>
@@ -49,7 +54,6 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowRight } from '@element-plus/icons-vue'
 import { useArticleOverview, toMonthDay, type OverviewArticle } from '@/composables/useArticleOverview'
 
 const router = useRouter()
@@ -231,11 +235,12 @@ onMounted(load)
   padding: 13px 12px;
   border-radius: 10px;
   cursor: pointer;
-  transition: background 0.2s ease;
+  transition: background 0.2s, color 0.2s;
 }
 
+/* 移入特效复刻自 ragnote.top/timeline .archive-entry：6% 主文字色淡底 */
 .tl-row:hover {
-  background: var(--favoriteBg);
+  background: color-mix(in srgb, var(--articleFontColor) 6%, transparent);
 }
 
 .row-date {
@@ -250,6 +255,7 @@ onMounted(load)
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition: color 0.2s;
 }
 
 .tl-row:hover .row-title {
@@ -273,10 +279,48 @@ onMounted(load)
   font-weight: 600;
 }
 
+/* 箭头为两段式 SVG：shaft 箭杆默认收起，移入时伸展 + 整体右移，复刻参考站动效 */
 .row-arrow {
   color: var(--articleGreyFontColor);
   display: inline-flex;
   justify-content: flex-end;
+  transition: color 0.2s, transform 0.25s;
+}
+
+.arrow-shaft {
+  opacity: 0;
+  transform: translate(8px) scaleX(0);
+  transform-origin: right center;
+  transition: opacity 0.25s, transform 0.25s;
+}
+
+.arrow-head {
+  transition: transform 0.25s;
+}
+
+.tl-row:hover .row-arrow {
+  color: var(--themeBackground);
+  transform: translate(2px);
+}
+
+.tl-row:hover .arrow-shaft {
+  opacity: 1;
+  transform: translate(1px) scaleX(1);
+}
+
+.tl-row:hover .arrow-head {
+  transform: translate(1px);
+}
+
+/* 无障碍降级：系统减弱动效时关闭行移入过渡，仅保留静态变色 */
+@media (prefers-reduced-motion: reduce) {
+  .tl-row,
+  .row-title,
+  .row-arrow,
+  .arrow-shaft,
+  .arrow-head {
+    transition: none;
+  }
 }
 
 /* ---------- 响应式 ---------- */
