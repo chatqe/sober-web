@@ -2,7 +2,7 @@
 import {computed, defineAsyncComponent, inject, onMounted, onUnmounted, ref, watch} from 'vue'
 import {useRouter} from 'vue-router'
 import {ElMessage} from 'element-plus'
-import {useAuthStore, useUserStore, useWebInfoStore} from '@/stores'
+import {useAuthStore, useUiStore, useUserStore, useWebInfoStore} from '@/stores'
 import {authApi, userApi} from '@/api/index.js'
 import {EmailBizType} from "@/constant/index.js";
 
@@ -21,6 +21,17 @@ const uploadPicture = defineAsyncComponent(() => import("../../media/UploadPictu
 const userStore = useUserStore()
 const webInfoStore = useWebInfoStore()
 const authStore = useAuthStore()
+const uiStore = useUiStore()
+
+// 登录/注册成功后的落地页：默认留在唤起弹窗的当前页；
+// 仅当路由守卫拦截过（pendingAuthPath）才回跳到目标页，不再强制重定向到首页。
+function finishAuthNavigate() {
+  const target = uiStore.pendingAuthPath
+  uiStore.clearPendingAuthPath()
+  if (target && target !== router.currentRoute.value.fullPath) {
+    return router.push(target)
+  }
+}
 
 // 背景图片
 const bgImg = webInfoStore.webInfo.randomCover[Math.floor(Math.random() * webInfoStore.webInfo.randomCover.length)]
@@ -209,7 +220,7 @@ const login = async () => {
       account.value = ""
       loginPwd.value = ""
       close()
-      await router.push({path: '/'})
+      await finishAuthNavigate()
     }
   } catch (error) {
     ElMessage({
@@ -267,7 +278,7 @@ const register = async () => {
       code.value = ""
       email.value = ""
       close()
-      await router.push({path: '/'})
+      await finishAuthNavigate()
     }
   } catch (error) {
     ElMessage.error(error.message)
