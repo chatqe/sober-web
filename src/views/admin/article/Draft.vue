@@ -18,7 +18,7 @@
         >
           <template #prefix><el-icon><Search /></el-icon></template>
         </el-input>
-        <el-button type="primary" :icon="Plus" @click="createDraft">新建草稿</el-button>
+        <el-button type="primary" plain :icon="Plus" @click="createDraft">新建草稿</el-button>
       </div>
     </div>
 

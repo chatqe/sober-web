@@ -5,7 +5,6 @@
       :page-size="pagination.size"
       :total="pagination.total"
       @page-change="handlePageChange"
-      @refresh="getLoves"
     >
       <template #header>
         <div class="section-header">

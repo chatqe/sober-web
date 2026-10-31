@@ -5,7 +5,6 @@
       :page-size="pagination.size"
       :total="pagination.total"
       @page-change="handlePageChange"
-      @refresh="getMessages"
     >
       <template #toolbar>
         <el-input v-model="pagination.keyword" placeholder="留言内容" class="filter-input" clearable>

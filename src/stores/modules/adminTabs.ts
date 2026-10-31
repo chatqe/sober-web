@@ -24,6 +24,7 @@ const ROUTE_TITLE_MAP: Record<string, string> = {
   '/admin/comment/list': '评论管理',
   '/admin/danmaku/list': '弹幕管理',
   '/admin/message/list': '留言管理',
+  '/admin/moment/list': '动态管理',
   '/admin/file/list': '文件库',
   '/admin/file/recycle': '回收站',
   '/admin/file/governance': '治理工具',
@@ -33,6 +34,8 @@ const ROUTE_TITLE_MAP: Record<string, string> = {
 
 export const useAdminTabsStore = defineStore('adminTabs', () => {
   const tabs = ref<RouteTab[]>([])
+  // .tab-scroll 页签容器最多驻留 10 个不重复页签，超出时剔除最早打开的非首页页签
+  const MAX_TABS = 10
   const auth = useAuthStore()
   const homePath = computed(() => adminHome(auth.admin.session?.user.userType))
   const activePath = ref('')
@@ -48,6 +51,16 @@ export const useAdminTabsStore = defineStore('adminTabs', () => {
 
   const getTabTitle = (path: string): string => {
     return ROUTE_TITLE_MAP[path] || path.split('/').pop() || '页面'
+  }
+
+  // 新页签插入后统一限流：从头部剔除最早打开的非首页页签，工作台始终保底
+  const trimToLimit = (): void => {
+    while (tabs.value.length > MAX_TABS) {
+      const dropIdx = tabs.value.findIndex(t => t.path !== homePath.value)
+      if (dropIdx === -1) return
+      const [dropped] = tabs.value.splice(dropIdx, 1)
+      if (dropped) openPaths.value.delete(dropped.path)
+    }
   }
 
   // 根据当前路由初始化 tabs（在 router ready 后调用一次）
@@ -66,6 +79,7 @@ export const useAdminTabsStore = defineStore('adminTabs', () => {
     }
     openPaths.value.add(route.path)
     activePath.value = route.path
+    trimToLimit()
   }
 
   const addTab = (route: RouteLocationNormalized): void => {
@@ -89,6 +103,7 @@ export const useAdminTabsStore = defineStore('adminTabs', () => {
         tabs.value.unshift({ path, fullPath: route.fullPath, title: getTabTitle(path) })
       }
     }
+    trimToLimit()
     activePath.value = path
   }
 

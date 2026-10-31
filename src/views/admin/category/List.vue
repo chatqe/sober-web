@@ -7,10 +7,9 @@
       :total="sortPagination.total"
       @page-change="handleSortPageChange"
       @size-change="handleSizeChange"
-      @refresh="getSortInfo"
     >
       <template #actions>
-        <el-button type="primary" @click="openAddSort">新增分类</el-button>
+        <el-button type="primary" plain @click="openAddSort">新增分类</el-button>
       </template>
 
       <el-table

@@ -7,7 +7,6 @@
       :total="pagination.total"
       @page-change="handlePageChange"
       @size-change="handleSizeChange"
-      @refresh="getDanmakus"
     >
       <template #toolbar>
         <el-input v-model="pagination.keyword" placeholder="搜索弹幕内容" class="filter-input" clearable>
@@ -19,6 +18,11 @@
 
       <el-table :data="danmakus" border class="table" stripe header-cell-class-name="table-header">
         <el-table-column prop="id" label="ID" min-width="90" align="center" show-overflow-tooltip />
+        <el-table-column label="头像" align="center" width="70">
+          <template #default="scope">
+            <TableThumb class="table-td-avatar" :src="scope.row.avatar" :preview="false" />
+          </template>
+        </el-table-column>
         <el-table-column prop="message" label="留言内容" min-width="220" align="left" show-overflow-tooltip />
         <el-table-column label="创建时间" align="center" width="170">
           <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
@@ -113,4 +117,13 @@ onMounted((): void => {
 <style scoped>
 .page-container { display: flex; flex-direction: column; gap: 16px; }
 .filter-input { width: 220px; }
+
+/* 头像统一圆形展示，尺寸对齐用户管理列表的缩略图规范 */
+.table-td-avatar {
+  display: block;
+  margin: auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
 </style>

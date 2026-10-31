@@ -3,7 +3,7 @@
     <!-- 页头（可选）：标题描述等，位于工具栏之上 -->
     <slot name="header" />
 
-    <!-- 表格工具栏：左侧筛选/主操作，右侧附加操作 + 容器图标组 -->
+    <!-- 表格工具栏：左侧筛选/主操作，右侧附加操作 + 密度图标 -->
     <div class="pro-table__head">
       <div class="pro-table__tools">
         <slot name="toolbar" />
@@ -12,20 +12,8 @@
       <div class="pro-table__actions">
         <slot name="actions" />
 
-        <div v-if="showRefresh || showDensity || showFullscreen" class="pro-table__icons">
-          <el-tooltip v-if="showRefresh" content="刷新" placement="top">
-            <button
-              type="button"
-              class="pro-table__icon"
-              :class="{ 'is-spinning': spinning }"
-              aria-label="刷新表格"
-              @click="handleRefresh"
-            >
-              <el-icon><Refresh /></el-icon>
-            </button>
-          </el-tooltip>
-
-          <el-popover v-if="showDensity" placement="bottom-end" :width="116" trigger="click">
+        <div v-if="showDensity" class="pro-table__icons">
+          <el-popover placement="bottom-end" :width="116" trigger="click">
             <template #reference>
               <button type="button" class="pro-table__icon" aria-label="表格密度">
                 <el-icon><Sort /></el-icon>
@@ -42,15 +30,6 @@
               </li>
             </ul>
           </el-popover>
-
-          <el-tooltip v-if="showFullscreen" :content="isFullscreen ? '退出全屏' : '全屏'" placement="top">
-            <button type="button" class="pro-table__icon" aria-label="全屏" @click="toggleFullscreen">
-              <el-icon>
-                <ScaleToOriginal v-if="isFullscreen" />
-                <FullScreen v-else />
-              </el-icon>
-            </button>
-          </el-tooltip>
         </div>
       </div>
     </div>
@@ -76,8 +55,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { FullScreen, Refresh, ScaleToOriginal, Sort } from '@element-plus/icons-vue'
+import { computed, ref } from 'vue'
+import { Sort } from '@element-plus/icons-vue'
 
 type Density = 'compact' | 'default' | 'loose'
 
@@ -91,9 +70,7 @@ const props = withDefaults(defineProps<{
   pageSizes?: number[]
   loading?: boolean
   showPagination?: boolean
-  showRefresh?: boolean
   showDensity?: boolean
-  showFullscreen?: boolean
 }>(), {
   page: 1,
   pageSize: 10,
@@ -101,9 +78,7 @@ const props = withDefaults(defineProps<{
   pageSizes: () => [],
   loading: false,
   showPagination: true,
-  showRefresh: true,
-  showDensity: true,
-  showFullscreen: true
+  showDensity: true
 })
 
 const emit = defineEmits<{
@@ -111,7 +86,6 @@ const emit = defineEmits<{
   (e: 'update:pageSize', value: number): void
   (e: 'page-change', value: number): void
   (e: 'size-change', value: number): void
-  (e: 'refresh'): void
 }>()
 
 const DENSITY_OPTIONS: Array<{ label: string; value: Density }> = [
@@ -121,8 +95,6 @@ const DENSITY_OPTIONS: Array<{ label: string; value: Density }> = [
 ]
 
 const density = ref<Density>('default')
-const spinning = ref(false)
-const isFullscreen = ref(false)
 
 // 有每页条数档位时才占用分页空间
 const layout = computed(() =>
@@ -140,39 +112,6 @@ const handleSizeChange = (value: number): void => {
   emit('update:pageSize', value)
   emit('size-change', value)
 }
-
-// 刷新图标仅做 600ms 反馈，真正的取数由调用方在 refresh 中完成
-const handleRefresh = (): void => {
-  if (spinning.value) return
-  spinning.value = true
-  window.setTimeout(() => { spinning.value = false }, 600)
-  emit('refresh')
-}
-
-const syncFullscreen = (): void => {
-  isFullscreen.value = document.fullscreenElement === document.documentElement
-}
-
-// 整页全屏而不是表格自身：弹层/提示都 teleport 到 body，局部全屏会让它们一起隐形
-const toggleFullscreen = async (): Promise<void> => {
-  try {
-    if (document.fullscreenElement) {
-      await document.exitFullscreen()
-    } else {
-      await document.documentElement.requestFullscreen()
-    }
-  } catch {
-    // 浏览器拒绝全屏（如 iframe 权限）时保持原状
-  }
-}
-
-onMounted(() => {
-  document.addEventListener('fullscreenchange', syncFullscreen)
-})
-
-onBeforeUnmount(() => {
-  document.removeEventListener('fullscreenchange', syncFullscreen)
-})
 </script>
 
 <style scoped>
@@ -236,15 +175,6 @@ onBeforeUnmount(() => {
   color: #27ba9b;
 }
 
-.pro-table__icon.is-spinning :deep(svg) {
-  animation: pro-table-spin 600ms ease;
-}
-
-@keyframes pro-table-spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
 .pro-table__density {
   margin: 0;
   padding: 0;
@@ -287,6 +217,20 @@ onBeforeUnmount(() => {
   padding: 12px 0;
 }
 
+/* 自定义列表（非 el-table）的密度契约：插槽内容带不到本组件 scope，:deep 祖先选择器无法命中，
+   改由容器下发 CSS 变量，页面样式自行消费（参见文章列表页行内边距） */
+.pro-table__body {
+  --pro-table-row-padding: 16px 12px;
+}
+
+.pro-table__body.is-compact {
+  --pro-table-row-padding: 8px 12px;
+}
+
+.pro-table__body.is-loose {
+  --pro-table-row-padding: 24px 12px;
+}
+
 /* 表头统一浅底，避免各页各自覆盖 */
 .pro-table__body :deep(th.el-table__cell) {
   background: #f8fafc;
@@ -319,10 +263,6 @@ onBeforeUnmount(() => {
 @media (prefers-reduced-motion: reduce) {
   .pro-table__icon {
     transition: none;
-  }
-
-  .pro-table__icon.is-spinning :deep(svg) {
-    animation: none;
   }
 }
 </style>

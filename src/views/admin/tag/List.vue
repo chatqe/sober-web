@@ -5,7 +5,6 @@
       :page-size="pagination.pageSize"
       :total="pagination.total"
       @page-change="handlePageChange"
-      @refresh="getTags"
     >
       <template #toolbar>
         <el-select v-model="pagination.categoryId" placeholder="分类" class="filter-select" clearable>
@@ -16,7 +15,7 @@
         <el-button @click="clearSearch">清除</el-button>
       </template>
       <template #actions>
-        <el-button type="primary" @click="openAdd">新增</el-button>
+        <el-button type="primary" plain @click="openAdd">新增</el-button>
       </template>
 
       <el-table :data="tags" border class="table" stripe header-cell-class-name="table-header">
