@@ -48,36 +48,124 @@
         <el-input maxlength="60" v-model="article.tips"></el-input>
       </el-form-item>
 
-      <el-form-item label="封面" prop="articleCover">
-        <div class="field-inline">
-          <el-input v-model="article.articleCover"></el-input>
-          <el-button @click="coverPickerVisible = true">从图片库选择</el-button>
-          <TableThumb class="table-td-thumb" :src="article.articleCover" />
+      <el-form-item prop="articleCover">
+        <template #label>
+          <span class="field-label">添加封面
+            <el-tooltip content="建议 16:10，可从图片库选择或当场上传" placement="top">
+              <el-icon class="label-tip"><QuestionFilled /></el-icon>
+            </el-tooltip>
+          </span>
+        </template>
+        <div class="cover-field">
+          <div v-if="article.articleCover" class="cover-card">
+            <el-image :src="article.articleCover" fit="cover" class="cover-img">
+              <template #error>
+                <div class="cover-broken"><el-icon><Picture /></el-icon></div>
+              </template>
+            </el-image>
+            <div class="cover-mask">
+              <span class="cover-op" title="预览" @click="coverPreviewVisible = true"><el-icon><View /></el-icon></span>
+              <span class="cover-op" title="删除" @click="clearCover"><el-icon><Delete /></el-icon></span>
+            </div>
+          </div>
+          <div v-else class="cover-add" @click="coverPickerVisible = true">
+            <el-icon class="cover-add-icon"><Plus /></el-icon>
+            <span>添加封面</span>
+          </div>
+          <el-button class="cover-pick-btn" size="small" @click="coverPickerVisible = true">
+            {{ article.articleCover ? '更换封面' : '从图片库选择' }}
+          </el-button>
         </div>
-        <uploadPicture scope="admin" class="form-uploader" :prefix="'articleCover'" @addPicture="addArticleCover"
-                       :maxSize="8"
-                       :maxNumber="1"></uploadPicture>
+        <el-image-viewer
+          v-if="coverPreviewVisible"
+          :url-list="[article.articleCover]"
+          hide-on-click-modal
+          @close="coverPreviewVisible = false" />
       </el-form-item>
-      <el-form-item label="分类" prop="categoryId">
-        <el-select v-model="article.categoryId" placeholder="请选择分类">
-          <el-option
-            v-for="item in sorts"
-            :key="item.id"
-            :label="item.label"
-            :value="item.id"
-            :disabled="item.disabled">
-          </el-option>
-        </el-select>
+
+      <el-form-item prop="categoryId">
+        <template #label>
+          <span class="field-label">分类专栏
+            <el-tooltip content="为文章选择一个所属分类" placement="top">
+              <el-icon class="label-tip"><QuestionFilled /></el-icon>
+            </el-tooltip>
+          </span>
+        </template>
+        <div class="picker-field">
+          <el-popover
+            v-model:visible="categoryPickerVisible"
+            trigger="click"
+            placement="bottom-start"
+            :width="300"
+            :offset="6"
+            popper-class="opt-popover">
+            <template #reference>
+              <span v-if="selectedCategory" class="sel-chip">
+                {{ selectedCategory.label }}
+                <el-icon class="chip-x" @click.stop="clearCategory"><Close /></el-icon>
+              </span>
+              <button v-else type="button" class="add-chip">选择分类专栏</button>
+            </template>
+            <div class="opt-panel">
+              <div class="opt-panel__head">
+                <span>分类专栏</span>
+                <el-icon class="opt-panel__close" @click="categoryPickerVisible = false"><Close /></el-icon>
+              </div>
+              <div class="opt-panel__body">
+                <button
+                  v-for="c in sorts"
+                  :key="c.id"
+                  type="button"
+                  class="opt-row"
+                  :class="{ 'is-active': c.id === article.categoryId }"
+                  :disabled="c.disabled"
+                  @click="chooseCategory(c.id)">
+                  {{ c.label }}
+                </button>
+                <p v-if="!sorts.length" class="opt-empty">暂无分类，请先新建</p>
+              </div>
+            </div>
+          </el-popover>
+
+          <el-popover
+            v-model:visible="categoryCreateVisible"
+            trigger="click"
+            placement="bottom-start"
+            :width="280"
+            :offset="6"
+            popper-class="opt-popover">
+            <template #reference>
+              <button type="button" class="dashed-btn"><el-icon><Plus /></el-icon> 新建分类专栏</button>
+            </template>
+            <div class="create-box">
+              <el-input
+                v-model="newCategoryName"
+                placeholder="输入分类名称，回车创建"
+                maxlength="30"
+                @keyup.enter="submitNewCategory" />
+              <el-button type="primary" :loading="creatingCategory" @click="submitNewCategory">创建</el-button>
+            </div>
+          </el-popover>
+        </div>
       </el-form-item>
-      <el-form-item label="标签" prop="tagId">
-        <el-select v-model="article.tagId" placeholder="请选择标签">
-          <el-option
-            v-for="item in labelsTemp"
-            :key="item.id"
-            :label="item.label"
-            :value="item.id">
-          </el-option>
-        </el-select>
+
+      <el-form-item prop="tagId">
+        <template #label>
+          <span class="field-label">文章标签
+            <el-tooltip content="标签需归属所选分类，可搜索或回车新建" placement="top">
+              <el-icon class="label-tip"><QuestionFilled /></el-icon>
+            </el-tooltip>
+          </span>
+        </template>
+        <div class="picker-field">
+          <span v-if="selectedTag" class="sel-chip">
+            {{ selectedTag.label }}
+            <el-icon class="chip-x" @click.stop="clearTag"><Close /></el-icon>
+          </span>
+          <button type="button" class="dashed-btn" @click="openTagDialog">
+            <el-icon><Plus /></el-icon> {{ selectedTag ? '更换文章标签' : '添加文章标签' }}
+          </button>
+        </div>
       </el-form-item>
       </el-form>
       <template #actions>
@@ -96,21 +184,62 @@
       upload-prefix="articleCover"
       :max-size="8"
       @confirm="applyCoverPick" />
+
+    <!-- 标签选择弹窗（对齐参考图4：搜索 + 候选标签 + 回车新建） -->
+    <el-dialog
+      v-model="tagDialogVisible"
+      title="标签"
+      width="560px"
+      top="10vh"
+      append-to-body
+      class="tag-dialog">
+      <el-input
+        v-model="newTagName"
+        class="tag-search"
+        clearable
+        placeholder="请输入文字搜索，Enter 键可添加自定义标签"
+        @keyup.enter="submitNewTag">
+        <template #prefix><el-icon><Search /></el-icon></template>
+      </el-input>
+      <p v-if="!article.categoryId" class="tag-tip">请先选择分类专栏：新建标签需归属某个分类</p>
+      <div class="tag-list">
+        <button
+          v-for="t in dialogTagOptions"
+          :key="t.id"
+          type="button"
+          class="tag-chip"
+          :class="{ 'is-active': t.id === article.tagId }"
+          @click="chooseTag(t.id)">
+          {{ t.label }}
+        </button>
+        <p v-if="!dialogTagOptions.length" class="opt-empty">没有匹配的标签，可输入名称回车新建</p>
+      </div>
+      <template #footer>
+        <div class="tag-footer">
+          <span class="tag-foot">
+            <template v-if="selectedTag">已选：<b>{{ selectedTag.label }}</b></template>
+            <template v-else>点击标签选择，或输入名称回车新建</template>
+          </span>
+          <el-button @click="tagDialogVisible = false">关闭</el-button>
+        </div>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, onMounted, onActivated, watch, computed, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Document } from '@element-plus/icons-vue'
+import {
+  Document, Plus, Close, Search, View, Delete, Picture, QuestionFilled,
+} from '@element-plus/icons-vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore, useAuthStore } from '@/stores'
-import { uploadApi, articleApi, categoryApi } from '@/api/index.js'
+import { uploadApi, articleApi, categoryApi, tagApi } from '@/api/index.js'
 import { isCancel } from 'axios'
 import { onBeforeUnmount } from 'vue'
 
 // 组件导入
-import uploadPicture from '../../../components/media/UploadPicture.vue'
 import ImagePickerDialog from '../../../components/media/ImagePickerDialog.vue'
 import { MdEditor } from 'md-editor-v3'
 import 'md-editor-v3/lib/style.css'
@@ -209,16 +338,108 @@ const imgAdd = async (file, insertImage) => {
   }
 }
 
-// 添加文章封面
-const addArticleCover = (res) => {
-  article.articleCover = res;
+// ===== 封面：预览 / 图片库选择 / 清除 =====
+const coverPickerVisible = ref(false)
+const coverPreviewVisible = ref(false)
+// 图片库选图：选中即回填封面地址（弹窗内也可直接上传）
+const applyCoverPick = (file, url) => {
+  article.articleCover = url
+}
+const clearCover = () => {
+  article.articleCover = ''
 }
 
-// 图片库选图：选中即回填封面地址
-const coverPickerVisible = ref(false);
-const applyCoverPick = (file, url) => {
-  article.articleCover = url;
-};
+// ===== 分类专栏 / 文章标签：单选样式化选择器（对齐参考图，数据模型仍为 categoryId/tagId 单值）=====
+const categoryPickerVisible = ref(false)
+const categoryCreateVisible = ref(false)
+const tagDialogVisible = ref(false)
+const newCategoryName = ref('')
+const creatingCategory = ref(false)
+const newTagName = ref('')
+const creatingTag = ref(false)
+
+const selectedCategory = computed(
+  () => sorts.value.find(s => s.id === article.categoryId) || null
+)
+const selectedTag = computed(
+  () => labels.value.find(l => l.id === article.tagId) || null
+)
+// 标签弹窗候选：已选分类则按分类过滤，否则展示全部；再按搜索词过滤
+const dialogTagOptions = computed(() => {
+  const base = article.categoryId
+    ? labels.value.filter(l => l.categoryId === article.categoryId)
+    : labels.value
+  const kw = newTagName.value.trim().toLowerCase()
+  return kw ? base.filter(l => (l.label || '').toLowerCase().includes(kw)) : base
+})
+
+const chooseCategory = (id) => {
+  article.categoryId = id
+  categoryPickerVisible.value = false
+}
+const clearCategory = () => {
+  article.categoryId = null
+}
+// 新建分类后重取 options 并按名称回填选中（save 接口不保证回传新 id）
+const submitNewCategory = async () => {
+  const name = newCategoryName.value.trim()
+  if (!name) {
+    ElMessage.warning('请输入分类名称')
+    return
+  }
+  creatingCategory.value = true
+  try {
+    await categoryApi.saveAdminCategory({ name })
+    await getSortAndLabel()
+    const created = sorts.value.find(s => s.label === name)
+    if (created) article.categoryId = created.id
+    newCategoryName.value = ''
+    categoryCreateVisible.value = false
+    ElMessage.success('分类已创建')
+  } catch (error) {
+    ElMessage.error(error?.message || '创建分类失败')
+  } finally {
+    creatingCategory.value = false
+  }
+}
+
+const openTagDialog = () => {
+  newTagName.value = ''
+  tagDialogVisible.value = true
+}
+const chooseTag = (id) => {
+  article.tagId = id
+  tagDialogVisible.value = false
+}
+const clearTag = () => {
+  article.tagId = null
+}
+// 新建标签：后端 TagSaveReqDTO 要求 categoryId，故必须先选分类
+const submitNewTag = async () => {
+  const name = newTagName.value.trim()
+  if (!name) {
+    ElMessage.warning('请输入标签名称')
+    return
+  }
+  if (!article.categoryId) {
+    ElMessage.warning('请先选择分类专栏，标签需归属某个分类')
+    return
+  }
+  creatingTag.value = true
+  try {
+    await tagApi.save({ categoryId: article.categoryId, name })
+    await getSortAndLabel()
+    const created = labels.value.find(l => l.label === name && l.categoryId === article.categoryId)
+    if (created) article.tagId = created.id
+    newTagName.value = ''
+    tagDialogVisible.value = false
+    ElMessage.success('标签已创建')
+  } catch (error) {
+    ElMessage.error(error?.message || '创建标签失败')
+  } finally {
+    creatingTag.value = false
+  }
+}
 
 // 获取分类和标签（仅加载选项；文章回显统一交给 loadForRoute 编排，保证选项先于文章就绪）
 const optionsLoaded = ref(false)
@@ -408,10 +629,92 @@ onActivated(() => {
 
 <style scoped>
   .page-container { display: flex; flex-direction: column; gap: 16px; }
-  .table-td-thumb {
-    border-radius: 2px;
-    width: 40px;
-    height: 40px;
-  }
   .el-switch { margin-left: 10px; }
+
+  /* 字段标题旁的说明图标 */
+  .field-label { display: inline-flex; align-items: center; gap: 4px; }
+  .label-tip { color: #94a3b8; font-size: 14px; cursor: help; }
+
+  /* 分类/标签选择行：chip + 虚线按钮横向排列 */
+  .picker-field { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; width: 100%; }
+  .sel-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid #bfdbfe;
+    border-radius: 8px;
+    background: #eff6ff;
+    color: #2563eb;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .chip-x { font-size: 13px; color: #60a5fa; border-radius: 50%; }
+  .chip-x:hover { color: #2563eb; }
+  .add-chip,
+  .dashed-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 34px;
+    padding: 0 12px;
+    font-size: 14px;
+    color: #475569;
+    background: #fff;
+    border: 1px dashed #cbd5e1;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: border-color .15s ease, color .15s ease;
+  }
+  .add-chip { border-style: solid; }
+  .add-chip:hover,
+  .dashed-btn:hover { border-color: #2563eb; color: #2563eb; }
+
+  /* 封面：预览卡片 + hover 遮罩操作，或空态添加框 */
+  .cover-field { display: flex; align-items: flex-end; gap: 14px; width: 100%; }
+  .cover-card {
+    position: relative;
+    width: 240px;
+    height: 150px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+  }
+  .cover-img { width: 100%; height: 100%; display: block; }
+  .cover-broken {
+    display: flex; align-items: center; justify-content: center;
+    width: 100%; height: 100%; color: #c0c6d0; font-size: 26px; background: #f1f5f9;
+  }
+  .cover-mask {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center; gap: 18px;
+    background: rgba(15, 23, 42, .48);
+    opacity: 0; transition: opacity .18s ease;
+  }
+  .cover-card:hover .cover-mask { opacity: 1; }
+  .cover-op {
+    display: flex; align-items: center; justify-content: center;
+    width: 34px; height: 34px; border-radius: 50%;
+    color: #fff; font-size: 17px; cursor: pointer;
+    background: rgba(255, 255, 255, .18);
+    transition: background .15s ease;
+  }
+  .cover-op:hover { background: rgba(255, 255, 255, .34); }
+  .cover-add {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    width: 240px; height: 150px;
+    color: #94a3b8; font-size: 14px;
+    border: 1px dashed #cbd5e1; border-radius: 10px;
+    background: #f8fafc; cursor: pointer;
+    transition: border-color .15s ease, color .15s ease;
+  }
+  .cover-add:hover { border-color: #2563eb; color: #2563eb; }
+  .cover-add-icon { font-size: 26px; }
+  .cover-pick-btn { margin-bottom: 2px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cover-mask, .add-chip, .dashed-btn, .cover-add, .cover-op { transition: none; }
+  }
 </style>

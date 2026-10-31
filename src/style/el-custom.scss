@@ -284,3 +284,95 @@
     transition: none;
   }
 }
+
+// ==========================================
+//  后台文章编辑页：分类选择浮层 / 标签选择弹窗
+//  内容 teleport 到 body 下，组件内 scoped 选不中，统一放这里。
+//  浮层外壳 padding 需 !important：unplugin-element-plus 会在本文件之后再注入 popover.scss。
+// ==========================================
+.opt-popover.el-popover {
+  padding: 0 !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 12px !important;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12) !important;
+}
+
+.opt-popover {
+  .opt-panel__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #1a1d2e;
+    border-bottom: 1px solid #f0f2f5;
+  }
+
+  .opt-panel__close { font-size: 16px; color: #94a3b8; cursor: pointer; }
+  .opt-panel__close:hover { color: #475569; }
+
+  .opt-panel__body { max-height: 260px; padding: 6px; overflow-y: auto; }
+
+  .opt-row {
+    display: block;
+    width: 100%;
+    padding: 9px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    text-align: left;
+    font-size: 14px;
+    color: #334155;
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease;
+  }
+
+  .opt-row:hover:not(:disabled) { background: #f1f5f9; }
+  .opt-row.is-active { background: #eff6ff; color: #2563eb; font-weight: 500; }
+  .opt-row:disabled { color: #cbd5e1; cursor: not-allowed; }
+
+  .opt-empty { margin: 0; padding: 16px; text-align: center; font-size: 13px; color: #94a3b8; }
+  .create-box { display: flex; gap: 8px; padding: 12px; }
+}
+
+.tag-dialog {
+  .tag-search { margin-bottom: 12px; }
+  .tag-tip { margin: 0 0 12px; font-size: 12.5px; color: #d97706; }
+
+  .tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    max-height: 320px;
+    padding: 2px;
+    overflow-y: auto;
+  }
+
+  .tag-chip {
+    padding: 6px 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #f8fafc;
+    font-size: 14px;
+    color: #475569;
+    cursor: pointer;
+    transition: border-color .15s ease, background .15s ease, color .15s ease;
+  }
+
+  .tag-chip:hover { border-color: #bfdbfe; color: #2563eb; }
+  .tag-chip.is-active { border-color: #2563eb; background: #2563eb; color: #fff; }
+
+  .opt-empty { margin: 0; font-size: 13px; color: #94a3b8; }
+
+  .tag-footer { display: flex; align-items: center; justify-content: space-between; }
+  .tag-foot { font-size: 13px; color: #64748b; }
+  .tag-foot b { color: #2563eb; font-weight: 500; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .opt-popover .opt-row,
+  .tag-dialog .tag-chip {
+    transition: none;
+  }
+}

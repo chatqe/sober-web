@@ -1,10 +1,20 @@
 import {getCategory} from '../generated/category'
+import {getAdminCategory} from '../generated/admin-category'
 import type {SortAndLabelResponse, CategoryOption, TagOption, OptionScope} from '../types'
 import type {CategoryWebVO} from '@/types/modules/categoryWebVO'
+import type {CategorySaveReqDTO} from '@/types/modules/categorySaveReqDTO'
 import request from '@/utils/request'
 import {listAdminTagOptions} from './tag'
 
 const _categoryApi = getCategory()
+const _adminCategoryApi = getAdminCategory()
+
+/**
+ * 后台新建分类（POST /admin/category，名称需唯一）
+ * 供文章编辑页「新建分类专栏」就地补录分类后自动回填使用
+ */
+export const saveAdminCategory = (dto: CategorySaveReqDTO) =>
+    _adminCategoryApi.save6(dto, { authScope: 'admin' })
 
 /**
  * 获取公开分类列表（启用且展示，含导航栏与普通分类）
@@ -56,5 +66,6 @@ export const categoryApi = {
     listNavBar,
     listCategoryOptions,
     listAdminCategoryOptions,
+    saveAdminCategory,
     getSortAndLabel,
 }
