@@ -319,7 +319,7 @@ async function handleLogout(): Promise<void> {
   height: var(--front-nav-height, 60px);
   color: var(--white);
   user-select: none;
-  /* 全宽态：完全透明（含 0 值毛玻璃层）；胶囊态变量可过渡为实色+blur，
+  /* 全宽态：完全透明（含 0 值毛玻璃层）；胶囊态过渡为半透实色 + blur，
      用 rgba 中间值避免过渡中颜色通道跳变（白 0.88 ↔ 黑 0.88 直接过渡会闪灰） */
   background-color: rgba(255, 255, 255, 0);
   -webkit-backdrop-filter: blur(0px);
@@ -347,14 +347,22 @@ async function handleLogout(): Promise<void> {
   color: var(--navbar-text);
 }
 
-/* 胶囊态：边框 + 背景 + 阴影 + 模糊 + 距顶 16px（对齐原版 top: 1rem） */
+/* 胶囊态：边框 + 背景 + 阴影 + 模糊 + 距顶 16px（对齐原版 top: 1rem）
+   高度 44px 定高（在 ragnote 38+2 基础上略放高，与全宽态 60px 过渡更从容），
+   flex 子项靠 align-items: center 垂直居中，内部药丸 36px
+   背景取主题胶囊色的 86% + 毛玻璃（与头像卡片 popper 同一套 blur(14px) saturate(140%) 质感）：
+   ragnote 本身是实底，此处有意保留一点透出，避免白块压在正文上显得死板；
+   透明度在用量处 color-mix，不改 --navbar-capsule-bg 本体（该变量还与 popper 共用） */
 .toolbar-content.not-top {
   top: 16px;
-  background-color: var(--navbar-capsule-bg);
+  height: 44px;
+  background-color: color-mix(in srgb, var(--navbar-capsule-bg) 86%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
   border: 1px solid var(--navbar-capsule-border);
   border-radius: 18px;
   box-shadow: var(--navbar-capsule-shadow);
-  padding-inline: 0.375rem;
+  padding-inline: 4px;
   color: var(--navbar-text);
   transition:
     top 0.3s cubic-bezier(0.22, 1, 0.36, 1),
@@ -370,7 +378,8 @@ async function handleLogout(): Promise<void> {
     backdrop-filter 0.3s ease;
 }
 
-/* 桌面端胶囊态：内容自适应宽度 + 居中（left:0 right:0 + margin auto 平分，max-width 84% 兜底） */
+/* 桌面端胶囊态：内容自适应宽度 + 居中（left:0 right:0 + margin auto 平分，max-width 84% 兜底）
+   左右内衬非对称对齐 ragnote（左 20px 右 12px）：站点名贴左缘、头像贴右缘 */
 @media (min-width: 800px) {
   .toolbar-content.not-top {
     left: 0;
@@ -378,7 +387,8 @@ async function handleLogout(): Promise<void> {
     width: fit-content;
     max-width: 84%;
     margin-inline: auto;
-    padding-inline: 1.5rem;
+    padding-left: 14px;
+    padding-right: 6px;
   }
 }
 
@@ -395,14 +405,29 @@ async function handleLogout(): Promise<void> {
   }
 }
 
+/* 系统开启“减少透明效果”时回退为实底，不让正文透出导航 */
+@media (prefers-reduced-transparency: reduce) {
+  .toolbar-content.not-top {
+    background-color: var(--navbar-capsule-bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
 .toolbar-title {
-  margin-left: 30px;
+  margin-left: 16px;
   cursor: pointer;
   font-weight: 700;
   letter-spacing: 1px;
   white-space: nowrap;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   transition: text-shadow 0.3s ease, color 0.3s ease;
+}
+
+/* 胶囊态：抹掉 h2 浏览器默认上下边距，避免 44px 定高下垂直居中失真 */
+.toolbar-content.not-top .toolbar-title h2 {
+  margin-block: 0;
+  line-height: 1;
 }
 
 /* 胶囊态：白底深字，关闭投影 */
@@ -432,12 +457,14 @@ async function handleLogout(): Promise<void> {
   font-size: 26px;
 }
 
+/* 菜单项间距：6px flex gap（对齐 ragnote header-nav-group），不再用 li margin 双边叠加 */
 .scroll-menu {
-  margin: 0 25px 0 0;
+  margin: 0 19px 0 0;
   display: flex;
   justify-content: flex-end;
-  padding: 0;
   align-items: center;
+  gap: 6px;
+  padding: 0;
 }
 
 .desktop-nav {
@@ -446,11 +473,17 @@ async function handleLogout(): Promise<void> {
   justify-content: flex-end;
 }
 
+/* 胶囊态：站点名与首个菜单项之间的间隔（胶囊增量长度的去处）；
+   用 padding 而非 margin —— margin 在 flex-basis:0 的伸展项上会被忽略 */
+.toolbar-content.not-top .desktop-nav {
+  padding-left: 44px;
+}
+
 .scroll-menu li {
   list-style: none;
-  margin: 0 6px;
+  margin: 0;
   font-size: 17px;
-  height: var(--front-nav-height, 60px);
+  height: auto;
   display: flex;
   align-items: center;
   position: relative;
@@ -489,9 +522,9 @@ async function handleLogout(): Promise<void> {
 .scroll-menu li .my-menu {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   height: 40px;
-  padding: 0 14px;
+  padding: 0 12px;
   border-radius: 999px;
   white-space: nowrap;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
@@ -499,6 +532,15 @@ async function handleLogout(): Promise<void> {
     text-shadow 0.3s ease,
     color 0.3s ease,
     background-color 0.2s ease;
+}
+
+/* 胶囊态药丸：36px 高 + 15px 字号（随容器 44px 同步放高）
+   左右内边距比全宽态更紧，避免胶囊内视觉松散 */
+.toolbar-content.not-top .scroll-menu li .my-menu {
+  height: 36px;
+  padding: 0 8px;
+  gap: 3px;
+  font-size: 15px;
 }
 
 .toolbar-content.is-reading .scroll-menu li .my-menu,
@@ -525,8 +567,9 @@ async function handleLogout(): Promise<void> {
 .user-center {
   display: flex;
   align-items: center;
-  height: var(--front-nav-height, 60px);
-  margin-right: 25px;
+  /* 高度自适应由父级居中：全宽态（60px）与胶囊态（44px）都不撑满 */
+  height: auto;
+  margin-right: 16px;
 }
 
 .login-wrap {
@@ -585,7 +628,7 @@ async function handleLogout(): Promise<void> {
 
 .toolbar-content.not-top .user-center {
   border-left-color: var(--navbar-capsule-border);
-  padding-left: 14px;
+  padding-left: 12px;
 }
 
 .user-avatar:hover {
