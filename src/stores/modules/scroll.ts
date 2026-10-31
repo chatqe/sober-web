@@ -30,6 +30,9 @@ export const useScrollStore = defineStore('scroll', () => {
     if (rafId) return
     rafId = requestAnimationFrame(() => {
       rafId = 0
+      // 每帧重新测量文档高度：列表/图片等异步内容会在 init 之后继续撑高页面，
+      // 若沿用旧的 scrollHeight，maxScroll 会偏小导致回顶进度恒为 100%
+      measure()
       const prev = scrollY.value
       const next =
         window.scrollY ||

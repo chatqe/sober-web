@@ -77,7 +77,7 @@ function loadWidget(config) {
   // 配置路径
   let {waifuPath, cdnPath} = config;
   if (!cdnPath.endsWith("/")) cdnPath += "/";
-  let modelList, idx = 0;
+  let modelList;
 
   // 插入html
   localStorage.removeItem("waifu-display");
@@ -120,7 +120,6 @@ function loadWidget(config) {
   (function registerEventListener() {
     document.querySelector("#waifu-tool .fa-comment").addEventListener("click", showHitokoto);
     document.querySelector("#waifu-tool .fa-street-view").addEventListener("click", loadRandModel);
-    document.querySelector("#waifu-tool .fa-mouse-pointer").addEventListener("click", changeMouseAnimation);
     document.querySelector("#waifu-tool .fa-times").addEventListener("click", () => {
       localStorage.setItem("waifu-display", Date.now());
       showMessage("愿你有一天能与重要的人重逢。", 2000, 11);
@@ -143,9 +142,6 @@ function loadWidget(config) {
     window.addEventListener("visibilitychange", () => {
       if (!document.hidden) showMessage("哇，你终于回来了～", 6000, 9);
     });
-
-    localStorage.setItem("showMouseAnimation", "1");
-    document.querySelector("body").addEventListener("click", mouseAnimation);
   })();
 
   // 欢迎页
@@ -250,39 +246,7 @@ function loadWidget(config) {
     loadModel(index, modelList.messages[index]);
   }
 
-  // 转换鼠标动画
-  function changeMouseAnimation() {
-    if (localStorage.getItem("showMouseAnimation") === "0") {
-      localStorage.setItem("showMouseAnimation", "1");
-      document.querySelector("body").addEventListener("click", mouseAnimation);
-      showMessage("哈哈，要牢记社会主义核心价值观哦！", 6000, 9);
-    } else {
-      localStorage.setItem("showMouseAnimation", "0");
-      document.querySelector("body").removeEventListener("click", mouseAnimation);
-      showMessage("今天你爱国了吗？", 6000, 9);
-    }
-  }
-
-  // 鼠标动画
-  function mouseAnimation(e) {
-    let list = new Array("富强", "民主", "文明", "和谐", "自由", "平等", "公正", "法治", "爱国", "敬业", "诚信", "友善");
-    let span = $("<span>").text(list[idx]);
-    idx = (idx + 1) % list.length;
-    let x = e.pageX, y = e.pageY;
-    span.css({
-      "z-index": 1000,
-      "top": y - 20,
-      "left": x,
-      "position": "absolute",
-      "pointer-events": "none",
-      "font-weight": "bold",
-      "color": "#ff6651"
-    });
-    $("body").append(span);
-    span.animate({"top": y - 180, "opacity": 0}, 1500, function () {
-      span.remove();
-    });
-  }
+  // 鼠标点击特效（核心价值观飘字）已迁出至 utils/mouseClickEffect.js，live2d.js 不再内联实现
 
   // 随机选择
   function randomSelection(obj) {

@@ -1,15 +1,32 @@
 <template>
   <div class="toolButton">
-    <div class="backTop" v-if="show" @click="$emit('click')">
-      <!-- 回到顶部按钮 -->
-      <svg viewBox="0 0 1024 1024" width="50" height="50">
+    <div
+      class="backTop"
+      :class="{ 'is-showing-arrow': showArrow }"
+      v-if="show"
+      role="button"
+      tabindex="0"
+      title="回到顶部"
+      aria-label="回到顶部"
+      @click="$emit('click')"
+      @keyup.enter="$emit('click')"
+    >
+      <!-- 果冻式回到顶部：默认显示滚动进度百分比，悬停/触发时切换为向上箭头 -->
+      <span class="scroll-top-progress" aria-hidden="true">{{ percent }}</span>
+      <svg
+        class="scroll-top-icon"
+        viewBox="0 0 24 24"
+        width="22"
+        height="22"
+        aria-hidden="true"
+      >
         <path
-          d="M696.741825 447.714002c2.717387-214.485615-173.757803-312.227566-187.33574-320.371729-10.857551 5.430775-190.050127 103.168727-187.33274 320.371729-35.297037 24.435488-73.306463 65.1623-67.875688 135.752376 5.430775 70.589076 76.018851 119.460051 103.168726 116.745664 27.152875-2.716387 19.004713-21.7221 19.004713-21.7221l8.148162-38.011425s40.721814 59.732525 51.583363 59.732525h146.609927c13.574938 0 51.585363-59.732525 51.585363-59.732525l8.147162 38.011425s-8.147162 19.005713 19.004713 21.7221c27.148876 2.714388 97.738951-46.156588 103.168727-116.745664s-32.57965-111.316888-67.876688-135.752376z m-187.33574-2.713388c-5.426776 0-70.589076-2.717387-78.733239-78.737238 2.713388-73.306463 73.306463-78.733239 78.733239-81.450626 5.430775 0 76.02385 8.144163 78.736238 81.450626-8.143163 76.019851-73.305463 78.737238-78.736238 78.737238z m0 0"
-          fill="#000000"
-        />
-        <path
-          d="M423.602441 746.060699c6.47054-6.297579 12.823107-7.017417 21.629121-2.784372 34.520213 16.582259 70.232157 19.645568 107.031855 9.116944 8.118169-2.323476 15.974396-5.475765 23.598677-9.22392 13.712907-6.73648 26.003134 0.8878 26.080116 16.13936 0.109975 22.574907-0.024994 45.142816 0.080982 67.709725 0.031993 7.464316-2.277486 13.322995-9.44387 16.608254-7.277358 3.333248-13.765895 1.961558-19.526595-3.264264-3.653176-3.313253-7.063407-6.897444-10.634601-10.304675-6.563519-6.259588-6.676494-6.25259-10.625603 1.603638-8.437097 16.80121-16.821205 33.623415-25.257302 50.423625-2.489438 4.953882-5.706713 9.196925-11.411426 10.775569-8.355115 2.315478-15.772442-1.070758-20.272427-9.867774-8.774021-17.15313-17.269104-34.453228-25.918153-51.669344-3.750154-7.469315-3.9891-7.479313-10.141712-1.514658-3.715162 3.602187-7.31435 7.326347-11.142486 10.800563-5.571743 5.060858-11.934308 6.269586-18.936728 3.207277-6.82746-2.984327-9.869774-8.483086-9.892769-15.685462-0.070984-23.506697-0.041991-47.018393-0.020995-70.532089 0.007998-4.679944 1.46467-8.785018 4.803916-11.538397z"
-          fill="#000000"
+          fill="none"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          d="M6.343 14.657L12 9l5.657 5.657"
         />
       </svg>
     </div>
@@ -22,7 +39,7 @@
     <el-popover placement="left" :close-delay="500" trigger="hover">
       <template #reference>
         <div>
-          <IconEpTools class="iconRotate tools-icon" style="color: var(--black);" />
+          <IconEpTools class="iconRotate tools-icon" />
         </div>
       </template>
       <div class="my-setting">
@@ -37,7 +54,12 @@
           </el-icon>
         </div>
         <div>
-          <el-icon @click="uiStore.toggleMouseAnimation()">
+          <el-icon
+            :class="{ 'is-active': uiStore.mouseAnimation }"
+            :title="uiStore.mouseAnimation ? '点击特效已开启' : '点击特效未开启'"
+            :aria-pressed="uiStore.mouseAnimation"
+            @click="uiStore.toggleMouseAnimation()"
+          >
             <MagicStick />
           </el-icon>
         </div>
@@ -48,7 +70,9 @@
 
 <script setup lang="ts">
 import { Sunny, Moon, MagicStick } from '@element-plus/icons-vue'
+import { computed } from 'vue'
 import { useUiStore } from '@/stores/modules/ui'
+import { useScrollStore } from '@/stores/modules/scroll'
 
 defineProps<{
   show: boolean
@@ -59,6 +83,12 @@ defineEmits<{
 }>()
 
 const uiStore = useUiStore()
+const scrollStore = useScrollStore()
+
+// 滚动进度百分比（借鉴 ragnote 回到顶部控件的滚动进度展示）
+const percent = computed(() => `${Math.round(scrollStore.progress * 100)}%`)
+// 上滑（未回顶部）时展示回到顶部箭头，下滑时展示进度百分比
+const showArrow = computed(() => scrollStore.direction === 'up')
 </script>
 
 <style scoped>
@@ -68,33 +98,105 @@ const uiStore = useUiStore()
   animation: slide-bottom 0.5s ease-in-out both;
   cursor: pointer;
   font-size: 25px;
-  width: 30px;
   position: fixed;
   z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
 }
 
+/* 果冻式回到顶部（借鉴 ragnote .scroll-top-control）：
+   默认显示滚动进度，悬停时隐藏百分比、露出向上箭头，并播放一次挤压变形动画 */
 .backTop {
-  transition: all 0.3s ease-in;
-  position: relative;
-  top: 5px;
-  left: -7px;
-}
-
-.backTop svg {
-  width: 40px;
-  height: 40px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: var(--favoriteBg);
+  /* 使用随主题翻转的语义色，深色下自动变浅色（修复原先 --black 不随主题变化） */
+  color: var(--fontColor);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+  transform-origin: center;
+  transition: transform 0.3s, border-color 0.3s, background 0.3s, color 0.3s;
 }
 
 .backTop:hover {
-  top: -10px;
+  border-color: var(--borderColor);
+  color: var(--themeBackground);
+  animation: jelly-squash 0.38s ease;
+}
+
+.scroll-top-progress,
+.scroll-top-icon {
+  grid-area: 1 / 1;
+  transition: opacity 0.15s;
+}
+
+.scroll-top-progress {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.scroll-top-icon {
+  opacity: 0;
+}
+
+.backTop:hover .scroll-top-progress {
+  opacity: 0;
+}
+
+.backTop:hover .scroll-top-icon {
+  opacity: 1;
+}
+
+/* 方向驱动：上滑时默认展示箭头（无需悬停），下滑时展示百分比 */
+.backTop.is-showing-arrow .scroll-top-progress {
+  opacity: 0;
+}
+
+.backTop.is-showing-arrow .scroll-top-icon {
+  opacity: 1;
+}
+
+@keyframes jelly-squash {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  25% {
+    transform: scale(0.96, 1.04);
+  }
+  50% {
+    transform: scale(1.03, 0.97);
+  }
+  75% {
+    transform: scale(0.99, 1.02);
+  }
+}
+
+/* 无障碍降级：系统开启减少动态效果时不播放挤压动画 */
+@media (prefers-reduced-motion: reduce) {
+  .backTop:hover {
+    animation: none;
+  }
+  .toolButton {
+    animation: none;
+  }
 }
 
 .goHome {
-  margin-bottom: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .tools-icon {
-  color: var(--black);
+  color: var(--fontColor);
   width: 26px;
   height: 26px;
 }
@@ -115,10 +217,19 @@ const uiStore = useUiStore()
 
 .my-setting i {
   padding: 5px;
+  border-radius: 8px;
+  transition: color 0.2s, background 0.2s, box-shadow 0.2s;
 }
 
 .my-setting i:hover {
   color: var(--themeBackground);
+}
+
+/* 点击特效已启用：图标高亮 + 背景胶囊 + 外光晕，与未启用区分 */
+.my-setting i.is-active {
+  color: var(--themeBackground);
+  background: color-mix(in srgb, var(--themeBackground) 18%, transparent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--themeBackground) 45%, transparent);
 }
 
 @media screen and (max-width: 400px) {
