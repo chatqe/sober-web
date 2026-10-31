@@ -215,7 +215,8 @@ async function handleLogout(): Promise<void> {
     await authApi.logout('web')
     if (!authStore.userToken) {
       ElMessage.success('退出成功')
-      await router.push({ path: '/' })
+      // 与 NavBar 同口径：默认留在当前页，仅登录态专属页回首页
+      if (route.meta?.requiresWebAuth) await router.push({ path: '/' })
     }
     uiStore.closeToolbarDrawer()
   } catch (error: any) {

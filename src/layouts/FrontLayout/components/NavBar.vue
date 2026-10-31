@@ -302,7 +302,9 @@ async function handleLogout(): Promise<void> {
     await authApi.logout('web')
     if (!authStore.userToken) {
       ElMessage.success('退出成功')
-      await router.push({ path: '/' })
+      // 主流口径：退出后留在当前页，登录态 UI 响应式降级为游客态；
+      // 仅登录态专属页（requiresWebAuth）无法停留才回首页
+      if (route.meta?.requiresWebAuth) await router.push({ path: '/' })
     }
   } catch (error: any) {
     console.error('[logout error]', error)
