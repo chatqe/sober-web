@@ -152,6 +152,15 @@
         <el-form-item label="密码" prop="password">
           <el-input v-model="addForm.password" type="password" show-password maxlength="32" placeholder="6-32位，加密传输" />
         </el-form-item>
+        <el-form-item label="头像" prop="avatar" class="pro-field--full">
+          <div class="avatar-field">
+            <TableThumb class="avatar-preview" :src="deriveImage(addForm.avatar, 112)" :preview="false" />
+            <div>
+              <el-button @click="openAddAvatarPicker">从头像库选择</el-button>
+              <el-button v-if="addForm.avatar" @click="addForm.avatar = ''">清空</el-button>
+            </div>
+          </div>
+        </el-form-item>
         <el-form-item label="用户类型" prop="userType">
           <el-radio-group v-model="addForm.userType">
             <el-radio-button v-for="userType in addableUserTypes" :key="userType" :label="userType">
@@ -168,7 +177,7 @@
         <el-form-item label="用户状态" prop="userStatus">
           <el-switch v-model="addForm.userStatus" :active-value="1" :inactive-value="0" active-text="启用" inactive-text="禁用" />
         </el-form-item>
-        <el-alert title="头像默认随机分配；Boss 可新增全部类型，Admin 不可新增 Boss。创建后请通过安全渠道告知密码。" type="info" :closable="false" />
+        <el-alert title="头像留空则默认随机分配；Boss 可新增全部类型，Admin 不可新增 Boss。创建后请通过安全渠道告知密码。" type="info" :closable="false" />
       </el-form>
       <template #footer>
         <el-button :disabled="adding" @click="handleAddClose">取消</el-button>
@@ -176,6 +185,17 @@
       </template>
     </el-dialog>
 
+    <ImagePickerDialog
+      v-if="addVisible && addAvatarPickerVisible && !adding"
+      v-model="addAvatarPickerVisible"
+      title="选择用户头像（文件库）"
+      scope="admin"
+      source="library"
+      scene="avatar"
+      lock-scene
+      upload-prefix="userAvatar"
+      :max-size="1"
+      @confirm="applyAddAvatarPick" />
     <ImagePickerDialog
       v-if="editVisible && avatarPickerVisible && !saving"
       v-model="avatarPickerVisible"
@@ -401,7 +421,7 @@ const adding = ref(false)
 const addFormRef = ref<FormInstance>()
 const emptyAddForm = () => ({
   username: '', password: '', userType: USER_TYPE.NORMAL as 0 | 1 | 2,
-  userStatus: 1 as 0 | 1, phoneNumber: '', email: '',
+  userStatus: 1 as 0 | 1, phoneNumber: '', email: '', avatar: '',
 })
 const addForm = reactive(emptyAddForm())
 const addableUserTypes = computed<number[]>(() => authStore.adminEditableUserTypes)
@@ -413,6 +433,35 @@ const addRules: FormRules = {
   ],
   phoneNumber: editRules.phoneNumber,
   email: editRules.email,
+  avatar: editRules.avatar,
+}
+
+// 新增弹窗头像：与编辑链路同口径，仅回填草稿，旧会话的选择结果不再生效。
+const addAvatarPickerVisible = ref(false)
+const addAvatarPickerSnapshot = ref<ReturnType<typeof authStore.snapshot> | null>(null)
+
+watch(addVisible, visible => {
+  if (!visible) {
+    addAvatarPickerVisible.value = false
+    addAvatarPickerSnapshot.value = null
+  }
+})
+
+const openAddAvatarPicker = (): void => {
+  if (adding.value || !addVisible.value) return
+  addAvatarPickerSnapshot.value = authStore.snapshot('admin')
+  addAvatarPickerVisible.value = true
+}
+
+const applyAddAvatarPick = (_file: FileItem, url: string): void => {
+  if (!addAvatarPickerVisible.value || !addVisible.value || adding.value
+      || !addAvatarPickerSnapshot.value || !authStore.matches(addAvatarPickerSnapshot.value)) return
+  if (!url || url.length > 256) {
+    ElMessage.warning('头像地址无效或超过256个字符，请选择其他图片')
+    return
+  }
+  addForm.avatar = url
+  void addFormRef.value?.validateField('avatar').catch(() => {})
 }
 
 const openAddUser = (): void => {
@@ -443,6 +492,7 @@ const saveAdd = async (): Promise<void> => {
     userStatus: addForm.userStatus,
     phoneNumber: addForm.phoneNumber.trim() || undefined,
     email: addForm.email.trim() || undefined,
+    avatar: addForm.avatar.trim() || undefined,
   }
   adding.value = true
   try {

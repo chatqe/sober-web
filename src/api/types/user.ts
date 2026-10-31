@@ -88,6 +88,7 @@ export interface AdminUserCreateParams {
   userStatus: 0 | 1;
   phoneNumber?: string;
   email?: string;
+  avatar?: string;
 }
 
 // 用户更新参数
