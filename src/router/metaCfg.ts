@@ -42,6 +42,22 @@ export const routeMeta: RouteMetaMap = {
         // gradDir: baseGradDir,
         gradDir,
     },
+    tags: {
+        surface: 'reading',
+        gradDir,
+    },
+    collection: {
+        surface: 'reading',
+        gradDir,
+    },
+    category: {
+        surface: 'reading',
+        gradDir,
+    },
+    timeline: {
+        surface: 'reading',
+        gradDir,
+    },
     love: {
         gradDir: baseGradDir,
     },

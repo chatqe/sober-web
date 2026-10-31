@@ -36,6 +36,23 @@ const routes: AppRouteRecordRaw[] = [
                 name: "sort",
                 component: () => import('../views/front/sort/index.vue')
             }, {
+                // 前台总览三页：标签/分类卡片总览/时间线，分类文章列表在 /category?c=ID（复刻 ragnote.top 布局）
+                path: "/tags",
+                name: "tags",
+                component: () => import('../views/front/tags/index.vue')
+            }, {
+                path: "/collection",
+                name: "collection",
+                component: () => import('../views/front/collection/index.vue')
+            }, {
+                path: "/category",
+                name: "category",
+                component: () => import('../views/front/category/index.vue')
+            }, {
+                path: "/timeline",
+                name: "timeline",
+                component: () => import('../views/front/timeline/index.vue')
+            }, {
                 path: "/article",
                 name: "article",
                 component: () => import('../views/front/article/index.vue')

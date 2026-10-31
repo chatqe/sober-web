@@ -1,0 +1,311 @@
+<template>
+  <div class="timeline-page my-animation-slide-top">
+    <div class="page-wrap">
+      <!-- 顶栏：返回 + 跳转分类 -->
+      <div class="page-top">
+        <PageNavigation direction="back" label="Back" @click="goBack"/>
+        <PageNavigation direction="forward" label="View all category" to="/collection"/>
+      </div>
+
+      <!-- 标题行 -->
+      <div class="page-head">
+        <h1 class="page-title">Archives</h1>
+        <div class="head-count"><b>{{ total }}</b> 篇文章</div>
+      </div>
+
+      <!-- 按月分组的时间线 -->
+      <div class="timeline-body" v-loading="loading">
+        <section v-for="group in monthGroups" :key="group.key" class="month-group">
+          <!-- 左侧月份列：大年份水印 + MM /YYYY 标签 -->
+          <div class="group-side">
+            <span class="year-watermark" aria-hidden="true">{{ group.year }}</span>
+            <h2 class="group-label"><b>{{ group.month }}</b> /{{ group.year }}</h2>
+          </div>
+
+          <div class="group-content">
+            <div class="group-count">{{ group.items.length }} 篇文章</div>
+            <div class="group-rows">
+              <div v-for="article in group.items" :key="article.id" class="tl-row" @click="goArticle(article)">
+                <span class="row-date">{{ toMonthDay(article.createTime) }}</span>
+                <span class="row-title">{{ article.articleTitle }}</span>
+                <span class="row-tags">
+                  <span class="row-cate" v-if="article.category?.name">#{{ article.category.name }}</span>
+                  <span class="row-tag" :style="{ color: tagColor(article.tagId) }" v-if="article.tag?.name">
+                    {{ article.tag.name }}
+                  </span>
+                </span>
+                <span class="row-arrow"><el-icon><ArrowRight /></el-icon></span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <EmptyState v-if="!loading && monthGroups.length === 0" description="暂无已发布文章" />
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { ArrowRight } from '@element-plus/icons-vue'
+import { useArticleOverview, toMonthDay, type OverviewArticle } from '@/composables/useArticleOverview'
+
+const router = useRouter()
+const { loading, articles, tags, total, load } = useArticleOverview()
+
+interface MonthGroup {
+  key: string
+  year: string
+  month: string
+  items: OverviewArticle[]
+}
+
+// 按 YYYY-MM 分组；接口已按 createTime 倒序，组内保持原顺序，组间按 key 倒序
+const monthGroups = computed<MonthGroup[]>(() => {
+  const map = new Map<string, OverviewArticle[]>()
+  for (const item of articles.value) {
+    const date = item.createTime ? item.createTime.slice(0, 7) : 'unknown'
+    if (!map.has(date)) map.set(date, [])
+    map.get(date)!.push(item)
+  }
+  return [...map.entries()]
+      .filter(([key]) => key !== 'unknown')
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .map(([key, items]) => ({
+        key,
+        year: key.slice(0, 4),
+        month: key.slice(5, 7),
+        items,
+      }))
+})
+
+// 标签颜色：按标签在列表中的位次从色板轮换，同标签颜色稳定
+const PALETTE = ['#837bc7', '#ee7752', '#e73c7e', '#23a6d5', '#23d5ab', '#7b8cbe']
+const tagColor = (tagId?: string): string => {
+  if (tagId == null) return PALETTE[0]
+  const idx = tags.value.findIndex(t => String(t.id) === String(tagId))
+  return PALETTE[(idx < 0 ? 0 : idx) % PALETTE.length]
+}
+
+const goArticle = (article: OverviewArticle): void => {
+  router.push({ path: '/article', query: { id: article.id } })
+}
+
+const goBack = (): void => {
+  if (window.history.length > 1) router.back()
+  else router.push('/')
+}
+
+onMounted(load)
+</script>
+
+<style scoped>
+.timeline-page {
+  padding: 24px 5vw 60px;
+  color: var(--articleFontColor);
+}
+
+/* 目标站为居中定宽容器，非全宽铺展 */
+.page-wrap {
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+/* ---------- 顶栏 ---------- */
+.page-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 36px;
+}
+
+/* 返回/前进按钮样式由 PageNavigation 组件统一实现 */
+
+/* ---------- 标题行 ---------- */
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 44px;
+}
+
+.page-title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.head-count {
+  font-size: 14px;
+  color: var(--articleGreyFontColor);
+  white-space: nowrap;
+}
+
+.head-count b {
+  font-size: 22px;
+  color: var(--articleFontColor);
+  margin-right: 4px;
+}
+
+/* ---------- 时间线分组：左月份列 + 右内容列 ---------- */
+.timeline-body {
+  min-height: 300px;
+}
+
+.month-group {
+  display: flex;
+  gap: 24px;
+  margin-bottom: 56px;
+}
+
+.group-side {
+  position: relative;
+  width: 130px;
+  flex-shrink: 0;
+}
+
+/* 大年份水印：浅色描边大数字，从月份列延伸盖向行区左侧 */
+.year-watermark {
+  position: absolute;
+  left: -6px;
+  top: -58px;
+  font-size: 110px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 2px;
+  white-space: nowrap;
+  color: transparent;
+  -webkit-text-stroke: 1px var(--borderColor);
+  user-select: none;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.group-label {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  padding-top: 26px;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--articleGreyFontColor);
+}
+
+.group-label b {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--articleFontColor);
+  margin-right: 2px;
+}
+
+.group-content {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  z-index: 1;
+}
+
+.group-count {
+  font-size: 13px;
+  color: var(--articleGreyFontColor);
+  text-align: right;
+  margin-bottom: 6px;
+}
+
+/* ---------- 时间线行：日期 | 标题 | 标签 | 箭头 四列对齐 ---------- */
+.group-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.tl-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto 24px;
+  align-items: center;
+  gap: 20px;
+  padding: 13px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.tl-row:hover {
+  background: var(--favoriteBg);
+}
+
+.row-date {
+  font-size: 13.5px;
+  color: var(--articleGreyFontColor);
+  font-variant-numeric: tabular-nums;
+}
+
+.row-title {
+  font-size: 15px;
+  line-height: 1.5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tl-row:hover .row-title {
+  color: var(--themeBackground);
+}
+
+.row-tags {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.row-cate {
+  color: var(--articleGreyFontColor);
+}
+
+.row-tag {
+  font-weight: 600;
+}
+
+.row-arrow {
+  color: var(--articleGreyFontColor);
+  display: inline-flex;
+  justify-content: flex-end;
+}
+
+/* ---------- 响应式 ---------- */
+@media screen and (max-width: 860px) {
+  .month-group {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .group-side {
+    width: 100%;
+    height: 70px;
+  }
+
+  .year-watermark {
+    font-size: 80px;
+    top: -16px;
+  }
+
+  .group-label {
+    padding-top: 52px;
+  }
+
+  .row-tags {
+    display: none;
+  }
+
+  .tl-row {
+    grid-template-columns: 56px minmax(0, 1fr) 20px;
+  }
+}
+</style>
