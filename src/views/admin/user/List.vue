@@ -5,7 +5,6 @@
       :page-size="pagination.size"
       :total="pagination.total"
       @page-change="handlePageChange"
-      @refresh="getUsers"
     >
       <template #toolbar>
         <el-select v-model="pagination.userType" placeholder="用户类型" class="filter-select">
@@ -25,7 +24,7 @@
         <el-button @click="clearSearch()">清除</el-button>
       </template>
       <template #actions>
-        <el-button type="primary" @click="openAddUser">新增用户</el-button>
+        <el-button type="primary" plain @click="openAddUser">新增用户</el-button>
       </template>
       <el-table :data="users" border class="table" stripe header-cell-class-name="table-header">
         <el-table-column prop="id" label="ID" min-width="90" align="center" show-overflow-tooltip />

@@ -7,7 +7,6 @@
       :total="pagination.total"
       @page-change="handlePageChange"
       @size-change="handleSizeChange"
-      @refresh="getMoments"
     >
       <template #toolbar>
         <el-select v-model="filters.visibility" placeholder="可见性" clearable class="filter-select" @change="search">

@@ -27,9 +27,12 @@
         <div class="icon-btn" @click="router.push('/')">
           <el-icon><House /></el-icon>
         </div>
-        <el-tooltip content="全屏" placement="bottom" :show-timeout="200">
+        <el-tooltip :content="isFullscreen ? '退出全屏' : '全屏'" placement="bottom" :show-timeout="200">
           <div class="icon-btn" @click="toggleFullscreen">
-            <el-icon><FullScreen /></el-icon>
+            <el-icon>
+              <ScaleToOriginal v-if="isFullscreen" />
+              <FullScreen v-else />
+            </el-icon>
           </div>
         </el-tooltip>
         <el-tooltip content="通知" placement="bottom" :show-timeout="200">
@@ -130,13 +133,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore, useUserStore, useAdminTabsStore, useUiStore } from '@/stores'
 import { ElMessage } from 'element-plus'
 import {
   House, ArrowDown, Monitor, Bell, FullScreen, Moon, Menu, Refresh,
-  Search, ChatDotRound, Reading, Setting,
+  ScaleToOriginal, Search, ChatDotRound, Reading, Setting,
 } from '@element-plus/icons-vue'
 import { authApi } from '@/api/index.js'
 import { adminHome } from '@/auth/navigation'
@@ -197,6 +200,16 @@ const handleRefresh = (): void => {
 
 onBeforeUnmount(() => {
   if (refreshTimer) clearTimeout(refreshTimer)
+  document.removeEventListener('fullscreenchange', syncFullscreen)
+})
+
+// 全屏图标随文档全屏状态切换为缩小释义图标（含按 Esc 退出全屏的场景）
+const isFullscreen = ref(false)
+const syncFullscreen = (): void => {
+  isFullscreen.value = document.fullscreenElement === document.documentElement
+}
+onMounted(() => {
+  document.addEventListener('fullscreenchange', syncFullscreen)
 })
 
 const toggleFullscreen = (): void => {

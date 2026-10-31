@@ -6,7 +6,6 @@
       :total="pagination.total"
       :loading="loading"
       @page-change="handlePageChange"
-      @refresh="reload"
     >
       <!-- 顶部状态页签：全部 / 已发布 / 草稿箱，带数量 -->
       <template #header>
@@ -55,7 +54,7 @@
         >
           <template #prefix><el-icon size="14"><Search /></el-icon></template>
         </el-input>
-        <el-button type="primary" @click="$router.push({ path: '/admin/article/edit' })">新增文章</el-button>
+        <el-button type="primary" plain @click="$router.push({ path: '/admin/article/edit' })">新增文章</el-button>
       </template>
 
       <!-- 卡片式列表（对齐目标样式：封面 + 标题/标签/时间 | 阅读 点赞 评论 | 操作） -->
@@ -364,7 +363,8 @@ onMounted((): void => {
   font-weight: 600;
 }
 .article-list__row {
-  padding: 16px 12px;
+  /* 密度档位：消费 ProTable 下发的 --pro-table-row-padding（默认 16px 12px，紧凑/宽松自动切换） */
+  padding: var(--pro-table-row-padding, 16px 12px);
   border-bottom: 1px solid #f2f4f7;
   transition: background-color 0.15s ease;
 }

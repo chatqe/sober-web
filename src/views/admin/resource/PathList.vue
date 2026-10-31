@@ -5,7 +5,6 @@
       :page-size="pagination.size"
       :total="pagination.total"
       @page-change="handlePageChange"
-      @refresh="getResourcePaths"
     >
       <template #header>
         <div class="section-header">
@@ -24,7 +23,7 @@
         <el-button type="primary" @click="search">搜索</el-button>
       </template>
       <template #actions>
-        <el-button type="primary" @click="addResourcePathDialog = true">新增资源路径</el-button>
+        <el-button type="primary" plain @click="addResourcePathDialog = true">新增资源路径</el-button>
       </template>
       <el-table :data="resourcePaths" border class="table" stripe header-cell-class-name="table-header">
         <el-table-column prop="id" label="ID" min-width="90" align="center" show-overflow-tooltip />

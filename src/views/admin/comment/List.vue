@@ -5,7 +5,6 @@
       :page-size="pagination.size"
       :total="pagination.total"
       @page-change="handlePageChange"
-      @refresh="getComments"
     >
       <template #toolbar>
         <el-select v-if="isAdmin" v-model="pagination.commentType" placeholder="评论类型" class="filter-select">

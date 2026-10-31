@@ -169,9 +169,9 @@
       </el-form-item>
       </el-form>
       <template #actions>
-        <el-button type="primary" @click="submitForm('ruleForm')">保存并发布</el-button>
+        <el-button type="primary" plain @click="submitForm('ruleForm')">保存并发布</el-button>
         <el-button type="warning" plain @click="submitDraft">存为草稿</el-button>
-        <el-button type="danger" @click="resetForm('ruleForm')">重置所有修改</el-button>
+        <el-button type="danger" plain @click="resetForm('ruleForm')">重置所有修改</el-button>
       </template>
     </ProFormCard>
 

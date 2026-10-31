@@ -7,7 +7,6 @@
       :total="total"
       @page-change="load"
       @size-change="search"
-      @refresh="load"
     >
       <template #header>
         <FilePageHeader

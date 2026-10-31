@@ -109,6 +109,7 @@
                   />
                   <el-button
                     :type="disabled ? 'primary' : 'danger'"
+                    plain
                     size="small"
                     round
                     @click="disabled = !disabled"
@@ -120,7 +121,7 @@
               </el-form-item>
             </el-form>
             <div class="pro-form-actions">
-              <el-button type="primary" @click="submitForm">保存基础信息</el-button>
+              <el-button type="primary" plain @click="submitForm">保存基础信息</el-button>
             </div>
           </div>
         </div>
@@ -154,7 +155,7 @@
               <el-button v-else size="small" @click="showNoticeInput()">+ 添加公告</el-button>
             </div>
             <div class="pro-form-actions">
-              <el-button type="primary" @click="saveNotice()">保存公告</el-button>
+              <el-button type="primary" plain @click="saveNotice()">保存公告</el-button>
             </div>
           </div>
         </div>
@@ -190,7 +191,7 @@
               <el-button v-else size="small" @click="showRandomNameInput">+ 添加名称</el-button>
             </div>
             <div class="pro-form-actions">
-              <el-button type="primary" @click="saveRandomName()">保存名称库</el-button>
+              <el-button type="primary" plain @click="saveRandomName()">保存名称库</el-button>
             </div>
           </div>
         </div>
@@ -237,7 +238,7 @@
               />
             </div>
             <div class="pro-form-actions">
-              <el-button type="primary" @click="saveRandomAvatar()">保存头像库</el-button>
+              <el-button type="primary" plain @click="saveRandomAvatar()">保存头像库</el-button>
             </div>
           </div>
         </div>
@@ -284,7 +285,7 @@
               />
             </div>
             <div class="pro-form-actions">
-              <el-button type="primary" @click="saveRandomCover()">保存封面库</el-button>
+              <el-button type="primary" plain @click="saveRandomCover()">保存封面库</el-button>
             </div>
           </div>
         </div>
