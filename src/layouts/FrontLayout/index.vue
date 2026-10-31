@@ -16,11 +16,6 @@
     <!-- 浮动工具按钮 -->
     <FloatingTools :show="toolButton" @click="toTop" />
 
-    <!-- 点击动画 -->
-    <canvas v-if="uiStore.mouseAnimation" id="mousedown"
-            style="position:fixed;left:0;top:0;pointer-events:none;z-index: 1000">
-    </canvas>
-
     <!-- 图片预览 -->
     <div id="outerImg">
       <div id="innerImg" style="position:absolute">
@@ -140,8 +135,8 @@ const adminLogin = computed(() => authStore.webCanManage)
 const frontSurface = computed(() => resolveFrontSurface(route.matched))
 const navScrolled = computed(() => scrollStore.scrollY > 20)
 
-// 回顶按钮：滚动超过一屏 + 30px 后显示
-const toolButton = computed(() => scrollStore.scrollY - scrollStore.innerHeight > 30)
+// 回顶按钮：自顶部滚动超过阈值即显示，配合滚动方向决定展示百分比或箭头
+const toolButton = computed(() => scrollStore.scrollY > 200)
 
 const footerCfg = computed(() => {
   for (let i = route.matched.length - 1; i >= 0; i--) {
@@ -162,12 +157,14 @@ onMounted(async () => {
   uiStore.setMobile(window.innerWidth < 1100)
   scrollStore.init()
   window.addEventListener('resize', handleResize)
-  if (uiStore.mouseAnimation) import('../../utils/mousedown.js').then(m => m.default())
+  if (uiStore.mouseAnimation) applyMouseAnimation(true)
 })
 
 onUnmounted(() => {
   window.removeEventListener('resize', handleResize)
   scrollStore.destroy()
+  mouseEffectDestroy?.()
+  mouseEffectDestroy = null
 })
 
 // 路由切换后页面高度变化，重算 scrollHeight
@@ -179,8 +176,24 @@ watch(
 )
 
 watch(() => uiStore.mouseAnimation, (val) => {
-  if (val) import('../../utils/mousedown.js').then(m => m.default())
+  applyMouseAnimation(val)
 })
+
+// 鼠标点击特效（从 live2d.js 的 mouseAnimation 迁移而来）销毁句柄：
+// 开启时挂载 document 点击监听，关闭时移除监听并回收，避免重复叠加
+let mouseEffectDestroy: (() => void) | null = null
+
+async function applyMouseAnimation(on: boolean): Promise<void> {
+  if (on) {
+    if (!mouseEffectDestroy) {
+      const m = await import('../../utils/mouseClickEffect.js')
+      mouseEffectDestroy = (typeof m.default === 'function' ? m.default() : null) ?? null
+    }
+  } else {
+    mouseEffectDestroy?.()
+    mouseEffectDestroy = null
+  }
+}
 
 function getBgImg(): void {
   const covers: string[] = webInfoStore.webInfo?.randomCover?.length
