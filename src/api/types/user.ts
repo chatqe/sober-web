@@ -80,6 +80,17 @@ export interface AdminUserUpdateParams {
   userType: 0 | 1 | 2;
 }
 
+// 后台新增用户，对应 AdminUserCreateReq；password 由前端 AES 加密后传密文，ID 响应为字符串。
+export interface AdminUserCreateParams {
+  username: string;
+  password: string;
+  userType: 0 | 1 | 2;
+  userStatus: 0 | 1;
+  phoneNumber?: string;
+  email?: string;
+  avatar?: string;
+}
+
 // 用户更新参数
 export interface UpdateUserParams extends UserBase {
   [key: string]: any;

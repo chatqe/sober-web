@@ -137,6 +137,65 @@
         <el-button type="primary" :loading="saving" @click="saveEdit()">保存</el-button>
       </template>
     </el-dialog>
+
+    <el-dialog title="新增用户"
+               v-model="addVisible"
+               width="520px"
+               class="pro-dialog"
+               :close-on-click-modal="false"
+               :append-to-body="true"
+               destroy-on-close>
+      <el-form ref="addFormRef" :model="addForm" :rules="addRules" label-width="90px" class="pro-form" :disabled="adding">
+        <el-form-item label="用户名" prop="username">
+          <el-input v-model="addForm.username" maxlength="32" show-word-limit placeholder="1-32位，不能为11位数字或包含@" />
+        </el-form-item>
+        <el-form-item label="密码" prop="password">
+          <el-input v-model="addForm.password" type="password" show-password maxlength="32" placeholder="6-32位，加密传输" />
+        </el-form-item>
+        <el-form-item label="头像" prop="avatar" class="pro-field--full">
+          <div class="avatar-field">
+            <TableThumb class="avatar-preview" :src="deriveImage(addForm.avatar, 112)" :preview="false" />
+            <div>
+              <el-button @click="openAddAvatarPicker">从头像库选择</el-button>
+              <el-button v-if="addForm.avatar" @click="addForm.avatar = ''">清空</el-button>
+            </div>
+          </div>
+        </el-form-item>
+        <el-form-item label="用户类型" prop="userType">
+          <el-radio-group v-model="addForm.userType">
+            <el-radio-button v-for="userType in addableUserTypes" :key="userType" :label="userType">
+              {{ USER_TYPE_LABELS[userType] }}
+            </el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="手机号" prop="phoneNumber">
+          <el-input v-model.trim="addForm.phoneNumber" maxlength="11" placeholder="选填，11位手机号" clearable />
+        </el-form-item>
+        <el-form-item label="邮箱" prop="email">
+          <el-input v-model.trim="addForm.email" maxlength="32" placeholder="选填" clearable />
+        </el-form-item>
+        <el-form-item label="用户状态" prop="userStatus">
+          <el-switch v-model="addForm.userStatus" :active-value="1" :inactive-value="0" active-text="启用" inactive-text="禁用" />
+        </el-form-item>
+        <el-alert title="头像留空则默认随机分配；Boss 可新增全部类型，Admin 不可新增 Boss。创建后请通过安全渠道告知密码。" type="info" :closable="false" />
+      </el-form>
+      <template #footer>
+        <el-button :disabled="adding" @click="handleAddClose">取消</el-button>
+        <el-button type="primary" :loading="adding" @click="saveAdd">创建</el-button>
+      </template>
+    </el-dialog>
+
+    <ImagePickerDialog
+      v-if="addVisible && addAvatarPickerVisible && !adding"
+      v-model="addAvatarPickerVisible"
+      title="选择用户头像（文件库）"
+      scope="admin"
+      source="library"
+      scene="avatar"
+      lock-scene
+      upload-prefix="userAvatar"
+      :max-size="1"
+      @confirm="applyAddAvatarPick" />
     <ImagePickerDialog
       v-if="editVisible && avatarPickerVisible && !saving"
       v-model="avatarPickerVisible"
@@ -152,7 +211,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, watch, nextTick } from 'vue'
+import { computed, ref, reactive, onMounted, watch, nextTick } from 'vue'
 import type { Ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
@@ -160,7 +219,7 @@ import { userApi } from '@/api/index.js'
 import { useAuthStore } from '@/stores'
 import { USER_TYPE, USER_TYPE_LABELS } from '@/auth/types'
 import { formatDateTime } from '@/utils/time/timeFormat'
-import type { AdminUserUpdateParams } from '@/api/types/user'
+import type { AdminUserCreateParams, AdminUserUpdateParams } from '@/api/types/user'
 import type { FileItem } from '@/api/types/file'
 import ImagePickerDialog from '@/components/media/ImagePickerDialog.vue'
 import { deriveImage } from '@/utils/file/fileFormat'
@@ -198,6 +257,7 @@ import { inject } from 'vue'
 
 interface CommonUtils {
   isEmpty: (obj: any) => boolean
+  encrypt: (value: string) => string
 }
 
 const $common = inject<CommonUtils>('$common')!
@@ -242,11 +302,12 @@ const editRules: FormRules = {
   ],
 }
 
-// 会话退出、切换账号或权限失效后丢弃旧编辑草稿。
+// 会话退出、切换账号或权限失效后丢弃旧编辑草稿与新增草稿。
 watch(() => [authStore.admin.generation, authStore.admin.status, authStore.admin.session?.user.userType], () => {
   editVisible.value = false
   editingUser.value = null
   Object.assign(editForm, emptyEditForm())
+  handleAddClose()
 })
 
 watch(editVisible, visible => {
@@ -354,9 +415,97 @@ const searchUser = (): void => {
   getUsers()
 }
 
-// 新增用户（暂无后端 API，预留入口）
+// 新增用户：可授予的角色与编辑授权同口径（Boss 全量，Admin 不含 Boss）。
+const addVisible = ref(false)
+const adding = ref(false)
+const addFormRef = ref<FormInstance>()
+const emptyAddForm = () => ({
+  username: '', password: '', userType: USER_TYPE.NORMAL as 0 | 1 | 2,
+  userStatus: 1 as 0 | 1, phoneNumber: '', email: '', avatar: '',
+})
+const addForm = reactive(emptyAddForm())
+const addableUserTypes = computed<number[]>(() => authStore.adminEditableUserTypes)
+const addRules: FormRules = {
+  username: editRules.username,
+  password: [
+    { required: true, message: '请输入密码', trigger: 'blur' },
+    { min: 6, max: 32, message: '密码长度须为6至32个字符', trigger: 'blur' },
+  ],
+  phoneNumber: editRules.phoneNumber,
+  email: editRules.email,
+  avatar: editRules.avatar,
+}
+
+// 新增弹窗头像：与编辑链路同口径，仅回填草稿，旧会话的选择结果不再生效。
+const addAvatarPickerVisible = ref(false)
+const addAvatarPickerSnapshot = ref<ReturnType<typeof authStore.snapshot> | null>(null)
+
+watch(addVisible, visible => {
+  if (!visible) {
+    addAvatarPickerVisible.value = false
+    addAvatarPickerSnapshot.value = null
+  }
+})
+
+const openAddAvatarPicker = (): void => {
+  if (adding.value || !addVisible.value) return
+  addAvatarPickerSnapshot.value = authStore.snapshot('admin')
+  addAvatarPickerVisible.value = true
+}
+
+const applyAddAvatarPick = (_file: FileItem, url: string): void => {
+  if (!addAvatarPickerVisible.value || !addVisible.value || adding.value
+      || !addAvatarPickerSnapshot.value || !authStore.matches(addAvatarPickerSnapshot.value)) return
+  if (!url || url.length > 256) {
+    ElMessage.warning('头像地址无效或超过256个字符，请选择其他图片')
+    return
+  }
+  addForm.avatar = url
+  void addFormRef.value?.validateField('avatar').catch(() => {})
+}
+
 const openAddUser = (): void => {
-  ElMessage.info('新增用户功能待接入后端接口')
+  if (adding.value || !addableUserTypes.value.length) return
+  Object.assign(addForm, emptyAddForm())
+  addVisible.value = true
+  nextTick(() => addFormRef.value?.clearValidate())
+}
+
+const handleAddClose = (): void => {
+  if (adding.value) return
+  addVisible.value = false
+  Object.assign(addForm, emptyAddForm())
+}
+
+const saveAdd = async (): Promise<void> => {
+  if (adding.value || !addVisible.value) return
+  if (!addableUserTypes.value.includes(addForm.userType)) {
+    ElMessage.warning('没有授予该角色的权限')
+    return
+  }
+  if (!await addFormRef.value?.validate().catch(() => false)) return
+  const snapshot = authStore.snapshot('admin')
+  const payload: AdminUserCreateParams = {
+    username: addForm.username.trim(),
+    password: $common.encrypt(addForm.password.trim()),
+    userType: addForm.userType,
+    userStatus: addForm.userStatus,
+    phoneNumber: addForm.phoneNumber.trim() || undefined,
+    email: addForm.email.trim() || undefined,
+    avatar: addForm.avatar.trim() || undefined,
+  }
+  adding.value = true
+  try {
+    await userApi.addAdminUser(payload)
+    ElMessage.success('新增用户成功')
+    addVisible.value = false
+    Object.assign(addForm, emptyAddForm())
+    if (authStore.matches(snapshot) && authStore.admin.status === 'verified') await getUsers()
+  } catch (error: any) {
+    ElMessage.error(error.message || '新增用户失败')
+  } finally {
+    adding.value = false
+  }
 }
 
 // 关闭对话框
