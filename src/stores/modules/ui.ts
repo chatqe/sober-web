@@ -80,13 +80,21 @@ export const useUiStore = defineStore('ui', () => {
 
   // 登录弹窗开关
   const showAuthModal = ref(false)
+  // 路由守卫唤起登录时记录目标页，登录成功后回到该页；弹窗关闭即失效
+  const pendingAuthPath = ref<string | null>(null)
 
-  function openAuthModal(): void {
+  function openAuthModal(target?: string): void {
+    pendingAuthPath.value = target ?? null
     showAuthModal.value = true
+  }
+
+  function clearPendingAuthPath(): void {
+    pendingAuthPath.value = null
   }
 
   function closeAuthModal(): void {
     showAuthModal.value = false
+    pendingAuthPath.value = null
   }
 
   // 移动端判断（由 resize 事件驱动）
@@ -116,7 +124,9 @@ export const useUiStore = defineStore('ui', () => {
     openToolbarDrawer,
     closeToolbarDrawer,
     showAuthModal,
+    pendingAuthPath,
     openAuthModal,
+    clearPendingAuthPath,
     closeAuthModal,
     mobile,
     setMobile,

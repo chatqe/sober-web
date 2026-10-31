@@ -245,7 +245,8 @@ router.beforeEach(async (to: RouteLocationNormalized) => {
         // 恢复期间可能已退出或收到其他标签页的变更，与 admin 分支同样重读一次
         auth.readStorage('web')
         if (!verified || auth.web.status !== 'verified' || !auth.web.session) {
-            useUiStore().openAuthModal()
+            // 记录被拦截的目标页：登录成功后回到该页，而不是停在首页
+            useUiStore().openAuthModal(to.fullPath)
             return { path: '/' }
         }
         return true

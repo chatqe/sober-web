@@ -264,6 +264,16 @@ const webInfo = computed(() => webInfoStore.webInfo)
 const id = ref<string>(route.query.id as string)
 const subscribe = ref<boolean>(false)
 const liked = ref<boolean>(false)
+
+// 退出登录后停留本页时，将仅登录态有意义的按钮状态复位为游客默认（订阅/点赞
+// 均为进页时一次性计算，不随会话变化自动更新；后端写接口另有会话校验兜底）
+watch(() => !!currentUser.value?.id, (isLoggedIn, wasLoggedIn) => {
+  if (wasLoggedIn && !isLoggedIn) {
+    subscribe.value = false
+    liked.value = false
+  }
+})
+
 const article = ref<ArticleDetail | null>(null)
 const articleContentHtml = ref<string>("")
 const copyrightDialogVisible = ref<boolean>(false)
