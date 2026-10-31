@@ -51,15 +51,19 @@
             :hide-timeout="500"
             placement="bottom"
           >
-            <li :class="{ 'nav-active': isNavActive('/sort') }">
+            <li :class="{ 'nav-active': isNavActive('/sort') || isNavActive('/collection') || isNavActive('/tags') || isNavActive('/timeline') }">
               <div class="my-menu" @mouseenter="recordExpanded = true" @mouseleave="recordExpanded = false">📒 <span>记录</span></div>
             </li>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item v-for="(sort, index) in sortItems" :key="index">
-                  <div @click="navigate({ path: '/sort', query: { sortId: sort.id } })">
-                    {{ sort.name }}
-                  </div>
+                <el-dropdown-item>
+                  <div @click="navigate({ path: '/collection' })">分类</div>
+                </el-dropdown-item>
+                <el-dropdown-item>
+                  <div @click="navigate({ path: '/tags' })">标签</div>
+                </el-dropdown-item>
+                <el-dropdown-item>
+                  <div @click="navigate({ path: '/timeline' })">归档</div>
                 </el-dropdown-item>
               </el-dropdown-menu>
             </template>
@@ -194,7 +198,6 @@ import { useAuthStore } from '@/stores/modules/auth'
 import { useWebInfoStore } from '@/stores/modules/webInfo'
 import { useUserStore } from '@/stores/modules/user'
 import { useScrollStore } from '@/stores/modules/scroll'
-import { useSortInfoStore } from '@/stores/modules/categoryInfo'
 import type { CommonUtils } from '@/types'
 import type { FrontSurface } from '@/router/metaCfg'
 
@@ -214,7 +217,6 @@ const authStore = useAuthStore()
 const webInfoStore = useWebInfoStore()
 const userStore = useUserStore()
 const scrollStore = useScrollStore()
-const sortInfoStore = useSortInfoStore()
 
 const adminLogin = computed(() => authStore.webCanManage)
 const mobile = computed(() => uiStore.mobile)
@@ -259,8 +261,6 @@ const dataShow = computed(() => {
   if (scrollStore.scrollY < hideThreshold.value) return true
   return scrollStore.direction !== 'down'
 })
-
-const sortItems = computed(() => sortInfoStore.listNavBar)
 
 // 用户卡片展示信息：头像与站点默认头像共用一份取值，邮箱缺失时降级到个人简介
 const userAvatarSrc = computed(

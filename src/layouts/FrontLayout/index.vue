@@ -46,10 +46,9 @@
           <li>
             <div>📒 <span>记录</span></div>
             <div>
-              <div v-for="(menu, index) in listNavBar" :key="index" class="sortMenu"
-                   @click="navigate({ path: '/sort', query: { sortId: menu.id } })">
-                {{ menu.name }}
-              </div>
+              <div class="sortMenu" @click="navigate({ path: '/collection' })">分类</div>
+              <div class="sortMenu" @click="navigate({ path: '/tags' })">标签</div>
+              <div class="sortMenu" @click="navigate({ path: '/timeline' })">归档</div>
             </div>
           </li>
           <li @click="navigate({ path: '/love' })">
@@ -138,7 +137,6 @@ const scrollStore = useScrollStore()
 const currBgImg: Ref<string> = ref('')
 
 const adminLogin = computed(() => authStore.webCanManage)
-const listNavBar = computed(() => sortInfoStore.listNavBar)
 const frontSurface = computed(() => resolveFrontSurface(route.matched))
 const navScrolled = computed(() => scrollStore.scrollY > 20)
 
