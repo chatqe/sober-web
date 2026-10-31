@@ -103,10 +103,7 @@
           <li :class="{ 'nav-active': isNavActive('/about') }" @click="navigate({ path: '/about' })">
             <div class="my-menu">📖 <span>关于</span></div>
           </li>
-
-          <li v-if="adminLogin" :class="{ 'nav-active': isNavActive('/admin') }" @click="goAdmin({ path: '/admin' })">
-            <div class="my-menu">💻️ <span>后台</span></div>
-          </li>
+          <!-- 后台入口不再占独立导航位：Boss/Admin 登录后可在头像 hover 卡片中进入管理后台 -->
         </ul>
       </div>
 

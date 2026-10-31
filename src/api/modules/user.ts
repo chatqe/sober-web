@@ -9,7 +9,7 @@ import request from '@/utils/request';
 import { registerSession } from '@/auth/sessionActions';
 import { useAuthStore } from '@/stores/modules/auth';
 import type { SessionScope } from '@/auth/types';
-import type { AdminUserUpdateParams } from '@/api/types/user';
+import type { AdminUserCreateParams, AdminUserUpdateParams } from '@/api/types/user';
 import type {
   RegisterParams,
   UserListParams,
@@ -66,6 +66,12 @@ export const updateUser = async (userData: UserBase): Promise<UserDetail> => {
 // 管理后台：分页查询用户列表
 export const listUsers = async (params: BaseReqVO): Promise<any> => {
     const res = await request.post<any>('/admin/user/page', params, { authScope: 'admin' });
+    return res.data;
+};
+
+// 管理后台：新增用户（Boss 可新增全部类型，Admin 不可新增 Boss，后端双重校验）。返回新用户 ID。
+export const addAdminUser = async (params: AdminUserCreateParams): Promise<string> => {
+    const res = await request.post<string>('/admin/user/add', params, { authScope: 'admin' });
     return res.data;
 };
 
