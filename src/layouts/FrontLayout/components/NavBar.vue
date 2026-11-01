@@ -607,7 +607,7 @@ async function handleLogout(): Promise<void> {
   align-items: center;
   /* 高度自适应由父级居中：全宽态（60px）与胶囊态（44px）都不撑满 */
   height: auto;
-  margin-right: 16px;
+  margin-right: 24px;
 }
 
 .login-wrap {
@@ -615,7 +615,6 @@ async function handleLogout(): Promise<void> {
   align-items: center;
   position: relative;
   height: 100%;
-  left: 10px;
 }
 
 .login-avtar {
