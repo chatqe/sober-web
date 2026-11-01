@@ -1,9 +1,23 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- 防 FOUC：首帧前把主题刷到 html（data-theme + EP 的 .dark 同帧写入）。
+         键名/格式与 src/stores/modules/ui.ts 的 THEME_STORAGE_KEY 契约一致：{"front":"...","admin":"..."} -->
+    <script>
+      (function () {
+        var v = {}
+        try { v = JSON.parse(localStorage.getItem('theme#ui') || '{}') } catch (e) {}
+        var isAdmin = /^\/admin(\/|$)/.test(location.pathname)
+        var m = (isAdmin ? v.admin : v.front) || 'auto'
+        var d = m === 'dark' || (m === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)
+        var e = document.documentElement
+        e.dataset.theme = d ? 'dark' : 'light'
+        e.classList.toggle('dark', d)
+      })()
+    </script>
     <title>SoberUP</title>
   </head>
   <body>

@@ -73,7 +73,7 @@
           <MdPreview
             v-model="articleContentHtml"
             class="entry-content"
-            :theme="uiStore.isDark ? 'dark' : 'light'"
+            :theme="uiStore.isDarkFor('front') ? 'dark' : 'light'"
             :editor-id="'article-editor-' + article.id"
           />
         </div>

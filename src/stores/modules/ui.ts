@@ -1,5 +1,16 @@
+import {computed, watch} from 'vue'
 import {defineStore} from 'pinia'
 import {ref} from 'vue'
+import type {ThemeScope} from '@/router/metaCfg'
+
+/** 用户主题意图：auto 跟随系统；前后台各持一份，互不干扰 */
+export type ThemeMode = 'light' | 'dark' | 'auto'
+
+/**
+ * 持久化 key 与存储格式是和 index.html 防 FOUC 内联脚本的共享契约：
+ * 存的是 { front, admin } 裸对象 JSON，两侧若改必须同步改。
+ */
+const THEME_STORAGE_KEY = 'theme#ui'
 
 export const useUiStore = defineStore('ui', () => {
   // 鼠标点击动画开关
@@ -9,62 +20,74 @@ export const useUiStore = defineStore('ui', () => {
     mouseAnimation.value = !mouseAnimation.value
   }
 
-  // 暗黑模式
-  const isDark = ref(false)
+  // ========== 主题系统（html[data-theme] 单一载体，颜色对位在 color.css 双套变量声明） ==========
 
+  const themeModes = ref<Record<ThemeScope, ThemeMode>>({front: 'auto', admin: 'light'})
+
+  // 系统深色信号：全局单例监听，前后台的 auto 模式共同消费
+  // 防御探测：jsdom 等环境可能无 matchMedia，缺失时 systemDark 恒 false（auto 解析为浅色）
+  const canListenSystem = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+  const systemDark = ref(canListenSystem ? window.matchMedia('(prefers-color-scheme: dark)').matches : false)
+  if (canListenSystem) {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)')
+    const onSystemChange = (e: MediaQueryListEvent): void => { systemDark.value = e.matches }
+    // 现代 API 为主，旧 addListener 回退（jsdom 等只实现了旧接口），两皆无则仅依赖初值
+    if (typeof mq.addEventListener === 'function') mq.addEventListener('change', onSystemChange)
+    else if (typeof mq.addListener === 'function') mq.addListener(onSystemChange)
+  }
+
+  // store 创建时机可能早于 router 注册（main.ts），不能依赖 useRoute 注入上下文，
+  // 当前域由 router.afterEach 显式写入；初值按 URL 同步判定，后台首屏不会错判成前台域
+  const currentScope = ref<ThemeScope>(/^\/admin(\/|$)/.test(location.pathname) ? 'admin' : 'front')
+
+  /** 路由切换时更新主题作用域（仅限主题状态机消费） */
+  function setActiveScope(scope: ThemeScope): void {
+    currentScope.value = scope
+  }
+
+  /** 当前主题作用域：后台路由（meta.scope='admin'）用后台独立状态 */
+  const activeScope = computed<ThemeScope>(() => currentScope.value)
+
+  /** 把用户意图解析为实际生效值 */
+  function resolveDark(mode: ThemeMode): boolean {
+    return mode === 'dark' || (mode === 'auto' && systemDark.value)
+  }
+
+  /** 当前域的生效值：驱动 html[data-theme]，也供模板消费 */
+  const isDark = computed(() => resolveDark(themeModes.value[activeScope.value]))
+
+  /** 指定域的生效值：前台内容组件（如 MdPreview）用它取自身域主题，与弹层载体解耦 */
+  function isDarkFor(scope: ThemeScope): boolean {
+    return resolveDark(themeModes.value[scope])
+  }
+
+  /**
+   * 主题唯一写 DOM 出口：data-theme（自有变量载体）与 .dark（Element Plus 暗色载体）
+   * 必须同帧写入，否则 Teleport 弹层会出现半深半浅中间态；除此之外任何代码不得直改主题变量。
+   */
+  function applyTheme(dark: boolean): void {
+    const e = document.documentElement
+    e.dataset.theme = dark ? 'dark' : 'light'
+    e.classList.toggle('dark', dark)
+  }
+
+  watch(isDark, (v) => { applyTheme(v) }, {immediate: true})
+
+  /**
+   * 前台快捷切换（兼容旧 changeColor 调用方）：light ↔ dark 互切，
+   * 处于 auto 时按当前生效值取反；只写回当前域，另一域状态不受影响。
+   */
   function changeColor(): void {
-    isDark.value = !isDark.value
-    const root = document.querySelector<HTMLElement>(':root')
-    if (!root) return
-    if (isDark.value) {
-      root.style.setProperty('--background', '#272727')
-      root.style.setProperty('--fontColor', 'white')
-      root.style.setProperty('--borderColor', '#4F4F4F')
-      root.style.setProperty('--borderHoverColor', 'black')
-      root.style.setProperty('--articleFontColor', '#E4E4E4')
-      root.style.setProperty('--articleGreyFontColor', '#D4D4D4')
-      root.style.setProperty('--commentContent', '#D4D4D4')
-      root.style.setProperty('--favoriteBg', '#1e1e1e')
-      // 导航胶囊暗色变量（实底近黑 + 内层药丸，对齐 ragnote）
-      root.style.setProperty('--navbar-capsule-bg', '#181818')
-      root.style.setProperty('--navbar-capsule-border', 'rgba(255, 255, 255, 0.06)')
-      root.style.setProperty('--navbar-capsule-shadow', '0 10px 24px rgba(0, 0, 0, 0.45)')
-      root.style.setProperty('--navbar-text', '#e4e4e4')
-      root.style.setProperty('--navbar-text-hover', '#ffffff')
-      root.style.setProperty('--navbar-hover-pill', 'rgba(255, 255, 255, 0.08)')
-      root.style.setProperty('--navbar-active-pill', 'rgba(255, 255, 255, 0.14)')
-      // 深色下关闭整页封面染色层（对齐 ragnote：暗色不用封面色铺底）
-      root.style.setProperty('--cover-tint-opacity', '0')
-      // 深色下顶部全站渐变带改为低调深色，避免亮粉色压在深色导航上
-      root.style.setProperty(
-        '--gradualBackground',
-        'linear-gradient(to right bottom, #34333a, #2b2b30, #262629, #2a2d31)',
-      )
-    } else {
-      root.style.setProperty('--background', 'white')
-      root.style.setProperty('--fontColor', 'black')
-      root.style.setProperty('--borderColor', 'rgba(0, 0, 0, 0.5)')
-      root.style.setProperty('--borderHoverColor', 'rgba(110, 110, 110, 0.4)')
-      root.style.setProperty('--articleFontColor', '#1F1F1F')
-      root.style.setProperty('--articleGreyFontColor', '#616161')
-      root.style.setProperty('--commentContent', '#F7F9FE')
-      root.style.setProperty('--favoriteBg', '#f7f9fe')
-      // 导航胶囊亮色变量（实底纯白 + 内层药丸，对齐 ragnote）
-      root.style.setProperty('--navbar-capsule-bg', '#ffffff')
-      root.style.setProperty('--navbar-capsule-border', 'rgba(0, 0, 0, 0.05)')
-      root.style.setProperty('--navbar-capsule-shadow', '0 10px 24px rgba(15, 23, 42, 0.08)')
-      root.style.setProperty('--navbar-text', '#333333')
-      root.style.setProperty('--navbar-text-hover', '#000000')
-      root.style.setProperty('--navbar-hover-pill', 'rgba(0, 0, 0, 0.04)')
-      root.style.setProperty('--navbar-active-pill', 'rgba(0, 0, 0, 0.07)')
-      // 浅色下恢复整页封面染色层强度
-      root.style.setProperty('--cover-tint-opacity', '0.28')
-      // 浅色下恢复品牌渐变（与 color.css :root 默认值一致）
-      root.style.setProperty(
-        '--gradualBackground',
-        'linear-gradient(to right bottom, #ee7752, #e73c7e, #23a6d5, #23d5ab)',
-      )
-    }
+    const scope = activeScope.value
+    themeModes.value[scope] = isDark.value ? 'light' : 'dark'
+  }
+
+  /** 三态循环（供后续开关升级）：light → dark → auto → light */
+  function cycleThemeMode(): void {
+    const scope = activeScope.value
+    const order: ThemeMode[] = ['light', 'dark', 'auto']
+    const cur = themeModes.value[scope]
+    themeModes.value[scope] = order[(order.indexOf(cur) + 1) % order.length]
   }
 
   // 移动端抽屉开关
@@ -118,8 +141,12 @@ export const useUiStore = defineStore('ui', () => {
   return {
     mouseAnimation,
     toggleMouseAnimation,
+    themeModes,
     isDark,
+    isDarkFor,
     changeColor,
+    cycleThemeMode,
+    setActiveScope,
     toolbarDrawer,
     openToolbarDrawer,
     closeToolbarDrawer,
@@ -133,5 +160,21 @@ export const useUiStore = defineStore('ui', () => {
     contentRefreshKey,
     contentProgressKey,
     refreshContent,
-  }
-})
+  } }, {
+    // 只持久化两域用户意图；存储格式契约见 THEME_STORAGE_KEY 注释
+    persist: {
+      key: THEME_STORAGE_KEY,
+      serializer: {
+        serialize: (state) => JSON.stringify({front: state.themeModes.front, admin: state.themeModes.admin}),
+        // 容错：脏数据/缺失字段时回退默认意图，不抛错阻断 hydrate
+        deserialize: (raw) => {
+          try {
+            const v = JSON.parse(raw) as Partial<Record<ThemeScope, ThemeMode>>
+            return {themeModes: {front: v.front ?? 'auto', admin: v.admin ?? 'light'}}
+          } catch {
+            return {themeModes: {front: 'auto', admin: 'light'}}
+          }
+        },
+      },
+    },
+  })

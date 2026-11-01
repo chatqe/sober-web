@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { resolveFrontSurface, routeMeta } from './metaCfg'
+import { resolveFrontSurface, resolveThemeScope, routeMeta } from './metaCfg'
 
 describe('前台页面背景契约', () => {
   it.each(['about', 'article'])('%s 使用阅读底层', (name) => {
@@ -80,5 +80,38 @@ describe('前台页面背景契约', () => {
     expect(routeMeta.about.gradDir).toBe('to top')
     expect(routeMeta.index.gradDir).toBe('to bottom')
     expect(routeMeta.user.visible).toBe(false)
+  })
+})
+
+describe('主题作用域契约', () => {
+  // 命中真实路由表：后台子路由继承 meta.scope，前台与登录重定向各归其域
+  const component = { render: () => null }
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', name: 'index', component },
+      { path: '/article', name: 'article', component },
+      { path: '/admin', name: 'admin', meta: { scope: 'admin' }, component, children: [
+        { path: 'main', name: 'main', component },
+      ] },
+      { path: '/admin/verify', name: 'verify', meta: { scope: 'admin' }, component },
+    ],
+  })
+
+  it('前台路由解析为 front 域', () => {
+    expect(resolveThemeScope(router.resolve('/article?id=1').matched)).toBe('front')
+  })
+
+  it('后台子路由继承父级 admin 域', () => {
+    expect(resolveThemeScope(router.resolve('/admin/main').matched)).toBe('admin')
+  })
+
+  it('后台登录页独立标 admin 域', () => {
+    expect(resolveThemeScope(router.resolve('/admin/verify').matched)).toBe('admin')
+  })
+
+  it('空匹配和无标记路由回退 front 域', () => {
+    expect(resolveThemeScope([])).toBe('front')
+    expect(resolveThemeScope([{ meta: {} }])).toBe('front')
   })
 })

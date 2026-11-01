@@ -67,7 +67,7 @@
 
     --white: white;
 
-    /* 导航栏胶囊态专用变量（暗色值在 uiStore.changeColor 中同步） */
+    /* 导航栏胶囊态专用变量（深色对位值见下方 html[data-theme='dark'] 块） */
     --navbar-capsule-bg: #ffffff;
     --navbar-capsule-border: rgba(0, 0, 0, 0.05);
     --navbar-capsule-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
@@ -153,4 +153,38 @@
     --grey-start-10: #ffffd0; --grey-end-10: #d2cdff; /* 10 神仙渐变（奶油黄→薰衣草紫） */
     --grey-gradient-10: linear-gradient(135deg, var(--grey-start-10), var(--grey-end-10));
 
+}
+
+/* ============================================================
+   深色主题变量（html[data-theme='dark'] 单一载体，由 uiStore.applyTheme 写入）
+   —— 新增需随主题变化的颜色时，只在这里补对位深色值；
+      禁止在 JS 里逐条 setProperty（旧 changeColor 的展开式翻转已废弃）。
+   未列入的变量（如品牌渐变、url() 资产）两主题共用浅色默认值。
+   ============================================================ */
+html[data-theme='dark'] {
+    /* 背景 */
+    --background: #272727;
+    --favoriteBg: #1e1e1e;
+    /* 字体 */
+    --fontColor: white;
+    /* 边框（旧浅色分支写回的 rgba(0,0,0,.5) 是被注释掉的旧默认值，已纠偏为 :root 同构深色） */
+    --borderColor: #4F4F4F;
+    --borderHoverColor: black;
+    /* 文章字体 */
+    --articleFontColor: #E4E4E4;
+    --articleGreyFontColor: #D4D4D4;
+    /* 评论背景 */
+    --commentContent: #D4D4D4;
+    /* 导航胶囊态（实底近黑 + 内层药丸） */
+    --navbar-capsule-bg: #181818;
+    --navbar-capsule-border: rgba(255, 255, 255, 0.06);
+    --navbar-capsule-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+    --navbar-text: #e4e4e4;
+    --navbar-text-hover: #ffffff;
+    --navbar-hover-pill: rgba(255, 255, 255, 0.08);
+    --navbar-active-pill: rgba(255, 255, 255, 0.14);
+    /* 深色下关闭整页封面染色层（对齐 ragnote：暗色不用封面色铺底） */
+    --cover-tint-opacity: 0;
+    /* 深色下顶部全站渐变带改为低调深色，避免亮粉压在深色导航上 */
+    --gradualBackground: linear-gradient(to right bottom, #34333a, #2b2b30, #262629, #2a2d31);
 }
