@@ -80,12 +80,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ArrowRight, ChatDotRound, PriceTag, View } from '@element-plus/icons-vue'
 import { formatEnDate, useArticleOverview, type OverviewArticle } from '@/composables/useArticleOverview'
 
 const router = useRouter()
+const route = useRoute()
 const { loading, articles, tags, total, tagCounts, load } = useArticleOverview()
 
 // 标签筛选：null = 全部；ID 按字符串比较
@@ -103,9 +104,25 @@ const pagedArticles = computed(() => {
   return filteredArticles.value.slice(start, start + pageSize)
 })
 
+// 读取 ?t= 标签 ID（全链路字符串，禁止 Number()）；对齐 /category?c=ID 的既有约定
+const readQueryT = (): string | null => {
+  const t = route.query.t
+  return typeof t === 'string' && t !== '' ? t : null
+}
+
+// 用 URL 参数驱动筛选：仅接受存在的标签 ID，脏参数或无参数回落到"全部"
+const applyTagQuery = (): void => {
+  const id = readQueryT()
+  const valid = id !== null && tags.value.some(tag => String(tag.id) === id)
+  const next = valid ? (id as string) : null
+  if (next !== activeTagId.value) selectTag(next)
+}
+
 const selectTag = (id: string | null): void => {
   activeTagId.value = id
   pageNum.value = 1
+  // URL 与筛选状态保持同步：选中写 ?t=ID，"全部"清 t
+  router.replace({ query: { ...route.query, t: id === null ? undefined : id } })
 }
 
 const goArticle = (article: OverviewArticle): void => {
@@ -117,7 +134,15 @@ const goBack = (): void => {
   else router.push('/')
 }
 
-onMounted(load)
+onMounted(async () => {
+  await load()
+  applyTagQuery()
+})
+
+// 浏览器前进/后退或再次从首页点标签（同路由仅 query 变化）时同步筛选；selectTag 写回值与实际选中一致，不会形成循环
+watch(() => route.query.t, () => {
+  if (route.name === 'tags') applyTagQuery()
+})
 </script>
 
 <style scoped>

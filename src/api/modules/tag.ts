@@ -18,11 +18,20 @@ export const listPublicTag = (categoryId?: string) =>
   getTag().list5(categoryId === undefined || categoryId === null ? undefined : { categoryId }, { authScope: 'anonymous' })
 
 /**
- * 标签云（匿名可访问，GET /tag/cloud）
- * 后端仅返回未删除标签的名称，按 sort、id 升序
+ * 标签云项（GET /tag/cloud 返回，后端 TagCloudVO）
+ * id 为全链路字符串，name 为标签名称
  */
-export const listTagCloud = async (): Promise<string[]> => {
-  const res = await request.get<string[]>('/tag/cloud', {}, { authScope: 'anonymous' })
+export interface TagCloudItem {
+  id: string
+  name: string
+}
+
+/**
+ * 标签云（匿名可访问，GET /tag/cloud）
+ * 后端返回所有未删除标签的 id 与名称，按 sort、id 升序，供首页标签云展示与点击跳转
+ */
+export const listTagCloud = async (): Promise<TagCloudItem[]> => {
+  const res = await request.get<TagCloudItem[]>('/tag/cloud', {}, { authScope: 'anonymous' })
   return res.data ?? []
 }
 
