@@ -57,9 +57,16 @@
             <el-icon><Setting /></el-icon>
           </div>
         </el-tooltip>
-        <el-tooltip content="暗色模式" placement="bottom" :show-timeout="200">
-          <div class="icon-btn">
-            <el-icon><Moon /></el-icon>
+        <el-tooltip :content="`主题：${{ light: '浅色', dark: '深色', auto: '跟随系统' }[uiStore.themeModes.admin]}（点击切换）`" placement="bottom" :show-timeout="200">
+          <div
+            class="icon-btn"
+            :class="{ 'is-auto': uiStore.themeModes.admin === 'auto' }"
+            @click="uiStore.cycleScopeMode('admin')"
+          >
+            <el-icon>
+              <Sunny v-if="uiStore.isDarkFor('admin')" />
+              <Moon v-else />
+            </el-icon>
           </div>
         </el-tooltip>
         <el-divider direction="vertical" class="header-divider" />
@@ -138,7 +145,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore, useUserStore, useAdminTabsStore, useUiStore } from '@/stores'
 import { ElMessage } from 'element-plus'
 import {
-  House, ArrowDown, Monitor, Bell, FullScreen, Moon, Menu, Refresh,
+  House, ArrowDown, Monitor, Bell, FullScreen, Moon, Sunny, Menu, Refresh,
   ScaleToOriginal, Search, ChatDotRound, Reading, Setting,
 } from '@element-plus/icons-vue'
 import { authApi } from '@/api/index.js'
@@ -258,18 +265,22 @@ const logout = async (): Promise<void> => {
   align-items: center;
   justify-content: center;
   border-radius: 8px;
-  color: #64748b;
+  color: var(--admin-text-secondary);
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
   position: relative;
 }
 .icon-btn:hover {
-  background: #fff;
-  color: #4f46e5;
+  background: var(--admin-hover-bg);
+  color: var(--admin-accent);
+}
+/* 主题意图为跟随系统：描边胶囊提示 auto 态（与前台 FloatingTools 同一语汇） */
+.icon-btn.is-auto {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--admin-accent) 45%, transparent);
 }
 .icon-btn.is-refreshing {
-  background: #eef2ff;
-  color: #4f46e5;
+  background: var(--admin-hover-bg);
+  color: var(--admin-accent);
 }
 .refresh-icon {
   transition: transform 0.2s ease;
@@ -311,12 +322,12 @@ const logout = async (): Promise<void> => {
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  color: #94a3b8;
+  color: var(--admin-text-muted);
   margin-left: 4px;
 }
-.crumb-item { color: #475467; }
+.crumb-item { color: var(--admin-text-regular); }
 .crumb-sep  { font-size: 11px; }
-.crumb-current { color: #4f46e5; font-weight: 500; }
+.crumb-current { color: var(--admin-accent); font-weight: 500; }
 
 /* 右侧 */
 .header-right {
@@ -335,25 +346,25 @@ const logout = async (): Promise<void> => {
   align-items: center;
   gap: 8px;
   padding: 5px 12px;
-  background: #fff;
-  border: 1px solid #e2e8f0;
+  background: var(--admin-card);
+  border: 1px solid var(--admin-border);
   border-radius: 8px;
-  color: #94a3b8;
+  color: var(--admin-text-muted);
   font-size: 13px;
   cursor: text;
   transition: border-color 0.15s;
   margin-right: 4px;
 }
 .search-box:hover {
-  border-color: #cbd5e1;
+  border-color: var(--admin-border-hover);
 }
 .search-icon { font-size: 14px; flex-shrink: 0; }
-.search-placeholder { color: #94a3b8; }
+.search-placeholder { color: var(--admin-text-muted); }
 .search-box kbd {
   font-size: 11px;
-  color: #94a3b8;
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
+  color: var(--admin-text-muted);
+  background: var(--admin-active-bg);
+  border: 1px solid var(--admin-border);
   border-radius: 4px;
   padding: 1px 5px;
   font-family: inherit;
@@ -366,20 +377,20 @@ const logout = async (): Promise<void> => {
   align-items: center;
   gap: 7px;
   padding: 4px 10px 4px 4px;
-  background: #fff;
-  border: 1px solid #e2e8f0;
+  background: var(--admin-card);
+  border: 1px solid var(--admin-border);
   border-radius: 20px;
   font-family: inherit;
   font-size: 13px;
-  color: #334155;
+  color: var(--admin-text-regular);
   cursor: pointer;
   transition: background 0.15s ease;
   margin-left: 4px;
 }
 .user-badge:hover,
-.user-badge.is-expanded { background: #eef2ff; }
+.user-badge.is-expanded { background: var(--admin-hover-bg); }
 .user-badge:focus-visible {
-  outline: 2px solid #4f46e5;
+  outline: 2px solid var(--admin-accent);
   outline-offset: 3px;
 }
 .user-badge-avatar { flex-shrink: 0; }
@@ -403,7 +414,7 @@ const logout = async (): Promise<void> => {
 }
 .user-arrow {
   font-size: 12px;
-  color: #94a3b8;
+  color: var(--admin-text-muted);
   transition: transform 0.18s ease;
 }
 .user-badge.is-expanded .user-arrow { transform: rotate(180deg); }

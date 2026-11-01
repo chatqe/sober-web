@@ -120,14 +120,18 @@ const handleMenuSelect = (index: string): void => {
   --el-menu-item-height: 40px;
   --el-menu-sub-item-height: 40px;      /* ✅ 子项高度 = 顶级 */
   --el-menu-hover-bg-color: transparent;   /* 关掉 Element Plus 默认灰底 hover */
+  /* 菜单常态文字/底色走后台 token，暗色随子树载体自动对位 */
+  --el-menu-text-color: var(--admin-text-regular);
+  --el-menu-active-color: var(--admin-accent);
+  --el-menu-bg-color: transparent;
 }
 
 /* ═══ 容器 ═══ */
 .sidebar {
   display: flex;
   flex-direction: column;
-  background: #fff;
-  border-right: 1px solid #e2e8f0;
+  background: var(--admin-card);
+  border-right: 1px solid var(--admin-border);
 }
 .sidebar::-webkit-scrollbar { width: 0; }
 
@@ -137,7 +141,7 @@ const handleMenuSelect = (index: string): void => {
   align-items: center;
   gap: 10px;
   padding: 16px 16px 14px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--admin-border);
   flex-shrink: 0;
 }
 .logo-icon {
@@ -149,7 +153,7 @@ const handleMenuSelect = (index: string): void => {
   box-shadow: 0 2px 8px rgba(99,102,241,.3);
 }
 .logo-text {
-  font-size: 15px; font-weight: 700; color: #1e293b;
+  font-size: 15px; font-weight: 700; color: var(--admin-text);
   letter-spacing: .5px; white-space: nowrap;
 }
 
@@ -165,7 +169,7 @@ const handleMenuSelect = (index: string): void => {
 .sidebar-menu:not(.el-menu--collapse) { width: 100%; }
 .sidebar-menu::-webkit-scrollbar { width: 4px; }
 .sidebar-menu::-webkit-scrollbar-track { background: transparent; }
-.sidebar-menu::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 2px; }
+.sidebar-menu::-webkit-scrollbar-thumb { background: var(--admin-border); border-radius: 2px; }
 
 /* ═══════════════════════════════════════════════
    2) 所有菜单项 / 子菜单标题：一份样式管到底
@@ -177,7 +181,7 @@ const handleMenuSelect = (index: string): void => {
   margin: 2px 6px;
   border-radius: 10px;
   font-size: 13.5px;
-  color: #475467;
+  color: var(--admin-text-regular);
   transition: background .2s cubic-bezier(.4,0,.2,1),
               color .2s cubic-bezier(.4,0,.2,1),
               transform .15s cubic-bezier(.4,0,.2,1),
@@ -200,8 +204,8 @@ const handleMenuSelect = (index: string): void => {
 /* ═══ Hover：纯 CSS，无需任何 JS ═══ */
 .sidebar-menu :deep(.el-menu-item:hover),
 .sidebar-menu :deep(.el-sub-menu__title:hover) {
-  background: linear-gradient(90deg, rgba(99,102,241,.06) 0%, rgba(99,102,241,.02) 60%, transparent 100%);
-  color: #1e293b;
+  background: var(--admin-hover-tint);
+  color: var(--admin-text);
   transform: translateX(2px);
   box-shadow: inset 0 0 0 1px rgba(99,102,241,.08);
 }
@@ -213,8 +217,8 @@ const handleMenuSelect = (index: string): void => {
 
 /* ═══ 激活态：只作用于真正的 el-menu-item（叶子项） ═══ */
 .sidebar-menu :deep(.el-menu-item.is-active) {
-  background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
-  color: #4f46e5;
+  background: var(--admin-active-grad);
+  color: var(--admin-accent);
   font-weight: 500;
   box-shadow: 0 2px 8px rgba(99,102,241,.12), inset 0 0 0 1px rgba(99,102,241,.1);
   transform: translateX(0);
@@ -225,7 +229,7 @@ const handleMenuSelect = (index: string): void => {
 }
 .sidebar-menu :deep(.el-menu-item.is-active .el-icon) {
   opacity: 1;
-  color: #4f46e5;
+  color: var(--admin-accent);
   transform: scale(1.05);
 }
 
@@ -233,7 +237,7 @@ const handleMenuSelect = (index: string): void => {
    用 :where() 把特异性降到 0，保证 hover 规则永远能赢  */
 .sidebar-menu :where(:deep(.el-sub-menu.is-active > .el-sub-menu__title)) {
   background: transparent;
-  color: #475467;
+  color: var(--admin-text-regular);
   font-weight: normal;
   box-shadow: none;
   transform: none;
@@ -265,7 +269,7 @@ const handleMenuSelect = (index: string): void => {
 .sidebar-menu :deep(.el-menu-item.is-active .el-icon),
 .sidebar-menu :deep(.el-sub-menu.is-active > .el-sub-menu__title .el-icon) {
   opacity: 1;
-  color: #4f46e5;
+  color: var(--admin-accent);
   transform: scale(1.05);
 }
 

@@ -1,5 +1,5 @@
 <template>
-  <div class="verify-page">
+  <div class="verify-page admin-login" :data-theme="uiStore.isDarkFor('admin') ? 'dark' : 'light'">
     <div class="verify-card">
       <div class="avatar-wrap">
         <el-avatar :size="50" :src="webInfoAvatar" />
@@ -27,7 +27,7 @@ import { useRoute } from 'vue-router'
 import router from '@/router'
 import { ElMessage } from 'element-plus'
 import { User, Lock } from '@element-plus/icons-vue'
-import { useWebInfoStore } from '@/stores'
+import { useWebInfoStore, useUiStore } from '@/stores'
 import { safeAdminRedirect } from '@/auth/navigation'
 import { isCancel } from 'axios'
 import { authApi } from '@/api/modules'
@@ -43,6 +43,7 @@ interface AppConstants {
 const $constant = inject<AppConstants>('$constant')!
 const $common = inject<CommonUtils>('$common')!
 const webInfoStore = useWebInfoStore()
+const uiStore = useUiStore()
 const route = useRoute()
 
 const account = ref<string>('')
@@ -79,11 +80,11 @@ const login = async () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #f0f2f5;
+  background: var(--admin-bg);
 }
 .verify-card {
   width: 380px;
-  background: #fff;
+  background: var(--admin-card);
   border-radius: 16px;
   padding: 40px 32px 32px;
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08);

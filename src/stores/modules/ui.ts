@@ -22,7 +22,7 @@ export const useUiStore = defineStore('ui', () => {
 
   // ========== 主题系统（html[data-theme] 单一载体，颜色对位在 color.css 双套变量声明） ==========
 
-  const themeModes = ref<Record<ThemeScope, ThemeMode>>({front: 'auto', admin: 'light'})
+  const themeModes = ref<Record<ThemeScope, ThemeMode>>({front: 'auto', admin: 'auto'})
 
   // 系统深色信号：全局单例监听，前后台的 auto 模式共同消费
   // 防御探测：jsdom 等环境可能无 matchMedia，缺失时 systemDark 恒 false（auto 解析为浅色）
@@ -84,7 +84,11 @@ export const useUiStore = defineStore('ui', () => {
 
   /** 三态循环（供后续开关升级）：light → dark → auto → light */
   function cycleThemeMode(): void {
-    const scope = activeScope.value
+    cycleScopeMode(activeScope.value)
+  }
+
+  /** 按域三态循环：后台开关显式操作 admin 域，不依赖当前解析域，避免跨域误写 */
+  function cycleScopeMode(scope: ThemeScope): void {
     const order: ThemeMode[] = ['light', 'dark', 'auto']
     const cur = themeModes.value[scope]
     themeModes.value[scope] = order[(order.indexOf(cur) + 1) % order.length]
@@ -146,6 +150,7 @@ export const useUiStore = defineStore('ui', () => {
     isDarkFor,
     changeColor,
     cycleThemeMode,
+    cycleScopeMode,
     setActiveScope,
     toolbarDrawer,
     openToolbarDrawer,
@@ -170,9 +175,9 @@ export const useUiStore = defineStore('ui', () => {
         deserialize: (raw) => {
           try {
             const v = JSON.parse(raw) as Partial<Record<ThemeScope, ThemeMode>>
-            return {themeModes: {front: v.front ?? 'auto', admin: v.admin ?? 'light'}}
+            return {themeModes: {front: v.front ?? 'auto', admin: v.admin ?? 'auto'}}
           } catch {
-            return {themeModes: {front: 'auto', admin: 'light'}}
+            return {themeModes: {front: 'auto', admin: 'auto'}}
           }
         },
       },

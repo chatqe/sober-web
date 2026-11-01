@@ -53,6 +53,24 @@
     /* 深黑遮罩 */
     --maxMask: rgba(0, 0, 0, 0.7);
 
+    /************ 后台管理端专属语义 token（前后台主题独立，不复用前台变量） *************/
+    /* 消费方：AdminLayout 及其 Header/Sidebar/TagsView、/admin/verify 登录页；
+       深色对位值见文末 [data-theme='dark'] 块（子树载体由布局根节点 data-theme 写入） */
+    --admin-bg: rgba(250, 251, 252, 1);
+    --admin-card: #ffffff;
+    --admin-border: #e2e8f0;
+    --admin-border-hover: #cbd5e1;
+    --admin-text: #1e293b;
+    --admin-text-regular: #475467;
+    --admin-text-secondary: #64748b;
+    --admin-text-muted: #94a3b8;
+    --admin-hover-bg: #ffffff;
+    --admin-active-bg: #f1f5f9;
+    --admin-accent: #4f46e5;
+    --admin-hover-tint: linear-gradient(90deg, rgba(99, 102, 241, .06) 0%, rgba(99, 102, 241, .02) 60%, transparent 100%);
+    --admin-active-grad: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
+    --admin-close-tint: rgba(0, 0, 0, 0.08);
+
     /*****************新增****************/
     /* miniBg黑色遮罩 */
     --mini-bg-mask: rgba(0, 0, 0, .18);
@@ -161,7 +179,9 @@
       禁止在 JS 里逐条 setProperty（旧 changeColor 的展开式翻转已废弃）。
    未列入的变量（如品牌渐变、url() 资产）两主题共用浅色默认值。
    ============================================================ */
-html[data-theme='dark'] {
+html[data-theme='dark'],
+.admin-container[data-theme='dark'],
+.admin-login[data-theme='dark'] {
     /* 背景 */
     --background: #272727;
     --favoriteBg: #1e1e1e;
@@ -221,4 +241,28 @@ html[data-theme='dark'] {
        --loveBackground/--toolbarBackground/--toolbarFont：全库零引用的遗留变量；
        --themeBackground/--gradualRed/--primary-gradient 系与 --grey-gradient-*：品牌渐变，两主题共用；
        --commentURL 等 url() 资产：图片不随主题 */
+}
+
+/* ============================================================
+   后台管理端深色 token 对位（slate 900 系）
+   浅色默认值在 :root 的 --admin-* 块；深色只由布局根节点自身的 data-theme 翻转（自属性选择器），
+   绝不能用 html[data-theme] 后代选择器——否则前台暗色会透过 html 污染本应独立的后台浅色域。
+   EP 弹层（teleport 到 body）跟 html.dark 下的 --el-* 变量自动换肤，与本 --admin-* 体系解耦。
+   ============================================================ */
+.admin-container[data-theme='dark'],
+.admin-login[data-theme='dark'] {
+    --admin-bg: #17181c;
+    --admin-card: #23252b;
+    --admin-border: #34363e;
+    --admin-border-hover: #4b4e58;
+    --admin-text: #e5e7eb;
+    --admin-text-regular: #cbd5e1;
+    --admin-text-secondary: #a1a7b3;
+    --admin-text-muted: #7c8493;
+    --admin-hover-bg: #2b2d35;
+    --admin-active-bg: #26282f;
+    --admin-accent: #a5b4fc;
+    --admin-hover-tint: linear-gradient(90deg, rgba(129, 140, 248, .12) 0%, rgba(129, 140, 248, .04) 60%, transparent 100%);
+    --admin-active-grad: linear-gradient(135deg, #2c2f45 0%, #262940 100%);
+    --admin-close-tint: rgba(255, 255, 255, 0.12);
 }
