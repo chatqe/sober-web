@@ -169,7 +169,7 @@
       </el-form-item>
       </el-form>
       <template #actions>
-        <el-button type="primary" plain @click="submitForm('ruleForm')">保存并发布</el-button>
+        <el-button type="primary" plain @click="submitForm('ruleForm')">{{ isCreateEntry ? '保存并发布' : '确认修改并发布' }}</el-button>
         <el-button type="warning" plain @click="submitDraft">存为草稿</el-button>
         <el-button type="danger" plain @click="resetForm('ruleForm')">重置所有修改</el-button>
       </template>
@@ -181,6 +181,7 @@
       title="选择文章封面"
       scope="admin"
       source="library"
+      scene="article-cover"
       upload-prefix="articleCover"
       :max-size="8"
       @confirm="applyCoverPick" />
@@ -259,6 +260,9 @@ const router = useRouter()
 
 // 获取路由参数
 const id = computed(() => route.query.id)
+// 仅从列表「新增文章」按钮进入（无 id 且非草稿新建）时主按钮显示“保存并发布”；
+// 编辑已有文章、编辑草稿、草稿箱“新建草稿”等其他入口一律显示“确认修改并发布”。
+const isCreateEntry = computed(() => !route.query.id && route.query.draft !== '1')
 
 // 响应式数据
 const md = ref(null)

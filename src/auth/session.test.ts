@@ -603,20 +603,19 @@ describe('上传身份链', () => {
     expect(result.url).toBe(expectedUrl)
     expect(JSON.parse(transport.mock.calls[2][0].data)).toMatchObject({ cdnDomain: expectedDomain, storagePath: key })
   })
-  it.each(['web', 'admin'] as SessionScope[])('%s 非站长上传不借另一端权限登记资源', async scope => {
+  it.each(['web', 'admin'] as SessionScope[])('%s 非站长上传用自身会话登记资源', async scope => {
     const auth = both()
     if (scope === 'admin') auth.accept('admin', session('admin', '22', 1, 'a'))
     transport.mockImplementationOnce(async config => credential(config))
     transport.mockImplementationOnce(async config => ({ ...response(config, null), data: { key: 'image.png' } }))
-    await uploadMedia(file(), scope, 'cover', 'qiniu', 'https://upload.example.invalid', 'https://cdn.example.invalid/')
-    // C 端可自行登记（带自己的会话），后台非站长在登记前就被拦下
-    expect(transport).toHaveBeenCalledTimes(scope === 'web' ? 3 : 2)
+    const result = await uploadMedia(file(), scope, 'cover', 'qiniu', 'https://upload.example.invalid', 'https://cdn.example.invalid/')
+    // 两端都带自己的会话登记，不借用另一端权限：C 端走 /file/register，后台管理员(ADMIN) 走 /file/admin/save
+    expect(result.registered).toBe(true)
+    expect(transport).toHaveBeenCalledTimes(3)
     expect(transport.mock.calls[0][0].headers.get('Authorization')).toBe((scope === 'web' ? 'w' : 'a').repeat(64))
     expect(transport.mock.calls[1][0].headers.get('Authorization')).toBeUndefined()
-    if (scope === 'web') {
-      expect(transport.mock.calls[2][0].url).toBe('/file/register')
-      expect(transport.mock.calls[2][0].headers.get('Authorization')).toBe('w'.repeat(64))
-    }
+    expect(transport.mock.calls[2][0].url).toBe(scope === 'web' ? '/file/register' : '/file/admin/save')
+    expect(transport.mock.calls[2][0].headers.get('Authorization')).toBe((scope === 'web' ? 'w' : 'a').repeat(64))
   })
   it('七牛凭证请求后切号，不发第三方上传', async () => {
     const auth = both()

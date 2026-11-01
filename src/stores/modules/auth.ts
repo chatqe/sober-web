@@ -24,6 +24,10 @@ export const useAuthStore = defineStore('authorization-v2', () => {
   const webCanManage = computed(() => web.status === 'verified'
     && [0, 1].includes(web.session?.user.userType))
   const adminIsOwner = computed(() => admin.status === 'verified' && admin.session?.user.userType === USER_TYPE.BOSS)
+  // 后台可管理身份：与后端 @LoginCheck(value = 1) 对齐，站长(BOSS) 与管理员(ADMIN) 均可，
+  // 用于媒体库元数据登记这类后台写接口；本地磁盘落盘仍只放开给站长（见 uploadFile）。
+  const adminCanManage = computed(() => admin.status === 'verified'
+    && admin.session!.user.userType <= USER_TYPE.ADMIN)
   // 前台发布权限只认已验证的 WEB 站长会话，不借用后台登录身份。
   const webIsBoss = computed(() => web.status === 'verified' && web.session?.user.userType === USER_TYPE.BOSS)
   const adminEditableUserTypes = computed(() => {
@@ -115,7 +119,7 @@ export const useAuthStore = defineStore('authorization-v2', () => {
     readStorage('admin')
   }
   return {
-    web, admin, state, userToken, adminToken, webCanManage, adminIsOwner, webIsBoss,
+    web, admin, state, userToken, adminToken, webCanManage, adminIsOwner, adminCanManage, webIsBoss,
     adminEditableUserTypes, adminCanEditUser,
     snapshot, matches, clear, accept, restore, updateProfile, readStorage, initialize,
   }
