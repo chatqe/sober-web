@@ -311,6 +311,44 @@ const login = async () => {
 }
 
 .login-form :deep(.el-form-item) { margin-bottom: 20px; }
+
+/* 输入框现代化：柔和填充 + 清晰边框 + 大圆角 + 聚焦 accent 光环（EP 用 inset box-shadow 描边） */
+.login-form :deep(.el-input__wrapper) {
+  background: var(--admin-subtle);
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--admin-border) inset;
+  padding: 5px 13px;
+  transition: box-shadow 0.18s ease;
+}
+.login-form :deep(.el-input__wrapper:hover) {
+  box-shadow: 0 0 0 1px var(--admin-border-hover) inset;
+}
+.login-form :deep(.el-input__wrapper.is-focus) {
+  box-shadow: 0 0 0 1.5px var(--admin-accent) inset,
+    0 0 0 3px color-mix(in srgb, var(--admin-accent) 15%, transparent);
+}
+.login-form :deep(.el-input__inner) {
+  height: 32px;
+  font-size: 14px;
+  color: var(--admin-text);
+}
+.login-form :deep(.el-input__inner::placeholder) { color: var(--admin-text-muted); }
+.login-form :deep(.el-input__prefix),
+.login-form :deep(.el-input__suffix) { color: var(--admin-text-muted); }
+.login-form :deep(.el-input__prefix .el-icon) { font-size: 16px; }
+.login-form :deep(.el-input__wrapper.is-focus .el-input__prefix) { color: var(--admin-accent); }
+
+/* 浏览器自动填充会强塞一层不随主题的灰黄底（显呆的根因之一），
+   用 inset 阴影按当前主题弱表面覆盖回去，文字/光标取语义色 */
+.login-form :deep(.el-input__inner:-webkit-autofill),
+.login-form :deep(.el-input__inner:-webkit-autofill:hover),
+.login-form :deep(.el-input__inner:-webkit-autofill:focus) {
+  -webkit-text-fill-color: var(--admin-text);
+  caret-color: var(--admin-text);
+  -webkit-box-shadow: 0 0 0 1000px var(--admin-subtle) inset;
+  transition: background-color 9999s ease-in-out 0s;
+}
+
 .login-btn {
   width: 100%;
   margin-top: 4px;
