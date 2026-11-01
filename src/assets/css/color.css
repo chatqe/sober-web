@@ -173,7 +173,8 @@ html[data-theme='dark'] {
     /* 文章字体 */
     --articleFontColor: #E4E4E4;
     --articleGreyFontColor: #D4D4D4;
-    /* 评论背景 */
+    /* 评论背景：维持旧 changeColor 的 #D4D4D4——它与 CommentList 正文的 var(--black) 是一对
+       耦合用法（浅灰底+黑字）；单独翻成暗底会把黑字压成不可读。整对语义化改造归 P2 */
     --commentContent: #D4D4D4;
     /* 导航胶囊态（实底近黑 + 内层药丸） */
     --navbar-capsule-bg: #181818;
@@ -187,4 +188,37 @@ html[data-theme='dark'] {
     --cover-tint-opacity: 0;
     /* 深色下顶部全站渐变带改为低调深色，避免亮粉压在深色导航上 */
     --gradualBackground: linear-gradient(to right bottom, #34333a, #2b2b30, #262629, #2a2d31);
+
+    /* ===== P1 补全：旧 changeColor 未覆盖、深色下一直露浅值的变量 ===== */
+    /* 灰色文字（首页/关于/热力图/标签云正文次要色，旧浅值黑字压深底不可读） */
+    --greyFont: #9e9e9e;
+    --maxGreyFont: #b3b3b3;
+    --grey: #9e9e9e;
+    /* 浅灰系：边框/分隔虚线/胶囊底色 */
+    --lightGray: #3f3f3f;
+    --maxLightGray: #2a2a2a;
+    --maxMaxLightGray: rgba(60, 60, 60, 0.5);
+    /* 卡片与容器底（旧 rgba(253,253,253,x) 半透白底） */
+    --card-bg: #2e2e2e;
+    --cntr-bg: rgba(30, 30, 30, 0.4);
+    --comment-day-bg: #2e2e2e;
+    --card-box-shadow: 0 3px 8px 6px rgba(0, 0, 0, 0.35);
+    /* 白色遮罩系：深色下翻为黑遮罩，保持“层级遮罩”语义不失效 */
+    --whiteMask: rgba(0, 0, 0, 0.3);
+    --maxWhiteMask: rgba(0, 0, 0, 0.5);
+    --maxMaxWhiteMask: rgba(0, 0, 0, 0.7);
+    --miniWhiteMask: rgba(0, 0, 0, 0.15);
+    /* 登录弹窗次要文字（AuthModal 在用，旧 #b1b1b1 深底上尚可，提亮一档） */
+    --text-muted: #8c8c8c;
+    /* footer/message 渐变：与顶部渐变带同调（message 的 el-message--warning 底不受影响，其白字依旧成立） */
+    --gradientBG: linear-gradient(-90deg, #34333a, #2b2b30, #262629, #2a2d31);
+
+    /* 有意不翻转（上下文固定色，翻转反而破坏对比）：
+       --white/--black：横幅/图片遮罩上的恒白文字与固定黑字（index.css、front/index、article 等），
+         其中 CommentList 的 commentContent+black 是浅底黑字耦合用法，两主题下均自洽；
+       --mask/--translucent/--miniMask 等黑色遮罩系：白字压深遮罩，两主题通用；
+       --mini-bg-mask/--mini-nav-mask：黑色遮罩语义；
+       --loveBackground/--toolbarBackground/--toolbarFont：全库零引用的遗留变量；
+       --themeBackground/--gradualRed/--primary-gradient 系与 --grey-gradient-*：品牌渐变，两主题共用；
+       --commentURL 等 url() 资产：图片不随主题 */
 }
