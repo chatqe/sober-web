@@ -272,3 +272,31 @@ html[data-theme='dark'],
     --admin-active-grad: linear-gradient(135deg, #2c2f45 0%, #262940 100%);
     --admin-close-tint: rgba(255, 255, 255, 0.12);
 }
+
+/* ============================================================
+   Element Plus 表格接入后台 --admin-* 语义色（仅 .admin-container 子树）
+   —— 让表头/行/边框/斑马纹/悬浮统一落在 slate 卡片色板上，消除
+      “EP 原生暗色近黑行(#141414) 撞 后台卡片(#23252b)” 的割裂感。
+   —— 只重映射 --el-table-* 变量指向 --admin-*，主题切换由 --admin-* 自身翻转，
+      故无需分浅/深两套值；但需压过 EP 的 .el-table / html.dark .el-table 声明，
+      所以同时写普通与 html.dark 前缀两条选择器抬升特异度。
+   —— 前台不消费 --admin-*，且前台无 .admin-container，故零影响。
+   ============================================================ */
+.admin-container .el-table,
+html.dark .admin-container .el-table {
+    --el-table-bg-color: var(--admin-card);
+    --el-table-tr-bg-color: var(--admin-card);
+    --el-table-header-bg-color: var(--admin-subtle);
+    --el-table-row-hover-bg-color: var(--admin-hover-bg);
+    --el-table-border-color: var(--admin-border);
+    --el-table-text-color: var(--admin-text-regular);
+    --el-table-header-text-color: var(--admin-text);
+    --el-table-current-row-bg-color: var(--admin-active-bg);
+    background-color: var(--admin-card);
+}
+
+/* 斑马纹行：EP 用 --el-fill-color-lighter（暗色下近黑），改指后台弱表面与卡片形成低调层次 */
+.admin-container .el-table .el-table__row--striped .el-table__cell,
+html.dark .admin-container .el-table .el-table__row--striped .el-table__cell {
+    background-color: var(--admin-subtle);
+}
