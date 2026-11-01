@@ -4,20 +4,12 @@ import {useAuthStore, useUiStore} from "@/stores";
 import {ensureSession} from '@/auth/sessionActions'
 import {ADMIN_ROLES, adminHome, canAccessAdmin, safeAdminRedirect} from '@/auth/navigation'
 import type {Role} from '@/auth/types'
+import type {AppRouteMeta} from '@/router/metaCfg'
+import {resolveThemeScope} from '@/router/metaCfg'
 
-// 定义路由元信息接口
-interface RouteMeta {
-    requiresAuth?: boolean
-    // 前台登录态页面专用：与 requiresAuth 分开，后者当前固定按 admin 会话校验
-    requiresWebAuth?: boolean
-    roles?: readonly Role[]
-    gradDir?: 'to top' | 'to bottom'
-    visible?: boolean
-}
-
-// 定义扩展后的路由记录接口
+// 定义扩展后的路由记录接口（meta 字段契约见 metaCfg.AppRouteMeta）
 type AppRouteRecordRaw = RouteRecordRaw & {
-    meta?: RouteMeta
+    meta?: AppRouteMeta
     children?: AppRouteRecordRaw[]
 }
 
@@ -124,14 +116,10 @@ const routes: AppRouteRecordRaw[] = [
     },
     {
         path: '/admin',
-        meta: {requiresAuth: true},
+        // scope: 'admin' 标记后台主题域，子路由继承生效（见 metaCfg.resolveThemeScope）
+        meta: {requiresAuth: true, scope: 'admin'},
         component: () => import('../layouts/AdminLayout/index.vue'),
         children: [
-            {
-                path: 'welcome',
-                name: 'welcome',
-                component: () => import('../views/admin/dashboard/welcome.vue')
-            },
             {
                 path: 'main',
                 name: 'main',
@@ -210,6 +198,7 @@ const routes: AppRouteRecordRaw[] = [
         // 独立于受保护的后台布局，避免登录页继承 requiresAuth。
         path: '/admin/verify',
         name: 'verify',
+        meta: {scope: 'admin'},
         component: () => import('../views/admin/login/index.vue')
     },
     {
@@ -272,10 +261,12 @@ router.beforeEach(async (to: RouteLocationNormalized) => {
     return true
 })
 
-// 浏览器标签页标题：后台（含 /admin/verify 登录页）与前台区分
+// 浏览器标签页标题：后台（含 /admin/verify 登录页）与前台区分；同帧同步主题作用域
 router.afterEach((to: RouteLocationNormalized) => {
     const isAdmin = to.path === '/admin' || to.path.startsWith('/admin/')
     document.title = isAdmin ? 'SoberUP-Admin' : 'SoberUP'
+    // 主题双域切换：进入新路由后按 meta.scope 重解析，html[data-theme] 随 store watch 同帧更新
+    useUiStore().setActiveScope(resolveThemeScope(to.matched))
 })
 
 export default router

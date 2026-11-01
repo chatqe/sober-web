@@ -16,6 +16,7 @@
     "orval": "orval --config orval.config.ts",
     "orval:watch": "orval --config orval.config.ts --watch",
     "type-check": "vue-tsc --noEmit",
+    "theme-check": "node scripts/theme-hardcode-check.js",
     "test:auth": "vitest run --config vitest.config.ts"
   },
   "dependencies": {

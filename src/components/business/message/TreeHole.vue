@@ -170,7 +170,7 @@ const deleteTreeHole = (id) => {
     letter-spacing: 0.1em;
     font-weight: 400;
     transition: all 0.3s ease-in-out;
-    color: var(--black);
+    color: var(--articleFontColor); /* 原 var(--black) 不随主题翻转，已语义化 */
     text-align: left;
     display: inline-block;
   }

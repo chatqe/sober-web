@@ -1,5 +1,5 @@
 <template>
-  <div v-if="auth.admin.status === 'verified'" :key="auth.admin.generation" class="admin-container">
+  <div v-if="auth.admin.status === 'verified'" :key="auth.admin.generation" class="admin-container" :data-theme="uiStore.isDarkFor('admin') ? 'dark' : 'light'">
     <sidebar />
     <div class="right-panel">
       <my-header />
@@ -69,7 +69,7 @@ onMounted(() => {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid #e2e8f0;
+  border-right: 1px solid var(--admin-border);
 }
 
 .right-panel {
@@ -78,13 +78,13 @@ onMounted(() => {
   flex-direction: column;
   min-width: 0;
   overflow: hidden;
-  background: rgba(250, 251, 252, 1);
+  background: var(--admin-bg);
 }
 .content-box {
   position: relative;
   flex: 1;
   overflow: hidden;
-  background: rgba(250, 251, 252, 1);
+  background: var(--admin-bg);
 }
 .content {
   height: 100%;

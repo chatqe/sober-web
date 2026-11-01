@@ -13,7 +13,6 @@ export interface RouteTab {
 
 const ROUTE_TITLE_MAP: Record<string, string> = {
   '/admin/main': '工作台',
-  '/admin/welcome': '欢迎页',
   '/admin/webEdit': '网站设置',
   '/admin/user/list': '用户管理',
   '/admin/article/list': '文章列表',

@@ -124,19 +124,19 @@ onBeforeUnmount(removeRouteHook)
   padding: 4px 10px;
   border-radius: 5px;
   font-size: 12.5px;
-  color: #475467;
+  color: var(--admin-text-regular);
   cursor: pointer;
   white-space: nowrap;
   border: 1px solid transparent;
   transition: all 0.15s ease;
   flex-shrink: 0;
-  background: #fff;
+  background: var(--admin-card);
 }
 .tab-item:hover {
-  color: #4f46e5;
+  color: var(--admin-accent);
 }
 .tab-item.active {
-  color: #4f46e5;
+  color: var(--admin-accent);
   font-weight: 500;
 }
 
@@ -157,7 +157,7 @@ onBeforeUnmount(removeRouteHook)
 }
 .tab-close:hover {
   opacity: 1 !important;
-  background: rgba(0,0,0,0.08);
+  background: var(--admin-close-tint);
 }
 
 .tab-more {
@@ -167,13 +167,13 @@ onBeforeUnmount(removeRouteHook)
   width: 22px;
   height: 22px;
   border-radius: 4px;
-  color: #94a3b8;
+  color: var(--admin-text-muted);
   cursor: pointer;
   flex-shrink: 0;
   transition: background 0.15s;
 }
 .tab-more:hover {
-  background: #f1f5f9;
-  color: #475467;
+  background: var(--admin-active-bg);
+  color: var(--admin-text-regular);
 }
 </style>

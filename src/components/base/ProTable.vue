@@ -117,9 +117,9 @@ const handleSizeChange = (value: number): void => {
 <style scoped>
 .pro-table {
   padding: 20px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--admin-border);
   border-radius: 12px;
-  background: #fff;
+  background: var(--admin-card);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
 }
 
@@ -164,14 +164,15 @@ const handleSizeChange = (value: number): void => {
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: #667085;
+  color: var(--admin-text-secondary);
   font-size: 15px;
   cursor: pointer;
   transition: background-color 0.18s ease, color 0.18s ease;
 }
 
+/* 品牌绿 #27ba9b 是中调色，浅底深底皆可读，作为强调色双主题通用保留 */
 .pro-table__icon:hover {
-  background: #f2f4f7;
+  background: var(--admin-active-bg);
   color: #27ba9b;
 }
 
@@ -184,17 +185,18 @@ const handleSizeChange = (value: number): void => {
 .pro-table__density li {
   padding: 6px 10px;
   border-radius: 6px;
-  color: #475467;
+  color: var(--admin-text-regular);
   font-size: 13px;
   cursor: pointer;
 }
 
 .pro-table__density li:hover {
-  background: #f2f4f7;
+  background: var(--admin-active-bg);
 }
 
+/* 选中项底色用 color-mix 从品牌绿向当前卡片色派生，暗色下自动变深绿调 */
 .pro-table__density li.is-active {
-  background: #e1f9f1;
+  background: color-mix(in srgb, #27ba9b 15%, var(--admin-card));
   color: #27ba9b;
   font-weight: 600;
 }
@@ -231,10 +233,10 @@ const handleSizeChange = (value: number): void => {
   --pro-table-row-padding: 24px 12px;
 }
 
-/* 表头统一浅底，避免各页各自覆盖 */
+/* 表头统一弱表面底，接入 --admin-* 双主题一致（底色/文字与 color.css 的表格变量映射同调） */
 .pro-table__body :deep(th.el-table__cell) {
-  background: #f8fafc;
-  color: #475467;
+  background: var(--admin-subtle);
+  color: var(--admin-text);
   font-weight: 600;
 }
 

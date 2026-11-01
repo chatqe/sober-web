@@ -60,7 +60,7 @@
         <div class="device-layout">
           <div class="donut-wrap">
             <svg viewBox="0 0 80 80" class="donut-svg">
-              <circle cx="40" cy="40" r="30" fill="none" stroke="#f1f5f9" stroke-width="12" />
+              <circle cx="40" cy="40" r="30" fill="none" class="donut-track" stroke-width="12" />
               <circle
                 v-for="(seg, i) in provinceDonut"
                 :key="i"
@@ -72,8 +72,8 @@
                 :style="segmentStyle(seg, i)"
                 transform="rotate(-90 40 40)"
               />
-              <text x="40" y="37" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">{{ totalSessions }}</text>
-              <text x="40" y="48" text-anchor="middle" font-size="6" fill="#94a3b8">Total</text>
+              <text x="40" y="37" text-anchor="middle" font-size="11" font-weight="700" class="donut-total">{{ totalSessions }}</text>
+              <text x="40" y="48" text-anchor="middle" font-size="6" class="donut-total-label">Total</text>
             </svg>
           </div>
           <div class="device-stats">
@@ -294,7 +294,7 @@ const kpis = computed(() => [
     rawValue: ipHistoryCount.value,
     delta: '+5.2%',
     deltaArrow: '↑',
-    valueColor: '#1e293b',
+    valueColor: 'var(--admin-text)',
     sparkColor: '#6366f1',
     sparkline: sparkShapes[0],
     sparkLastY: 5,
@@ -383,17 +383,17 @@ onMounted(() => {
 <style scoped>
 .dashboard {
   min-height: 100%;
-  background: #f1f5f9;
+  background: var(--admin-bg);
 }
 
-/* ── Header ── */
+/* ── Header ─ */
 .dashboard-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 20px 28px 16px;
-  background: #fff;
-  border-bottom: 1px solid #e2e8f0;
+  background: var(--admin-card);
+  border-bottom: 1px solid var(--admin-border);
 }
 
 .header-left {
@@ -420,14 +420,14 @@ onMounted(() => {
 .header-title {
   font-size: 17px;
   font-weight: 700;
-  color: #1e293b;
+  color: var(--admin-text);
   margin: 0 0 3px;
   line-height: 1.3;
 }
 
 .header-subtitle {
   font-size: 12.5px;
-  color: #94a3b8;
+  color: var(--admin-text-muted);
   margin: 0;
 }
 
@@ -440,14 +440,14 @@ onMounted(() => {
 }
 
 .kpi-card {
-  background: #fff;
+  background: var(--admin-card);
   border-radius: 14px;
   padding: 18px 20px;
   box-shadow: 0 1px 3px rgba(0,0,0,0.05), 0 1px 2px rgba(0,0,0,0.03);
-  border: 1px solid #e8ecf4;
+  border: 1px solid var(--admin-border);
   position: relative;
   overflow: hidden;
-  transition: box-shadow 0.2s, transform 0.2s;
+  transition: box-shadow 0.2s, transform 0.2s, background-color 0.2s, border-color 0.2s;
 }
 
 .kpi-card:hover {
@@ -510,7 +510,7 @@ onMounted(() => {
 
 .kpi-label {
   font-size: 11.5px;
-  color: #94a3b8;
+  color: var(--admin-text-muted);
   font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.6px;
@@ -541,12 +541,12 @@ onMounted(() => {
 }
 
 .chart-card {
-  background: #fff;
+  background: var(--admin-card);
   border-radius: 14px;
   padding: 20px;
   box-shadow: 0 1px 3px rgba(0,0,0,0.05), 0 1px 2px rgba(0,0,0,0.03);
-  border: 1px solid #e8ecf4;
-  transition: box-shadow 0.2s;
+  border: 1px solid var(--admin-border);
+  transition: box-shadow 0.2s, background-color 0.2s, border-color 0.2s;
 }
 
 .chart-card:hover {
@@ -559,10 +559,10 @@ onMounted(() => {
 .chart-card-title {
   font-size: 12px;
   font-weight: 600;
-  color: #475569;
+  color: var(--admin-text-regular);
   margin-bottom: 16px;
   padding-bottom: 10px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--admin-border);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -581,6 +581,11 @@ onMounted(() => {
 }
 
 .donut-svg { width: 100%; height: 100%; }
+
+/* 饼图轨道与中心文字随主题对位（SVG fill/stroke 走 CSS 变量） */
+.donut-track { stroke: var(--admin-active-bg); }
+.donut-total { fill: var(--admin-text); }
+.donut-total-label { fill: var(--admin-text-muted); }
 
 /* 饼图分段依次展开 */
 .donut-seg {
@@ -616,7 +621,7 @@ onMounted(() => {
 }
 
 .device-name {
-  color: #475569;
+  color: var(--admin-text-regular);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -624,13 +629,13 @@ onMounted(() => {
 
 .device-num {
   font-weight: 600;
-  color: #1e293b;
+  color: var(--admin-text);
   font-variant-numeric: tabular-nums;
 }
 
 .device-pct {
   font-size: 11px;
-  color: #94a3b8;
+  color: var(--admin-text-muted);
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -648,14 +653,14 @@ onMounted(() => {
 
 .bar-rank {
   font-size: 11px;
-  color: #94a3b8;
+  color: var(--admin-text-muted);
   font-weight: 600;
   text-align: center;
 }
 
 .bar-label {
   font-size: 12px;
-  color: #64748b;
+  color: var(--admin-text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -664,12 +669,12 @@ onMounted(() => {
 .bar-ip {
   font-family: 'Courier New', monospace;
   font-size: 11px;
-  color: #94a3b8;
+  color: var(--admin-text-muted);
 }
 
 .bar-track {
   height: 14px;
-  background: #f1f5f9;
+  background: var(--admin-active-bg);
   border-radius: 4px;
   overflow: hidden;
 }
@@ -691,7 +696,7 @@ onMounted(() => {
 
 .bar-value {
   font-size: 12px;
-  color: #475569;
+  color: var(--admin-text-regular);
   font-weight: 600;
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -710,14 +715,14 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 8px 0;
-  border-bottom: 1px solid #f8fafc;
+  border-bottom: 1px solid var(--admin-border);
   font-size: 13px;
 }
 
 .tall-stat-row:last-of-type { border-bottom: none; flex: 1; }
 
-.tall-stat-label { color: #94a3b8; font-size: 12px; }
-.tall-stat-val   { font-weight: 600; color: #1e293b; font-variant-numeric: tabular-nums; }
+.tall-stat-label { color: var(--admin-text-muted); font-size: 12px; }
+.tall-stat-val   { font-weight: 600; color: var(--admin-text); font-variant-numeric: tabular-nums; }
 
 .tall-sparkline {
   height: 48px;
@@ -732,7 +737,7 @@ onMounted(() => {
   justify-content: space-between;
   padding: 4px 0 0;
   font-size: 10px;
-  color: #cbd5e1;
+  color: var(--admin-text-muted);
   flex-shrink: 0;
 }
 
@@ -750,17 +755,17 @@ onMounted(() => {
   align-items: center;
   gap: 10px;
   padding: 7px 10px;
-  background: #f8fafc;
-  border: 1px solid #f1f5f9;
+  background: var(--admin-subtle);
+  border: 1px solid var(--admin-border);
   border-radius: 8px;
   font-size: 13px;
-  color: #334155;
+  color: var(--admin-text-regular);
   transition: background 0.15s, border-color 0.15s;
 }
 
 .user-item:hover {
-  background: #f1f5f9;
-  border-color: #e2e8f0;
+  background: var(--admin-active-bg);
+  border-color: var(--admin-border-hover);
 }
 
 .user-avatar-img {
@@ -780,7 +785,7 @@ onMounted(() => {
 
 .user-rank {
   font-size: 11px;
-  color: #cbd5e1;
+  color: var(--admin-text-muted);
   font-weight: 600;
   min-width: 20px;
   text-align: right;
@@ -788,7 +793,7 @@ onMounted(() => {
 
 /* ── Empty State ── */
 .empty-bar {
-  color: #94a3b8;
+  color: var(--admin-text-muted);
   font-size: 13px;
   padding: 16px 0;
   text-align: center;
@@ -797,9 +802,9 @@ onMounted(() => {
 .more-indicator {
   text-align: center;
   font-size: 12px;
-  color: #94a3b8;
+  color: var(--admin-text-muted);
   padding: 6px 0 2px;
-  border-top: 1px dashed #e2e8f0;
+  border-top: 1px dashed var(--admin-border);
   margin-top: 4px;
 }
 

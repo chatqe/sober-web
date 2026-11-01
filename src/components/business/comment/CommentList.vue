@@ -417,7 +417,9 @@ onMounted(() => {
     padding: 18px 20px;
     background: var(--commentContent);
     border-radius: 12px;
-    color: var(--black);
+    /* 旧 var(--black) 与浅灰 commentContent 底成对；底色两主题均自洽，
+       但为收敛字面色引用改用正文语义色（浅色下 #1f1f1f 与原 black 视觉等价） */
+    color: var(--articleFontColor);
     word-break: break-word;
   }
 

@@ -5,6 +5,8 @@ import './assets/css/color.css'
 import './assets/css/animation.css'
 import './assets/css/index.css'
 import 'element-plus/dist/index.css'
+// Element Plus 暗色变量：必须排在基础样式之后，html.dark 时生效（载体由 uiStore.applyTheme 同步）
+import 'element-plus/theme-chalk/dark/css-vars.css'
 import '@/style/el-custom.scss'
 import '@/style/pro-form.scss'
 import App from './App.vue'

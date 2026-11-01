@@ -44,13 +44,14 @@
       </template>
       <div class="my-setting">
         <div>
-          <!-- 太阳按钮 -->
-          <el-icon v-if="uiStore.isDark" class="iconRotate" @click="uiStore.changeColor()">
-            <Sunny />
-          </el-icon>
-          <!-- 月亮按钮 -->
-          <el-icon v-else @click="uiStore.changeColor()">
-            <Moon />
+          <!-- 三态循环 light→dark→auto：图标按实际生效值呈现（深显太阳、浅显月亮），标题提示当前意图 -->
+          <el-icon
+            :class="{ 'iconRotate': true, 'is-auto': uiStore.themeModes.front === 'auto' }"
+            :title="`主题：${{ light: '浅色', dark: '深色', auto: '跟随系统' }[uiStore.themeModes.front]}（点击切换）`"
+            @click="uiStore.cycleThemeMode()"
+          >
+            <Sunny v-if="uiStore.isDarkFor('front')" />
+            <Moon v-else />
           </el-icon>
         </div>
         <div>
@@ -230,6 +231,11 @@ const showArrow = computed(() => scrollStore.direction === 'up')
   color: var(--themeBackground);
   background: color-mix(in srgb, var(--themeBackground) 18%, transparent);
   box-shadow: 0 0 8px color-mix(in srgb, var(--themeBackground) 45%, transparent);
+}
+
+/* 主题意图为“跟随系统”：描边胶囊提示 auto 态，与手动锁定浅/深区分 */
+.my-setting i.is-auto {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--themeBackground) 55%, transparent);
 }
 
 @media screen and (max-width: 400px) {

@@ -125,8 +125,8 @@ watch(() => [props.modelValue, props.fileId], ([visible, id]) => {
 <style scoped>
 .detail { min-height: 200px; }
 .block { margin-top: 18px; }
-.block-title { font-size: 14px; font-weight: 600; color: #1a1d2e; margin-bottom: 8px; }
+.block-title { font-size: 14px; font-weight: 600; color: var(--admin-text); margin-bottom: 8px; }
 .variants { display: flex; gap: 12px; flex-wrap: wrap; }
-.variant { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: #64748b; }
-.variant :deep(.el-image) { width: 140px; height: 96px; border-radius: 8px; background: #f1f5f9; }
+.variant { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: var(--admin-text-secondary); }
+.variant :deep(.el-image) { width: 140px; height: 96px; border-radius: 8px; background: var(--admin-active-bg); }
 </style>

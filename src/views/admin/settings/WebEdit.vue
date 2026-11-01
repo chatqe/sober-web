@@ -581,9 +581,9 @@ const updateWebInfo = async (value) => {
 .settings-nav {
   width: 180px;
   flex-shrink: 0;
-  background: #fff;
+  background: var(--admin-card);
   border-radius: 12px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--admin-border);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
   overflow: hidden;
   position: sticky;
@@ -596,8 +596,8 @@ const updateWebInfo = async (value) => {
   padding: 16px 16px 12px;
   font-size: 14px;
   font-weight: 600;
-  color: #1a1d2e;
-  border-bottom: 1px solid #f0f0f0;
+  color: var(--admin-text);
+  border-bottom: 1px solid var(--admin-border);
 }
 .nav-list {
   padding: 8px;
@@ -610,16 +610,16 @@ const updateWebInfo = async (value) => {
   border-radius: 8px;
   cursor: pointer;
   font-size: 14px;
-  color: #475467;
+  color: var(--admin-text-regular);
   transition: all 0.15s ease;
 }
 .nav-item:hover {
-  background: #f1f5f9;
-  color: #1a1d2e;
+  background: var(--admin-active-bg);
+  color: var(--admin-text);
 }
 .nav-item.active {
-  background: #eef2ff;
-  color: #5362f6;
+  background: var(--admin-active-grad);
+  color: var(--admin-accent);
   font-weight: 500;
 }
 
@@ -633,9 +633,9 @@ const updateWebInfo = async (value) => {
 }
 
 .setting-section {
-  background: #fff;
+  background: var(--admin-card);
   border-radius: 12px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--admin-border);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
   overflow: hidden;
 }
@@ -645,10 +645,10 @@ const updateWebInfo = async (value) => {
   gap: 8px;
   font-size: 15px;
   font-weight: 600;
-  color: #1a1d2e;
+  color: var(--admin-text);
   padding: 16px 20px;
-  border-bottom: 1px solid #f0f0f0;
-  background: #fafbfc;
+  border-bottom: 1px solid var(--admin-border);
+  background: var(--admin-subtle);
 }
 .section-body {
   padding: 20px;
@@ -671,7 +671,7 @@ const updateWebInfo = async (value) => {
 }
 .switch-label {
   font-size: 13px;
-  color: #64748b;
+  color: var(--admin-text-secondary);
 }
 
 /* 媒体输入（URL + 预览图） */
@@ -695,7 +695,7 @@ const updateWebInfo = async (value) => {
   width: 48px;
   height: 48px;
   flex-shrink: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--admin-border);
 }
 
 /* JSON 编辑器 */
@@ -753,7 +753,7 @@ const updateWebInfo = async (value) => {
   border-radius: 8px;
   width: 64px;
   height: 64px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--admin-border);
 }
 
 /* 封面网格 */
@@ -773,14 +773,14 @@ const updateWebInfo = async (value) => {
   border-radius: 8px;
   width: 96px;
   height: 64px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--admin-border);
 }
 
 /* 底部重置条 */
 .reset-bar {
-  background: #fff;
+  background: var(--admin-card);
   border-radius: 12px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--admin-border);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
   padding: 12px 20px;
 }

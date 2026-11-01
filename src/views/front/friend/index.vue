@@ -222,7 +222,8 @@ onMounted(() => {
     margin: 40px auto;
     border-radius: 10px;
     padding: 40px;
-    background: rgba(255, 255, 255, .85);
+    /* 原 rgba(255,255,255,.85) 硬编码白底，深色下整块泛白；卡片语义走 --card-bg（深色块已对位暗底） */
+    background: var(--card-bg);
   }
 
   .friend-main h2 {
@@ -285,7 +286,7 @@ onMounted(() => {
   }
 
   .friend-wrap {
-    color: var(--black);
+    color: var(--articleFontColor); /* 原 var(--black) 不随主题翻转，已语义化 */
   }
 
   .envelope {
@@ -296,7 +297,7 @@ onMounted(() => {
   }
 
   .form-main {
-    background: var(--white);
+    background: var(--favoriteBg); /* 原 var(--white) 恒白，深色下表单底板刺眼；卡片底语义化 */
     margin: 0 auto;
     border-radius: 10px;
     overflow: hidden;
@@ -332,8 +333,8 @@ onMounted(() => {
 
   .form-friend {
     margin-top: 12px;
-    background-color: #eee;
-    border: #ddd 1px solid;
+    background-color: var(--maxLightGray); /* 原 #eee/#ddd 硬编码浅灰，语义化后深色自动对位 */
+    border: var(--lightGray) 1px solid;
     padding: 20px 0;
   }
 

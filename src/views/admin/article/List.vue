@@ -344,7 +344,7 @@ onMounted((): void => {
 /* 页签 */
 .article-tabs { margin-bottom: 4px; }
 .article-tabs :deep(.el-tabs__header) { margin-bottom: 0; }
-.tab-label em { font-style: normal; margin-left: 4px; color: #98a2b3; font-weight: 400; }
+.tab-label em { font-style: normal; margin-left: 4px; color: var(--admin-text-muted); font-weight: 400; }
 
 /* 卡片式列表 */
 .article-list { width: 100%; }
@@ -357,22 +357,22 @@ onMounted((): void => {
 .article-list__head {
   height: 44px;
   padding: 0 12px;
-  border-bottom: 1px solid #eaecf0;
-  color: #667085;
+  border-bottom: 1px solid var(--admin-border);
+  color: var(--admin-text-regular);
   font-size: 13px;
   font-weight: 600;
 }
 .article-list__row {
   /* 密度档位：消费 ProTable 下发的 --pro-table-row-padding（默认 16px 12px，紧凑/宽松自动切换） */
   padding: var(--pro-table-row-padding, 16px 12px);
-  border-bottom: 1px solid #f2f4f7;
+  border-bottom: 1px solid var(--admin-border);
   transition: background-color 0.15s ease;
 }
-.article-list__row:hover { background: #fafbfc; }
+.article-list__row:hover { background: var(--admin-subtle); }
 
 /* 列宽分配：文章列吸收剩余宽度，统计/状态列定宽，操作列靠右 */
 .col-article { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; }
-.col-stat { width: 64px; text-align: center; color: #475467; font-size: 14px; }
+.col-stat { width: 64px; text-align: center; color: var(--admin-text-regular); font-size: 14px; }
 .col-status { width: 72px; display: flex; align-items: center; justify-content: center; }
 .col-actions { width: 132px; display: flex; align-items: center; justify-content: flex-end; }
 
@@ -382,11 +382,11 @@ onMounted((): void => {
   height: 80px;
   border-radius: 8px;
   overflow: hidden;
-  background: #f4f6f8;
+  background: var(--admin-active-bg);
 }
 .row-meta { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .row-title {
-  color: #1d2939;
+  color: var(--admin-text);
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
@@ -396,7 +396,7 @@ onMounted((): void => {
 }
 .row-title:hover { color: #27ba9b; }
 .row-tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.row-date { color: #98a2b3; font-size: 12.5px; }
+.row-date { color: var(--admin-text-muted); font-size: 12.5px; }
 
 @media (max-width: 900px) {
   .col-stat { width: 48px; }

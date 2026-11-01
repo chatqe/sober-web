@@ -32,8 +32,10 @@
 }
 
 .entry-content code:not(.hljs) {
-    background: #fefac7;
-    color: #e67474;
+    /* 原浅黄底 #fefac7 不随主题翻转，深色正文里刺眼；
+       用 color-mix 基于卡片底与正文色派生淡底，两主题自动适配 */
+    background: color-mix(in srgb, var(--favoriteBg) 82%, var(--articleFontColor) 18%);
+    color: var(--articleFontColor);
     word-break: break-word;
     padding: 4px 6px;
     border-radius: 5px;
