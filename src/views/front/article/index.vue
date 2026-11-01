@@ -6,11 +6,10 @@
     <div v-if="!$common.isEmpty(article)" class="ad-container my-animation-slide-top">
       <!-- 左侧正文 -->
       <main class="ad-main">
-        <!-- 返回 -->
-        <button class="ad-back" type="button" @click="goBack">
-          <svg class="ad-back-arrow" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="10 6 4 12 10 18"></polyline><line x1="4" y1="12" x2="20" y2="12"></line></svg>
-          <span>Back</span>
-        </button>
+        <!-- 返回：复用 PageNavigation，样式与 /tags 页 .page-back 完全一致 -->
+        <div class="page-back">
+          <PageNavigation direction="back" label="Back" @click="goBack" />
+        </div>
 
         <!-- 封面（含模糊背景光晕层） -->
         <div class="ad-cover-wrap">
@@ -683,34 +682,9 @@ const pwdCloseBtn = () => {
   padding: 0 28px;
 }
 
-/* 返回（复刻 ragnote .back-nav-btn：灰色半透明胶囊 + 左侧绝对定位箭头） */
-.ad-back {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  height: 36px;
-  padding: 0 14px 0 40px;
-  border: none;
-  border-radius: 9px;
-  background: rgba(128, 128, 128, 0.09);
-  color: var(--articleFontColor);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  user-select: none;
-  margin-bottom: 16px;
-  transition: background-color 0.2s ease;
-}
-
-.ad-back-arrow {
-  position: absolute;
-  left: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-}
-
-.ad-back:hover {
-  background: rgba(128, 128, 128, 0.16);
+/* 返回按钮样式由 PageNavigation 组件统一实现，容器与 /tags 页 .page-back 保持一致 */
+.page-back {
+  margin-bottom: 40px;
 }
 
 /* 封面 */

@@ -107,7 +107,9 @@ export const saveFile = async (file: FileRegisterPayload, scope: SessionScope): 
     const auth = useAuthStore();
     auth.readStorage(scope);
     if (scope === 'admin') {
-        if (!auth.adminIsOwner) throw new Error('文件登记仅支持已验证的站长后台会话');
+        // 元数据登记放开到后台可管理身份（BOSS/ADMIN），与后端 @LoginCheck(value = 1) 对齐；
+        // 若仍限定站长，管理员上传的封面字节虽已落七牛，却会被前端拦下不登记 → 列表里看不到。
+        if (!auth.adminCanManage) throw new Error('文件登记仅支持已验证的后台会话');
         const res = await request.post<FileRespVO>('/file/admin/save', file, { authScope: 'admin' });
         return res.data;
     }
@@ -150,7 +152,7 @@ const SCENE_BY_PREFIX: Record<string, string> = {
 
 const sceneOf = (prefix: string): string => SCENE_BY_PREFIX[prefix] ?? 'unknown';
 
-export interface MediaUploadResult { url: string; snapshot: SessionSnapshot }
+export interface MediaUploadResult { url: string; snapshot: SessionSnapshot; registered: boolean }
 
 /** 上传链始终绑定发起时的身份，异步步骤之间不允许切换账号。 */
 export async function uploadMedia(file: File, scope: SessionScope, prefix: string,
@@ -178,9 +180,16 @@ export async function uploadMedia(file: File, scope: SessionScope, prefix: strin
 
     const mimeType = payload.type || 'application/octet-stream';
     const scene = sceneOf(prefix);
+    // 允许调用方自定义落库文件名（用于列表展示与搜索）；未给后缀时补回原扩展名，避免生成无扩展对象
+    const customName = options.fileName?.trim();
+    let displayName = payload.name;
+    if (customName) {
+        const originalExt = payload.name.includes('.') ? payload.name.split('.').pop() : '';
+        displayName = originalExt && !customName.includes('.') ? `${customName}.${originalExt}` : customName;
+    }
     const credential = await getUploadToken({
         scene,
-        originalName: payload.name,
+        originalName: displayName,
         mimeType,
         fileSize: payload.size
     }, scope);
@@ -192,6 +201,8 @@ export async function uploadMedia(file: File, scope: SessionScope, prefix: strin
     check();
 
     let url: string;
+    // 是否已成功登记到媒体库：本地存储不落 file_info，七牛登记失败时保持 false，供调用方如实反馈
+    let registered = false;
     if (storeType === 'local') {
         const data = new FormData();
         // 服务端 Key 已含文件名，这里拆成目录与文件名，保证落盘路径与凭证一致。
@@ -219,10 +230,11 @@ export async function uploadMedia(file: File, scope: SessionScope, prefix: strin
         url = cdnDomain ? `${cdnDomain}/${storedKey.replace(/^\/+/, '')}` : storedKey;
         // 每次成功上传都登记元数据：后台直接写 admin，C 端走 /file/register。
         try {
-            await saveFile({ originalName: payload.name, storagePath: storedKey,
+            await saveFile({ originalName: displayName, storagePath: storedKey,
                 fileSize: payload.size, mimeType, thirdPartyName: 3,
                 cdnDomain: cdnDomain ? `${cdnDomain}/` : '', scene,
                 ...(fileHash ? { fileHash } : {}) }, scope);
+            registered = true;
         } catch (error) {
             check();
             ElMessage.warning('文件已上传，但资源登记失败');
@@ -231,7 +243,7 @@ export async function uploadMedia(file: File, scope: SessionScope, prefix: strin
         throw new Error('未配置可用的上传方式');
     }
     check();
-    return { url, snapshot };
+    return { url, snapshot, registered };
 }
 
 export default {

@@ -26,17 +26,29 @@
         </template>
       </el-input>
       <el-button type="primary" plain @click="search">搜索</el-button>
-      <el-upload
-        class="upload-trigger"
-        :show-file-list="false"
-        :accept="accept"
-        :multiple="false"
-        :before-upload="beforeUpload"
-        :http-request="doUpload">
-        <el-button :loading="uploading">
-          <el-icon class="mr-4"><Upload /></el-icon>上传
-        </el-button>
-      </el-upload>
+      <el-input
+        v-model="uploadName"
+        class="name-input"
+        placeholder="上传命名(可选)"
+        clearable />
+      <el-tooltip
+        :disabled="canUpload"
+        content="请先选择图片类型再上传"
+        placement="top">
+        <el-upload
+          class="upload-trigger"
+          :class="{ 'is-ready': canUpload }"
+          :disabled="!canUpload"
+          :show-file-list="false"
+          :accept="accept"
+          :multiple="false"
+          :before-upload="beforeUpload"
+          :http-request="doUpload">
+          <el-button :loading="uploading" :disabled="!canUpload" :class="{ 'is-ready': canUpload }">
+            <el-icon class="mr-4"><Upload /></el-icon>上传
+          </el-button>
+        </el-upload>
+      </el-tooltip>
       <span class="total-tip">共 {{ total }} 张</span>
     </div>
 
@@ -162,8 +174,17 @@ const current = ref(1);
 const pageSize = ref(24);
 const scene = ref(props.scene);
 const keyword = ref('');
+const uploadName = ref('');
 const selected = ref<FileItem | null>(null);
 const failedThumbs = ref(new Set<string>());
+
+/**
+ * 上传前置校验：必须先选定一个具体图片类型（“全部类型”空值不放行）。
+ * scene 在弹窗打开时即同步为 props.scene，故锁定场景（如头像=avatar）
+ * 与已预置类型（如文章封面=article-cover、站点素材=system）都会自动放行，
+ * 而未预置类型的场景则要求用户显式选择后才可上传。
+ */
+const canUpload = computed(() => !!scene.value);
 
 /** 无 mimeType 的历史数据不能当成非图片直接丢掉，保留到加载失败再降级 */
 const isImage = (row: FileItem): boolean => !row.mimeType || isImageFile(row);
@@ -226,6 +247,7 @@ watch(() => props.modelValue, visible => {
   }
   scene.value = props.scene;
   keyword.value = '';
+  uploadName.value = '';
   selected.value = null;
   list.value = [];
   total.value = 0;
@@ -258,18 +280,28 @@ const beforeUpload = (file: File): boolean => {
 
 /** 复用上传链：凭证 → 直传 → 登记，成功后刷新列表，新图立即可选 */
 const doUpload = async (options: UploadRequestOptions): Promise<void> => {
+  if (!canUpload.value) {
+    ElMessage.warning('请先选择图片类型再上传');
+    return;
+  }
   uploading.value = true;
   try {
-    await uploadApi.uploadMedia(
+    const result = await uploadApi.uploadMedia(
       options.file,
       props.scope,
       props.uploadPrefix,
       storeType.value,
       $constant.qiniuUrl,
       $constant.qiniuDownload,
-      {},
+      { fileName: uploadName.value.trim() || undefined },
     );
-    ElMessage.success('上传成功，可直接选用');
+    if (result.registered) {
+      ElMessage.success('上传成功，可直接选用');
+    } else {
+      // 文件已落到对象存储，但未能登记到媒体库：如实告知，避免“成功却选不到”的误导
+      ElMessage.warning('文件已上传，但未登记到媒体库，可能不会出现在列表中');
+    }
+    uploadName.value = '';
     search();
   } catch {
     /* 拦截器与上传链统一提示 */
@@ -301,8 +333,30 @@ const doUpload = async (options: UploadRequestOptions): Promise<void> => {
   flex: none;
 }
 
+.name-input {
+  width: 150px;
+  flex: none;
+}
+
 .upload-trigger {
   display: inline-flex;
+}
+
+/* 选定图片类型后，上传按钮给出柔和高亮，暗示可点击 */
+.upload-trigger.is-ready :deep(.el-button.is-ready) {
+  border-color: #6366f1;
+  color: #4f46e5;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.22);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.upload-trigger.is-ready :deep(.el-button.is-ready:hover) {
+  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.32);
+}
+
+/* 未选定类型时保持禁用观感 */
+.upload-trigger :deep(.el-button.is-disabled) {
+  cursor: not-allowed;
 }
 
 .mr-4 {

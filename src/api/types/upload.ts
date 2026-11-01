@@ -25,6 +25,8 @@ export interface UploadOptions {
   onProgress?: (progressEvent: any) => void;
   /** 上传前压缩成功后的回调，用于展示压缩前后体积。 */
   onCompressed?: (info: CompressionInfo) => void;
+  /** 自定义落库文件名（不含路径）；留空则用原始文件名。扩展名缺省时由上传链补回。 */
+  fileName?: string;
   [key: string]: any;
 }
 
