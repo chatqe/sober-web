@@ -119,7 +119,7 @@
       </div>
 
       <div class="aside-card-info ">
-        <div ref="cloudRef" class="tag-cloud">
+        <div ref="cloudRef" class="tag-cloud" @click="onTagCloudClick">
           <!--<span v-for="t in tags" :key="t">{{ t }}</span>-->
         </div>
       </div>
@@ -206,6 +206,8 @@ const articleSearch: Ref<string> = ref("")
 
 const cloudRef = ref<HTMLElement | null>(null)
 const tags: Ref<string[]> = ref([])
+// 标签云渲染只需名称，但点击跳转需要 ID：用 name -> id 映射（标签名唯一，重复时取首个）
+const tagIdMap = new Map<string, string>()
 let tagCloudInstance: any = null
 
 // 生命周期
@@ -213,7 +215,15 @@ onMounted(async () => {
   loadPortalOverview()
   getRecommendArticles()
   try {
-    tags.value = (await listTagCloud()).filter(name => !!name)
+    const list = await listTagCloud()
+    tagIdMap.clear()
+    const names: string[] = []
+    for (const t of list) {
+      if (!t || !t.name) continue
+      names.push(t.name)
+      if (!tagIdMap.has(t.name)) tagIdMap.set(t.name, String(t.id))
+    }
+    tags.value = names
   } catch (error) {
     console.error('[tag cloud error]', error)
     tags.value = []
@@ -294,6 +304,17 @@ const getRecommendArticles = async (): Promise<void> => {
 
 const showTip = (): void => {
   router.push({path: '/moment'})
+}
+
+// 标签云由 TagCloud 库动态生成 span.tagcloud--item，用事件委托取标签名，映射为 ID 后跳转 /tags?t=ID
+const onTagCloudClick = (e: MouseEvent): void => {
+  const target = (e.target as HTMLElement)?.closest('.tagcloud--item')
+  if (!target || !cloudRef.value?.contains(target)) return
+  const name = target.textContent?.trim() ?? ''
+  if (!name) return
+  const id = tagIdMap.get(name)
+  if (!id) return
+  router.push({path: '/tags', query: {t: id}})
 }
 </script>
 

@@ -50,7 +50,7 @@
         <div class="page-container-wrap">
           <div class="page-container">
             <div class="aside-content" v-if="showAside">
-              <MyAside @select-sort="(sort: any) => selectSort(sort)" @select-article="selectArticle"/>
+              <TagCloud @select-sort="(sort: any) => selectSort(sort)" @select-article="selectArticle"/>
             </div>
 
             <div class="recent-posts" ref="recentPostsRef">
@@ -164,7 +164,7 @@ const Printer = defineAsyncComponent(() => import('../../components/base/Printer
 const ArticleList = defineAsyncComponent(() => import('../../components/business/article/ArticleList.vue'))
 const SortArticle = defineAsyncComponent(() => import('../../components/business/article/SortArticle.vue'))
 const MyFooter = defineAsyncComponent(() => import('../../components/business/MyFooter.vue'))
-const MyAside = defineAsyncComponent(() => import('../../components/business/friend/MyAside.vue'))
+const TagCloud = defineAsyncComponent(() => import('../../components/business/friend/TagCloud.vue'))
 
 const userStore = useUserStore()
 const webInfoStore = useWebInfoStore()
