@@ -637,7 +637,7 @@ onActivated(() => {
 
   /* 字段标题旁的说明图标 */
   .field-label { display: inline-flex; align-items: center; gap: 4px; }
-  .label-tip { color: #94a3b8; font-size: 14px; cursor: help; }
+  .label-tip { color: var(--admin-text-muted); font-size: 14px; cursor: help; }
 
   /* 分类/标签选择行：chip + 虚线按钮横向排列 */
   .picker-field { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; width: 100%; }
@@ -647,15 +647,15 @@ onActivated(() => {
     gap: 6px;
     height: 34px;
     padding: 0 10px;
-    border: 1px solid #bfdbfe;
+    border: 1px solid color-mix(in srgb, var(--admin-accent) 40%, transparent);
     border-radius: 8px;
-    background: #eff6ff;
-    color: #2563eb;
+    background: color-mix(in srgb, var(--admin-accent) 14%, var(--admin-card));
+    color: var(--admin-accent);
     font-size: 14px;
     cursor: pointer;
   }
-  .chip-x { font-size: 13px; color: #60a5fa; border-radius: 50%; }
-  .chip-x:hover { color: #2563eb; }
+  .chip-x { font-size: 13px; color: var(--admin-accent); border-radius: 50%; }
+  .chip-x:hover { color: var(--admin-text); }
   .add-chip,
   .dashed-btn {
     display: inline-flex;
@@ -664,16 +664,16 @@ onActivated(() => {
     height: 34px;
     padding: 0 12px;
     font-size: 14px;
-    color: #475569;
-    background: #fff;
-    border: 1px dashed #cbd5e1;
+    color: var(--admin-text-regular);
+    background: var(--admin-card);
+    border: 1px dashed var(--admin-border-hover);
     border-radius: 8px;
     cursor: pointer;
     transition: border-color .15s ease, color .15s ease;
   }
   .add-chip { border-style: solid; }
   .add-chip:hover,
-  .dashed-btn:hover { border-color: #2563eb; color: #2563eb; }
+  .dashed-btn:hover { border-color: var(--admin-accent); color: var(--admin-accent); }
 
   /* 封面：预览卡片 + hover 遮罩操作，或空态添加框 */
   .cover-field { display: flex; align-items: flex-end; gap: 14px; width: 100%; }
@@ -683,13 +683,13 @@ onActivated(() => {
     height: 150px;
     border-radius: 10px;
     overflow: hidden;
-    border: 1px solid #e2e8f0;
-    background: #f8fafc;
+    border: 1px solid var(--admin-border);
+    background: var(--admin-subtle);
   }
   .cover-img { width: 100%; height: 100%; display: block; }
   .cover-broken {
     display: flex; align-items: center; justify-content: center;
-    width: 100%; height: 100%; color: #c0c6d0; font-size: 26px; background: #f1f5f9;
+    width: 100%; height: 100%; color: var(--admin-text-muted); font-size: 26px; background: var(--admin-active-bg);
   }
   .cover-mask {
     position: absolute; inset: 0;
@@ -709,12 +709,12 @@ onActivated(() => {
   .cover-add {
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
     width: 240px; height: 150px;
-    color: #94a3b8; font-size: 14px;
-    border: 1px dashed #cbd5e1; border-radius: 10px;
-    background: #f8fafc; cursor: pointer;
+    color: var(--admin-text-muted); font-size: 14px;
+    border: 1px dashed var(--admin-border-hover); border-radius: 10px;
+    background: var(--admin-subtle); cursor: pointer;
     transition: border-color .15s ease, color .15s ease;
   }
-  .cover-add:hover { border-color: #2563eb; color: #2563eb; }
+  .cover-add:hover { border-color: var(--admin-accent); color: var(--admin-accent); }
   .cover-add-icon { font-size: 26px; }
   .cover-pick-btn { margin-bottom: 2px; }
 

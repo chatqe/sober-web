@@ -66,6 +66,7 @@
     --admin-text-muted: #94a3b8;
     --admin-hover-bg: #ffffff;
     --admin-active-bg: #f1f5f9;
+    --admin-subtle: #f8fafc;
     --admin-accent: #4f46e5;
     --admin-hover-tint: linear-gradient(90deg, rgba(99, 102, 241, .06) 0%, rgba(99, 102, 241, .02) 60%, transparent 100%);
     --admin-active-grad: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
@@ -245,10 +246,14 @@ html[data-theme='dark'],
 
 /* ============================================================
    后台管理端深色 token 对位（slate 900 系）
-   浅色默认值在 :root 的 --admin-* 块；深色只由布局根节点自身的 data-theme 翻转（自属性选择器），
-   绝不能用 html[data-theme] 后代选择器——否则前台暗色会透过 html 污染本应独立的后台浅色域。
-   EP 弹层（teleport 到 body）跟 html.dark 下的 --el-* 变量自动换肤，与本 --admin-* 体系解耦。
+   浅色默认值在 :root 的 --admin-* 块；深色挂在全局 html[data-theme='dark'] 上，
+   因为主题引擎已保证 html 载体反映“当前生效域”（afterEach 切域时同帧翻转）：
+   — 在后台页：html = 后台主题，弹层（el-drawer/el-dialog teleport 到 body）与子树一致翻暗；
+   — 在前台页：前台不消费任何 --admin-*，即使 html 因前台暗色而翻也不影响。
+   因此双域隔离仍由 store 的两份意图 + 切域保障，而不是靠子树选择器。
+   ⚠️ 唯独不能用 html[data-theme='dark'] .admin-container 这种“后代”形式（会把暗色强加给自身声明 light 的容器）。
    ============================================================ */
+html[data-theme='dark'],
 .admin-container[data-theme='dark'],
 .admin-login[data-theme='dark'] {
     --admin-bg: #17181c;
@@ -261,6 +266,7 @@ html[data-theme='dark'],
     --admin-text-muted: #7c8493;
     --admin-hover-bg: #2b2d35;
     --admin-active-bg: #26282f;
+    --admin-subtle: #1f2127;
     --admin-accent: #a5b4fc;
     --admin-hover-tint: linear-gradient(90deg, rgba(129, 140, 248, .12) 0%, rgba(129, 140, 248, .04) 60%, transparent 100%);
     --admin-active-grad: linear-gradient(135deg, #2c2f45 0%, #262940 100%);

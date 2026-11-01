@@ -391,8 +391,8 @@ onMounted(() => { getSortInfo() })
 /* 展开行面板 */
 .tag-expand-panel {
   padding: 12px 20px 16px 40px;
-  background: #fafbfc;
-  border-top: 1px solid #f0f4f8;
+  background: var(--admin-subtle);
+  border-top: 1px solid var(--admin-border);
 }
 .tag-expand-header {
   display: flex;
@@ -400,7 +400,7 @@ onMounted(() => { getSortInfo() })
   gap: 6px;
   font-size: 13px;
   font-weight: 600;
-  color: #475467;
+  color: var(--admin-text-regular);
   margin-bottom: 10px;
 }
 
@@ -408,7 +408,7 @@ onMounted(() => { getSortInfo() })
 .tag-table { width: 100%; font-size: 13px; }
 
 /* 分类名称 */
-.cat-name { font-weight: 500; color: #1a1d2e; }
+.cat-name { font-weight: 500; color: var(--admin-text); }
 
 /* 优先级数字 */
 .priority-num {
@@ -418,9 +418,9 @@ onMounted(() => { getSortInfo() })
   width: 24px;
   height: 24px;
   border-radius: 6px;
-  background: #f1f5f9;
+  background: var(--admin-active-bg);
   font-size: 12px;
-  color: #475467;
+  color: var(--admin-text-regular);
   font-weight: 500;
 }
 
