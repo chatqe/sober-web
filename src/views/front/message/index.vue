@@ -320,7 +320,8 @@ onMounted(() => {
 .message-card-content {
   padding: 12px 0;
   line-height: 1.6;
-  color: var(--black);
+  /* 旧 var(--black) 不随主题翻转，深色下黑字压在暗底上不可读；改用正文语义色 */
+  color: var(--articleFontColor);
   word-break: break-word;
 }
 
@@ -386,7 +387,8 @@ onMounted(() => {
 }
 
 .message-reply-text {
-  color: var(--black);
+  /* 同上：回复文字压在 --comment-day-bg（深色下已翻暗底）上，黑字不可读 */
+  color: var(--articleFontColor);
   line-height: 1.5;
   word-break: break-word;
 }

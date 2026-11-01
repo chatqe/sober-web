@@ -117,7 +117,7 @@ onMounted(() => {
     line-height: 38px;
     text-align: center;
     border-radius: 50%;
-    color: var(--black);
+    color: var(--greyFont); /* 原 var(--black) 分页圆钮深色下不可读，次要语义色 */
     font-size: 14px;
     cursor: pointer;
   }

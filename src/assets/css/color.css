@@ -173,9 +173,9 @@ html[data-theme='dark'] {
     /* 文章字体 */
     --articleFontColor: #E4E4E4;
     --articleGreyFontColor: #D4D4D4;
-    /* 评论背景：维持旧 changeColor 的 #D4D4D4——它与 CommentList 正文的 var(--black) 是一对
-       耦合用法（浅灰底+黑字）；单独翻成暗底会把黑字压成不可读。整对语义化改造归 P2 */
-    --commentContent: #D4D4D4;
+    /* 评论背景：旧值 #D4D4D4 与 CommentList 正文 var(--black) 是浅底黑字耦合用法；
+       P2 首批已把正文改用 --articleFontColor 语义色，这里同步翻为暗卡片底（浅底黑字→暗底亮字） */
+    --commentContent: #2e2e2e;
     /* 导航胶囊态（实底近黑 + 内层药丸） */
     --navbar-capsule-bg: #181818;
     --navbar-capsule-border: rgba(255, 255, 255, 0.06);
@@ -214,8 +214,8 @@ html[data-theme='dark'] {
     --gradientBG: linear-gradient(-90deg, #34333a, #2b2b30, #262629, #2a2d31);
 
     /* 有意不翻转（上下文固定色，翻转反而破坏对比）：
-       --white/--black：横幅/图片遮罩上的恒白文字与固定黑字（index.css、front/index、article 等），
-         其中 CommentList 的 commentContent+black 是浅底黑字耦合用法，两主题下均自洽；
+       --white/--black：横幅/图片遮罩上的恒白文字与固定黑字（index.css、front/index 等）；
+         CommentList/message 的 commentContent+black 浅底黑字耦合已在 P2 首批拆对语义化；
        --mask/--translucent/--miniMask 等黑色遮罩系：白字压深遮罩，两主题通用；
        --mini-bg-mask/--mini-nav-mask：黑色遮罩语义；
        --loveBackground/--toolbarBackground/--toolbarFont：全库零引用的遗留变量；

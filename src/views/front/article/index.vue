@@ -1231,7 +1231,8 @@ const pwdCloseBtn = () => {
 }
 
 .copyright-container {
-  color: var(--black);
+  /* 原 var(--black) 压在深色正文底上不可读，改正文语义色 */
+  color: var(--articleFontColor);
   line-height: 2.5;
   padding: 0 30px 10px;
   font-size: 16px;

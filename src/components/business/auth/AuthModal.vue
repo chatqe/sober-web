@@ -599,7 +599,8 @@ html.lock-scroll {
   position: relative;
   /* 毛玻璃效果 */
   backdrop-filter: saturate(5) blur(20px);
-  background: rgba(255, 255, 255, 0.8);
+  /* 原 rgba(255,255,255,.8) 恒白玻璃底；改用卡片色 80% 派生，深色下自动变暗玻璃 */
+  background: color-mix(in srgb, var(--favoriteBg) 80%, transparent);
   /* 圆角边框 */
   border-radius: 15px;
   /* 内部边距 */
