@@ -1,23 +1,107 @@
 # SoberUP Blog 前端（qs-web）
 
-个人博客前端项目，基于 Vue 3 + TypeScript + Vite + Element Plus 构建，对接 `qs-blog` 后端（Spring Boot + Sa-Token 双会话）。
+[![Vue 3](https://img.shields.io/badge/Vue-3.5-42b883.svg)](https://vuejs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178c6.svg)](https://www.typescriptlang.org/)
+[![Vite](https://img.shields.io/badge/Vite-7.x-646cff.svg)](https://vite.dev/)
+[![Element Plus](https://img.shields.io/badge/Element%20Plus-2.11-409eff.svg)](https://element-plus.org/)
+[![pnpm](https://img.shields.io/badge/Package-pnpm-f69220.svg)](https://pnpm.io/)
+
+> 个人博客前端项目，基于 Vue 3 + TypeScript + Vite + Element Plus 构建，对接 `qs-blog` 后端（Spring Boot + Sa-Token 前后台独立双会话）。
+>
+> 生产站点：https://soberup.top
+
+---
+
+## 目录
+
+- [快速开始](#快速开始)
+- [技术栈](#技术栈)
+- [项目结构](#项目结构)
+- [环境变量](#环境变量)
+- [主要功能](#主要功能)
+- [API 三层架构](#api-三层架构)
+- [鉴权与会话约定](#鉴权与会话约定)
+- [ID 序列化契约](#id-序列化契约)
+- [测试与质量门禁](#测试与质量门禁)
+- [脚本命令](#脚本命令)
+- [开发规范](#开发规范)
+- [部署](#部署)
+
+---
 
 ## 快速开始
 
+### 环境要求
+
+| 环境 | 版本要求 |
+|------|----------|
+| Node.js | 20.19+ / 22.12+（Vite 7 官方支持矩阵） |
+| pnpm | 9+ |
+| 后端服务 | `qs-blog`（默认 `http://localhost:18081`） |
+
+### 启动
+
 ```bash
 pnpm install
-pnpm dev
+pnpm dev          # http://localhost:5173
 ```
 
-访问 http://localhost:5173
+需要后台页面时，使用管理员账号登录（见下方测试账号），后台入口为导航栏后台按钮或 `/admin` 路由。
 
-## 测试账号
+### 测试账号
 
 | 角色 | 账号 | 密码 | 说明 |
 |------|------|------|------|
 | 管理员 | zhangsan09 | 123456 | 拥有后台管理权限，可访问 /admin/* 路由 |
 
 后台入口仅放行站长(userType=0)与管理员(userType=1)；登录/注册成功后停留在唤起弹窗的当前页，前台退出登录默认停留当前页（仅登录态专属页回首页）。
+
+---
+
+## 技术栈
+
+| 类别 | 选型 | 版本 |
+|------|------|------|
+| 框架 | Vue 3（Composition API + `<script setup>`） | ^3.5.22 |
+| 语言 | TypeScript | ^5.9.3 |
+| 构建 | Vite | ^7.1.7 |
+| 状态管理 | Pinia + pinia-plugin-persistedstate | ^3.0.3 |
+| UI 组件库 | Element Plus | ^2.11.5 |
+| HTTP | Axios（统一请求客户端 + 分域鉴权策略） | ^1.12.2 |
+| 路由 | Vue Router | — |
+| API 代码生成 | Orval（后端 OpenAPI → TS 客户端） | ^7.17.2 |
+| 测试 | Vitest（jsdom） | ^3.2.7 |
+| 类型检查 | vue-tsc | ^3.2.1 |
+
+---
+
+## 项目结构
+
+```
+qs-web/
+├── src/
+│   ├── api/               # API 三层结构（modules 手写封装 / generated orval 产物 / types 类型）
+│   ├── assets/            # 静态资源
+│   ├── auth/              # 鉴权策略层（requestPolicy、navigation、会话快照）
+│   ├── components/        # 全局组件（business 业务组件 / media 媒体与上传 / common 通用）
+│   ├── composables/       # 组合式函数
+│   ├── config/            # 运行时配置
+│   ├── constant/          # 常量
+│   ├── layouts/           # 布局（FrontLayout / AdminLayout）
+│   ├── router/            # 路由（index.ts 路由表 + metaCfg.ts 标题/角色元数据）
+│   ├── stores/            # Pinia store（含持久化）
+│   ├── style/             # 全局样式与主题变量
+│   ├── types/             # 手写类型
+│   ├── utils/             # 工具（request.ts 统一请求、file 格式化、image 压缩等）
+│   └── views/             # 页面（front 前台 / admin 后台）
+├── orval.config.ts        # OpenAPI 客户端生成配置
+├── vite.config.js         # 构建配置（自动导入、代理、分包）
+├── vitest.config.ts       # 测试配置（include: src/**）
+├── tsconfig.json
+└── .env.development / .env.production
+```
+
+---
 
 ## 环境变量
 
@@ -31,45 +115,104 @@ pnpm dev
 
 上传域名不再写死：七牛直传端点以后端 `GET /file/config` 与上传凭证返回的 `uploadUrl` 为准（此前写死域名导致跨区上传 400 incorrect region）。
 
-## 技术栈
-
-- **Vue 3** - 渐进式框架
-- **TypeScript** - 类型安全
-- **Vite** - 构建工具
-- **Pinia** - 状态管理（含持久化）
-- **Element Plus** - UI 组件库
-- **Axios** - HTTP 客户端（统一请求客户端 + 分域鉴权策略）
-- **Vue Router** - 路由管理
-- **Orval** - 从后端 OpenAPI 生成 API 客户端
+---
 
 ## 主要功能
 
-- 首页分类区块（支持按 `home_show` 排除）、文章列表与详情页（两栏卡片式布局、目录、主题自适应）
+### 前台
+
+- 首页分类区块（支持按 `home_show` 排除）、文章列表与详情页（两栏卡片式布局、目录、主题自适应、加密文章）
 - 标签 / 分类 / 归档（时间线）/ 收藏总览页
-- 随笔（朋友圈动态）、弹幕、留言板、表白墙
+- 随笔（朋友圈动态，站长专属写）、弹幕、留言板、表白墙
 - 旅拍相册、音乐收藏、友情链接
 - 评论与点赞（统一行为模型）、登录/注册弹窗容器
-- 管理员后台：文章（含草稿箱）/ 评论 / 分类 / 标签 / 用户（新增/编辑/删除）/ 动态 / 弹幕 / 留言板 / 文件媒体库（文件库、回收站、治理三页）/ 站点设置
-- 通用能力：胶囊导航栏、回顶按钮（进度环 + 果冻动效）、图片选择容器 `ImagePickerDialog`、浏览器标签页标题前后台区分
+- 体验组件：胶囊导航栏（毛玻璃/间距自适应）、回顶按钮（进度环 + 果冻动效）、时间线鼠标移入特效
+
+### 后台（/admin）
+
+- 文章管理（卡片式列表、草稿箱、编辑器分类/标签/封面选择）
+- 评论审核、留言板、弹幕管理、表白墙、动态管理
+- 分类 / 标签管理（启用停用、排序、首页展示开关）
+- 用户管理（新增/编辑/删除，Boss/Admin 提权隔离）
+- 文件媒体库（文件库、回收站、治理三页；上传、编辑元信息、引用、派生变体）
+- 站点设置（webInfo、友链、资源路径、系统配置、字典）
+- 通用能力：图片选择容器 `ImagePickerDialog`、页签限流、浏览器标签页标题前后台区分
+
+---
+
+## API 三层架构
+
+```
+views/components
+   └── src/api/modules/*.ts        # ① 手写业务封装（聚合、适配、authScope 声明）
+         └── src/api/generated/*   # ② orval 从 OpenAPI 生成的客户端（DO NOT EDIT）
+               └── src/api/client/responseHandler.ts
+                     └── src/utils/request.ts   # ③ 统一 Axios 实例（分域注入、剥 R 信封、业务码校验）
+```
+
+- `pnpm orval` 以 `http://localhost:18081/v3/api-docs` 为输入重新生成 ②，产物目录 `src/api/generated` 每次清理重建；生成前需保证后端在跑或显式指定 `OPENAPI_INPUT`。
+- 三层响应解包契约不同：手写层返回 `res.data`（已剥壳），generated 层经 `handleResponse` 也已剥壳——**消费端禁止再取一次 `.data`**（历史 B1 双重解包缺陷的根因）。
+- 类型与约定细节见 [src/api/README.md](src/api/README.md)。
+
+---
 
 ## 鉴权与会话约定
 
 - 前后台独立双会话：token 按域存于 `localStorage["authorization:web:v2"]` / `["authorization:admin:v2"]`（64 位 opaque token，裸值放入 `Authorization` 头，无 Bearer、无 Cookie）
 - 请求默认 `anonymous` 并强制清除外来 `Authorization`，按 `authScope: web | admin | anonymous` 注入对应域凭据；公开可读接口用 `web` 以便登录用户拿到个人视角字段（如 `liked`）
-- 会话过期按 generation 快照丢弃旧响应，401/300 只清理发起端，跨标签页经 storage 事件同步
+- 会话过期按 generation 快照丢弃旧响应，401/300 只清理发起端，跨标签页经 storage 事件同步，`pageshow` 强制复核
 
 ## ID 序列化契约
 
 全链路 ID 一律字符串：后端出参经全局 Jackson 字符串序列化，前端直接按字符串消费与比较（`===`），**禁止 `Number()`/`parseInt()` 归一**；详见 [src/api/README.md](src/api/README.md)。
 
+---
+
+## 测试与质量门禁
+
+```bash
+pnpm type-check    # vue-tsc --noEmit，提交前必须通过
+pnpm test:auth     # vitest run，覆盖会话策略、文件模块契约、鉴权导航、图片压缩等
+pnpm build         # 生产构建（关注 chunk 体积警告）
+```
+
+- 测试文件与被测代码同目录放置（`*.test.ts`），`vitest.config.ts` 的 `include` 为 `src/**`。
+- 涉及鉴权/会话的改动必须补相应断言；契约类改动（分页字段、ID 类型）以守卫用例锁死。
+
+---
+
 ## 脚本命令
 
 | 命令 | 说明 |
 |------|------|
-| `pnpm dev` | 启动开发服务器 |
+| `pnpm dev` | 启动开发服务器（端口 5173） |
 | `pnpm build` | 生产环境构建 |
 | `pnpm preview` | 预览生产构建 |
 | `pnpm type-check` | TypeScript 类型检查（`vue-tsc --noEmit`） |
-| `pnpm test:auth` | 运行单元/契约测试（vitest，含会话策略、文件模块、鉴权导航） |
-| `pnpm orval` | 根据 Swagger 生成 API 客户端 |
+| `pnpm test:auth` | 运行单元/契约测试（vitest） |
+| `pnpm orval` | 根据后端 OpenAPI 生成 API 客户端 |
 | `pnpm orval:watch` | 监听后端变化自动重新生成 API |
+| `pnpm api-gen` | 脚本化 API 生成入口 |
+| `pnpm type-split-check` | 类型拆分检查（`scripts/typeSplitCheck.ts`） |
+
+---
+
+## 开发规范
+
+- **分支模型**：功能/修复在 `feat/*`、`fix/*` 分支开发，验证通过后 `git merge` 合入 `main`（可快进时用 `--ff-only`）；与后端仓库 `qs-blog` 独立提交，不混提。
+- **提交信息**：Conventional Commits，`type(scope): subject`（如 `feat(navbar): 前台胶囊导航栏对齐 ragnote 间距`）。
+- **组件注册**：全局组件经自动导入注册（`components.d.ts` / `auto-imports.d.ts` 为生成物，不手改）。
+- **样式**：主题切换走 CSS 变量；动效需遵循无障碍降级策略（`prefers-reduced-motion`）。
+- **后台 UI**：表单与表格布局、操作列图标按钮、页签标题遵循既有后台统一规范。
+
+---
+
+## 部署
+
+```bash
+pnpm build           # 产物输出 dist/
+```
+
+`dist/` 交由 Nginx 托管，SPA 路由需 `try_files $uri $uri/ /index.html;`；后端 API 经 `/api/` 反代（详见 qs-blog README 的 Nginx 示例）。生产环境变量以 `.env.production` 为准（`VITE_BASE_URL=https://soberup.top/api`）。
+
+> 本项目未配置 CI/CD 流水线，发布以本地构建为准；发布前建议依次执行 `pnpm type-check`、`pnpm test:auth`、`pnpm build`。
