@@ -669,9 +669,9 @@ async function handleLogout(): Promise<void> {
 
 .toolbar-content.not-top .user-center {
   border-left-color: var(--navbar-capsule-border);
-  padding-left: 12px;
+  padding-left: 20px;
   /* 胶囊态：仅靠 margin-right 把整个 user-center 容器往右缘平移（不改变容器自身宽度），顶部态保持 24px */
-  margin-right: 8px;
+  margin-right: 10px;
 }
 
 .user-avatar:hover {
