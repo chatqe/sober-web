@@ -324,6 +324,13 @@ async function handleLogout(): Promise<void> {
   background-color: rgba(255, 255, 255, 0);
   -webkit-backdrop-filter: blur(0px);
   backdrop-filter: blur(0px);
+  /* 退出胶囊态（回到顶部）走这份配置：皮肤三属性时长必须为 0。
+     几何属性里 width(fit-content→100%) / height(44→60) / top(16px→auto) /
+     left-right(0→auto) / margin-inline(auto→0) 要么不可插值要么没配过渡，
+     本来就硬跳；若 background-color / backdrop-filter / box-shadow 仍带时长，
+     就会在已经铺满全宽的盒子上渐褪白色 86% 底 + blur(14px) + 外阴影，
+     读作"一条全宽白带闪一下才透明"。归零后皮肤与几何同帧原子切换。
+     进入胶囊态用的是 .not-top 里那份 transition（0.3s），渐显效果保留。 */
   transition:
     top 0.3s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
@@ -332,14 +339,17 @@ async function handleLogout(): Promise<void> {
     padding 0.3s cubic-bezier(0.22, 1, 0.36, 1),
     margin-inline 0.3s cubic-bezier(0.22, 1, 0.36, 1),
     border-color 0.15s ease,
-    background-color 0.15s ease,
-    box-shadow 0.15s ease,
-    -webkit-backdrop-filter 0.3s ease,
-    backdrop-filter 0.3s ease;
+    background-color 0s,
+    box-shadow 0s,
+    -webkit-backdrop-filter 0s,
+    backdrop-filter 0s;
 }
 
+/* hover 上浮阴影仍要有 0.15s 渐显：基类把 box-shadow 时长归 0 只服务胶囊退出，
+   悬停进入时目标态是这条规则，故在其上重新声明过渡时长（移出时为瞬隐，阴影仅 5% 透明度） */
 .toolbar-content.hoverEnter {
   box-shadow: 0 1px 3px 0 rgba(0, 34, 77, 0.05);
+  transition: box-shadow 0.15s ease;
 }
 
 /* 阅读页首屏透出布局底色，前景色与主题同步。 */
@@ -421,7 +431,9 @@ async function handleLogout(): Promise<void> {
   letter-spacing: 1px;
   white-space: nowrap;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
-  transition: text-shadow 0.3s ease, color 0.3s ease;
+  /* 退出胶囊态（回顶部）与导航皮肤同帧：投影立刻回来、颜色不再滞后，
+     避免白字在无投影的渐显期于浅色 banner 上"隐身"。渐隐由 .not-top 侧的 0.3s 负责 */
+  transition: text-shadow 0s, color 0s;
 }
 
 /* 胶囊态：抹掉 h2 浏览器默认上下边距，避免 44px 定高下垂直居中失真 */
@@ -434,6 +446,11 @@ async function handleLogout(): Promise<void> {
 .toolbar-content.is-reading .toolbar-title,
 .toolbar-content.not-top .toolbar-title {
   text-shadow: none;
+}
+
+/* 进入胶囊态时投影与文字色仍按 0.3s 渐隐（目标态取这里的 transition 配置） */
+.toolbar-content.not-top .toolbar-title {
+  transition: text-shadow 0.3s ease, color 0.3s ease;
 }
 
 .toolbar-mobile-menu {
@@ -528,9 +545,11 @@ async function handleLogout(): Promise<void> {
   border-radius: 999px;
   white-space: nowrap;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  /* 与导航皮肤同帧切换：退出胶囊态时投影/文字色归 0s；
+     background-color 保留 0.2s，hover 药丸的进出渐显不受影响 */
   transition:
-    text-shadow 0.3s ease,
-    color 0.3s ease,
+    text-shadow 0s,
+    color 0s,
     background-color 0.2s ease;
 }
 
@@ -541,6 +560,11 @@ async function handleLogout(): Promise<void> {
   padding: 0 8px;
   gap: 3px;
   font-size: 15px;
+  /* 进入胶囊态时投影与文字色 0.3s 渐隐 */
+  transition:
+    text-shadow 0.3s ease,
+    color 0.3s ease,
+    background-color 0.2s ease;
 }
 
 .toolbar-content.is-reading .scroll-menu li .my-menu,
@@ -550,12 +574,26 @@ async function handleLogout(): Promise<void> {
 
 .scroll-menu li .my-menu span {
   color: var(--white);
+  /* 退出胶囊态（回顶部）时深字转白要跟上已归零的皮肤，不能拖 0.3s；
+     这里取 0.12s 而非 0s，是为了给 hover 移出留一点余味。
+     hover 进入与进入胶囊态的渐显分别由下面两条规则的 0.3s 负责 */
+  transition: color 0.12s ease;
+}
+
+.scroll-menu li:hover .my-menu span {
   transition: color 0.3s ease;
 }
 
 .toolbar-content.is-reading .scroll-menu li .my-menu span,
 .toolbar-content.not-top .scroll-menu li .my-menu span {
   color: var(--navbar-text);
+}
+
+/* 只在胶囊态声明过渡：进入胶囊时 0.3s 渐显；
+   不挂到 is-reading 上，否则阅读页（is-reading 常驻）退出胶囊时
+   会命中这条 0.3s 而绕过基类的 0.12s */
+.toolbar-content.not-top .scroll-menu li .my-menu span {
+  transition: color 0.3s ease;
 }
 
 .toolbar-content.is-reading .scroll-menu li:hover .my-menu span,
