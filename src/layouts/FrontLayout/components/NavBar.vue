@@ -451,6 +451,8 @@ async function handleLogout(): Promise<void> {
 
 /* 进入胶囊态时投影与文字色仍按 0.3s 渐隐（目标态取这里的 transition 配置） */
 .toolbar-content.not-top .toolbar-title {
+  /* 胶囊态站点名去掉左外边距、贴左缘（基类 margin-left:16px 仅留给顶部态/移动端） */
+  margin-left: 0;
   transition: text-shadow 0.3s ease, color 0.3s ease;
 }
 
@@ -493,9 +495,9 @@ async function handleLogout(): Promise<void> {
 
 /* 胶囊态：站点名与首个菜单项之间的间隔（胶囊增量长度的去处）；
    用 padding 而非 margin —— margin 在 flex-basis:0 的伸展项上会被忽略。
-   54px = 原 44px + 10px：承接左内衬由 24→14 让出的宽度，使总长与头像位置不变、仅站点名左移 */
+   76px：承接站点名 margin-left 归零（-16）与 user-center margin-right 14→8（-6）让出的 22px，保持胶囊总长不变 */
 .toolbar-content.not-top .desktop-nav {
-  padding-left: 54px;
+  padding-left: 76px;
 }
 
 .scroll-menu li {
@@ -668,8 +670,8 @@ async function handleLogout(): Promise<void> {
 .toolbar-content.not-top .user-center {
   border-left-color: var(--navbar-capsule-border);
   padding-left: 12px;
-  /* 胶囊态头像略靠右（叠加容器 padding-right:6px 后距胶囊右缘约 20px），顶部态保持 24px */
-  margin-right: 14px;
+  /* 胶囊态：仅靠 margin-right 把整个 user-center 容器往右缘平移（不改变容器自身宽度），顶部态保持 24px */
+  margin-right: 8px;
 }
 
 .user-avatar:hover {
