@@ -389,7 +389,8 @@ async function handleLogout(): Promise<void> {
 }
 
 /* 桌面端胶囊态：内容自适应宽度 + 居中（left:0 right:0 + margin auto 平分，max-width 84% 兜底）
-   左右内衬非对称对齐 ragnote（左 20px 右 12px）：站点名贴左缘、头像贴右缘 */
+   左内衬 14px（站点名贴左缘）；胶囊总长改由 desktop-nav 左内边距（见下）承接，
+   配合头像 margin-right 14px，在不缩短胶囊的前提下让头像靠右、站点名靠左 */
 @media (min-width: 800px) {
   .toolbar-content.not-top {
     left: 0;
@@ -491,9 +492,10 @@ async function handleLogout(): Promise<void> {
 }
 
 /* 胶囊态：站点名与首个菜单项之间的间隔（胶囊增量长度的去处）；
-   用 padding 而非 margin —— margin 在 flex-basis:0 的伸展项上会被忽略 */
+   用 padding 而非 margin —— margin 在 flex-basis:0 的伸展项上会被忽略。
+   54px = 原 44px + 10px：承接左内衬由 24→14 让出的宽度，使总长与头像位置不变、仅站点名左移 */
 .toolbar-content.not-top .desktop-nav {
-  padding-left: 44px;
+  padding-left: 54px;
 }
 
 .scroll-menu li {
