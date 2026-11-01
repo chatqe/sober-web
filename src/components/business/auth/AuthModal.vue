@@ -372,8 +372,8 @@ const resetPwdForFgtPwd = async () => {
           <div class="auth-close" @click="close">×</div>
           <div class="sign-box">
             <div class="myCenter sign-box__header">
-              <h2>青肆</h2>
-              <!--<h2>欢迎回来</h2>-->
+              <el-avatar :size="46" :src="webInfo.avatar" class="sign-logo" />
+              <div class="sign-brand">{{ webInfo.webName || '青肆' }}</div>
             </div>
 
             <div v-if="isLogin">
@@ -391,7 +391,7 @@ const resetPwdForFgtPwd = async () => {
                              autocomplete="username"
                              class="line-form-input">
                     </div>
-                    <div class="line-form eye-pos" style="margin-top: 20px;">
+                    <div class="line-form eye-pos">
                       <input v-model="loginPwd" autocomplete="current-password"
                              :type="showPwd ? 'text' : 'password'"
                              placeholder="登录密码"
@@ -441,7 +441,7 @@ const resetPwdForFgtPwd = async () => {
                     <input v-model="username" type="text" maxlength="30" placeholder="用户名"
                            autocomplete="username" class="line-form-input">
                   </div>
-                  <div class="line-form eye-pos" style="margin-top: 20px;">
+                  <div class="line-form eye-pos">
                     <input v-model="registPwd"
                            :type="showPwd ? 'text' : 'password'"
                            autocomplete="new-password"
@@ -451,13 +451,13 @@ const resetPwdForFgtPwd = async () => {
                     <IconEpHide class="pwd-eye" v-if="showPwd" @click="showPwd=!showPwd"></IconEpHide>
                     <IconEpView class="pwd-eye" v-else @click="showPwd=!showPwd"></IconEpView>
                   </div>
-                  <div class="line-form" style="margin-top: 20px;">
+                  <div class="line-form">
                     <input v-model="email"
                            type="text"
                            placeholder="邮箱"
                            class="line-form-input">
                   </div>
-                  <div class="line-form" style="margin-top: 20px; position: relative;">
+                  <div class="line-form">
                     <input v-model="code" autocomplete="off" type="text" placeholder="验证码"
                            class="line-form-input">
                     <button class="send-btn" @click="getCode">验证码</button>
@@ -595,47 +595,37 @@ html.lock-scroll {
 .auth-container {
   display: flex;
   flex-direction: column;
-  /* 相对定位，用于关闭按钮定位 */
   position: relative;
-  /* 毛玻璃效果 */
-  backdrop-filter: saturate(5) blur(20px);
-  /* 原 rgba(255,255,255,.8) 恒白玻璃底；改用卡片色 80% 派生，深色下自动变暗玻璃 */
-  background: color-mix(in srgb, var(--favoriteBg) 80%, transparent);
-  /* 圆角边框 */
-  border-radius: 15px;
-  /* 内部边距 */
-  padding: 20px;
-  /* 最大宽度，响应式设计 */
-  /*max-width: 500px;*/
-  max-width: 420px;
-  /* 自适应宽度 */
+  /* 毛玻璃：提高不透明度并加描边/投影，避免压在封面上发闷、底部漏色 */
+  backdrop-filter: saturate(1.4) blur(22px);
+  -webkit-backdrop-filter: saturate(1.4) blur(22px);
+  background: color-mix(in srgb, var(--favoriteBg) 90%, transparent);
+  border: 1px solid color-mix(in srgb, var(--borderColor) 70%, transparent);
+  border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+  padding: 30px 26px 24px;
+  max-width: 400px;
   width: 90%;
-  height: 66%;
-  /* 缩放动画 */
+  height: auto;
   animation: scaleIn 0.3s ease;
-  /* 确保内部元素可点击 */
   pointer-events: auto;
 }
 
 /* 关闭按钮 */
 .auth-close {
-  /* 绝对定位 */
   position: absolute;
-  top: 15px;
-  right: 20px;
-  /* 样式设置 */
-  font-size: 24px;
-  font-weight: bold;
-  color: #999;
+  top: 14px;
+  right: 18px;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--text-muted);
   cursor: pointer;
-  /* 过渡效果 */
-  transition: color 0.3s ease;
-  /* 防止文本选中 */
+  transition: color 0.2s ease;
   user-select: none;
 }
 
 .auth-close:hover {
-  color: #333;
+  color: var(--articleFontColor);
 }
 
 /* 移除原有margin-left: 50% */
@@ -645,18 +635,27 @@ html.lock-scroll {
   flex: 1; /* 占满父容器剩余高度 */
   min-height: 0; /* 修复Flex溢出问题 */
   position: relative;
-  max-width: 400px;
-  width: 85%;
+  width: 100%;
   margin: 0 auto;
   padding: 0;
   background: transparent;
-  backdrop-filter: none;
-  border-radius: 0;
 }
 
 .sign-box__header {
-  min-height: 40px;
-  margin-top: 15px;
+  flex-direction: column;
+  gap: 8px;
+  min-height: auto;
+  margin: 4px 0 20px;
+}
+.sign-logo {
+  background: color-mix(in srgb, var(--accent-pink) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-pink) 32%, transparent);
+}
+.sign-brand {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  color: var(--articleFontColor);
 }
 
 /* 动画效果 */
@@ -688,12 +687,14 @@ html.lock-scroll {
 
 .sign-box__title {
   position: relative;
-  font-size: 30px;
+  display: inline-block;
+  font-size: 26px;
   font-weight: 700;
+  padding-bottom: 8px;
   -webkit-user-select: none;
   -moz-user-select: none;
   user-select: none;
-  color: #4e5358;
+  color: var(--articleFontColor);
   /* 伪元素优化 */
 
   &::before {
@@ -701,16 +702,10 @@ html.lock-scroll {
     position: absolute;
     left: 0;
     bottom: 0;
-    width: 40px;
+    width: 36px;
     height: 3px;
     background: var(--accent-pink);
     border-radius: 5px;
-    box-shadow: 1px 1px 3px -1px var(--accent-pink);
-    transition: width 0.4s ease;
-  }
-
-  &:hover::before {
-    width: 60px;
   }
 }
 
@@ -735,9 +730,10 @@ html.lock-scroll {
 
 
 .sign-box__button {
-  margin: 10px 0;
-  color: #777;
-  font-size: 12px;
+  width: fit-content;
+  margin: 12px 0 4px;
+  color: var(--articleGreyFontColor);
+  font-size: 13px;
   cursor: pointer;
   -webkit-user-select: none;
   -moz-user-select: none;
@@ -756,23 +752,44 @@ html.lock-scroll {
 .pwd-eye {
   position: absolute;
   right: 10px;
-  top: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  cursor: pointer;
 }
 
 .sign-box__form {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  margin-bottom: 30px;
+  gap: 4px;
+  margin-bottom: 6px;
 }
 
 .line-form {
-  padding-bottom: 3px;
-  background: linear-gradient(90deg, rgba(50, 50, 50, .06), rgba(50, 50, 50, .06)) 0 100% / 100% 1px no-repeat;
+  position: relative;
+  margin-top: 12px;
+  background: var(--card-bg);
+  border: 1px solid var(--borderColor);
+  border-radius: 12px;
+  overflow: hidden;
 
-  &:hover {
-    background: linear-gradient(90deg, var(--accent-pink), var(--accent-pink)) 0 100% / 0 1px no-repeat;
-    animation: borderExpand 0.8s ease-out forwards;
+  /* 底部强调线：自左向右延伸，作为悬停/聚焦反馈（取代边框高亮光环） */
+  &::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 2px;
+    background: var(--accent-pink);
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 0.4s ease;
+  }
+
+  &:hover::after,
+  &:focus-within::after {
+    transform: scaleX(1);
   }
 }
 
@@ -781,32 +798,39 @@ html.lock-scroll {
   outline: 0;
   border: 0;
   width: 100%;
-  padding: 2px;
-  opacity: .8;
-  background: 0 0;
-  line-height: 25px;
+  padding: 9px 12px;
+  box-sizing: border-box;
+  background: transparent;
+  color: var(--articleFontColor);
+  border-radius: 12px;
+  line-height: 24px;
   font-size: 15px;
+
+  &::placeholder {
+    color: var(--text-muted);
+  }
 }
 
 .send-btn {
   position: absolute;
-  bottom: 0;
-  right: 0;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
   padding: 4px 12px;
-  background: rgba(41, 151, 247, .1);
-  color: #2997f7;
+  background: color-mix(in srgb, var(--accent-pink) 12%, transparent);
+  color: var(--accent-pink);
   border: none;
-  border-radius: 6px;
+  border-radius: 8px;
   cursor: pointer;
   font-size: 13px;
 }
 
 
 .account-login-btn {
-  color: #999;
+  color: var(--articleGreyFontColor);
   cursor: pointer;
   font-size: 13px;
-  margin: 10px 2px;
+  margin: 12px 2px 0;
   -webkit-user-select: none;
   -moz-user-select: none;
   user-select: none;
@@ -838,22 +862,28 @@ html.lock-scroll {
 } */
 
 .login-btn {
-  /* 原有样式保持，使用CSS变量 */
   background: var(--primary-gradient);
   color: #fff;
   line-height: 25px;
-  font-size: 14px;
-  width: 80%;
-  margin: 30px auto 20px;
-  border-radius: 25px;
-  padding: 5px;
+  font-size: 15px;
+  font-weight: 600;
+  width: 100%;
+  margin: 22px auto 8px;
+  border-radius: 12px;
+  padding: 12px 0;
   text-align: center;
   user-select: none;
   cursor: pointer;
+  box-shadow: 0 8px 20px rgba(38, 141, 247, 0.26);
   transition: all 0.3s ease-in-out;
 
   &:hover {
-    box-shadow: 0 0 5px #39c5bb;
+    filter: brightness(1.05);
+    box-shadow: 0 10px 26px rgba(38, 141, 247, 0.34);
+  }
+
+  &:active {
+    transform: translateY(1px);
   }
 
   /* 注册按钮变体 */
