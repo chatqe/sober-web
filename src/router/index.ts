@@ -121,11 +121,6 @@ const routes: AppRouteRecordRaw[] = [
         component: () => import('../layouts/AdminLayout/index.vue'),
         children: [
             {
-                path: 'welcome',
-                name: 'welcome',
-                component: () => import('../views/admin/dashboard/welcome.vue')
-            },
-            {
                 path: 'main',
                 name: 'main',
                 component: () => import('../views/admin/dashboard/index.vue')
