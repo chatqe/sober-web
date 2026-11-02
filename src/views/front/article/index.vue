@@ -86,24 +86,13 @@
           </span>
         </div>
 
-        <!-- 版权卡片 -->
-        <div class="ad-copy-card">
-          <div class="ad-copy-main">
-            <div class="ad-copy-title">{{ article.articleTitle }}</div>
-            <div class="ad-copy-url">{{ pageUrl }}</div>
-            <div class="ad-copy-grid">
-              <div><span class="ad-copy-k">作者</span><span class="ad-copy-v">{{ article.username }}</span></div>
-              <div><span class="ad-copy-k">发布于</span><span class="ad-copy-v">{{ article.createTime }}</span></div>
-              <div><span class="ad-copy-k">版权</span>
-                <span class="ad-copy-v ad-copy-link" @click="copyrightDialogVisible = true">CC BY-NC-SA 4.0</span>
-              </div>
-            </div>
-          </div>
-          <div class="ad-copy-actions">
-            <el-icon title="复制链接" @click="copyLink()"><Link /></el-icon>
-            <el-icon title="版权声明" @click="copyrightDialogVisible = true"><Warning /></el-icon>
-          </div>
-        </div>
+        <!-- 版权卡片：复刻 ragnote .article-endcard（英文字段 + 速写签名动画） -->
+        <ArticleEndCard :title="article.articleTitle || ''"
+                        :url="pageUrl"
+                        :author="article.username || ''"
+                        :published-at="(article.createTime || '').slice(0, 10)"
+                        @copy-link="copyLink()"
+                        @show-copyright="copyrightDialogVisible = true"/>
 
         <!-- 上一篇 / 下一篇 -->
         <div class="ad-prevnext" v-if="prevArticle || nextArticle">
@@ -224,7 +213,7 @@ import router from '@/router'
 import { ElMessage, ElMessageBox, ElNotification, ElIcon } from 'element-plus'
 import {
   ArrowLeft, ArrowRight, Calendar, Refresh, Clock, View, ChatDotRound,
-  User, Pointer, Star, Link, Warning, Reading, Collection
+  User, Pointer, Star, Reading, Collection
 } from '@element-plus/icons-vue'
 // 导入状态管理
 import { useUserStore, useWebInfoStore, useUiStore } from '@/stores'
@@ -896,74 +885,6 @@ const pwdCloseBtn = () => {
   font-size: 14px;
   color: var(--articleGreyFontColor);
   cursor: pointer;
-}
-
-/* 版权卡片 */
-.ad-copy-card {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 16px;
-  padding: 18px 20px;
-  border: 1px solid var(--borderColor);
-  border-radius: 12px;
-  background: var(--favoriteBg);
-  margin: 8px 0 28px;
-}
-
-.ad-copy-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--articleFontColor);
-  margin-bottom: 6px;
-}
-
-.ad-copy-url {
-  font-size: 12px;
-  color: var(--articleGreyFontColor);
-  word-break: break-all;
-  margin-bottom: 12px;
-}
-
-.ad-copy-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 28px;
-}
-
-.ad-copy-k {
-  display: block;
-  font-size: 12px;
-  color: var(--articleGreyFontColor);
-  margin-bottom: 2px;
-}
-
-.ad-copy-v {
-  display: block;
-  font-size: 14px;
-  color: var(--articleFontColor);
-}
-
-.ad-copy-link {
-  color: var(--theme, #409eff);
-  cursor: pointer;
-  text-decoration: underline;
-}
-
-.ad-copy-actions {
-  display: flex;
-  gap: 12px;
-  font-size: 20px;
-  color: var(--articleGreyFontColor);
-}
-
-.ad-copy-actions .el-icon {
-  cursor: pointer;
-  transition: color 0.2s;
-}
-
-.ad-copy-actions .el-icon:hover {
-  color: var(--theme);
 }
 
 /* 上下篇 */
