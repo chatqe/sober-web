@@ -191,6 +191,11 @@ const routes: AppRouteRecordRaw[] = [
                 path: 'moment/list',
                 name: 'momentList',
                 component: () => import('../views/admin/moment/List.vue')
+            }, {
+                // 操作日志：回看后台管理行为（谁在什么时候改了什么），支持模块/状态/时间范围筛选
+                path: 'operLog/list',
+                name: 'operLogList',
+                component: () => import('../views/admin/operLog/List.vue')
             }
         ]
     },

@@ -22,6 +22,7 @@ export const ADMIN_ROLES: Readonly<Record<string, readonly Role[]>> = {
   '/admin/tag/list': [0, 1],
   '/admin/message/list': [0, 1],
   '/admin/moment/list': [0, 1],
+  '/admin/operLog/list': [0, 1],
 }
 
 export const adminHome = (_role?: Role): string => '/admin/main'
