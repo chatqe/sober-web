@@ -24,6 +24,7 @@ const ROUTE_TITLE_MAP: Record<string, string> = {
   '/admin/danmaku/list': '弹幕管理',
   '/admin/message/list': '留言管理',
   '/admin/moment/list': '动态管理',
+  '/admin/operLog/list': '操作日志',
   '/admin/file/list': '文件库',
   '/admin/file/recycle': '回收站',
   '/admin/file/governance': '治理工具',

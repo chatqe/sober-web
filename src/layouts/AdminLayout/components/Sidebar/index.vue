@@ -50,7 +50,7 @@ import { canAccessAdmin } from '@/auth/navigation'
 import type { Role } from '@/auth/types'
 import {
   House, Setting, User, Document, Notebook,
-  EditPen, ChatDotRound, ChatLineSquare, Paperclip, CreditCard, Sugar, Monitor, CollectionTag,
+  EditPen, ChatDotRound, ChatLineSquare, Paperclip, CreditCard, Sugar, Monitor, CollectionTag, Tickets,
 } from '@element-plus/icons-vue'
 
 const authStore = useAuthStore()
@@ -93,6 +93,7 @@ const menuItems = computed(() =>
     { icon: ChatDotRound,  index: '/admin/danmaku/list',     title: '弹幕管理', isAdmin: true  },
     { icon: Sugar,         index: '/admin/loveList',         title: '表白墙',   isAdmin: true  },
     { icon: User,          index: '/admin/user/list',        title: '用户管理', isAdmin: true  },
+    { icon: Tickets,       index: '/admin/operLog/list',     title: '操作日志', isAdmin: true  },
     { icon: CreditCard,    index: '/admin/resourcePathList', title: '资源聚合', isAdmin: true  },
     { icon: Setting,       index: '/admin/webEdit',          title: '网站设置', isAdmin: true  },
   ] as any[]).filter(item => authStore.admin.status === 'verified'
