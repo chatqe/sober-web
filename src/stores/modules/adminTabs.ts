@@ -20,6 +20,7 @@ const ROUTE_TITLE_MAP: Record<string, string> = {
   '/admin/article/edit': '文章编辑',
   '/admin/category/list': '分类管理',
   '/admin/tag/list': '标签管理',
+  '/admin/emoji/list': '表情包管理',
   '/admin/comment/list': '评论管理',
   '/admin/danmaku/list': '弹幕管理',
   '/admin/message/list': '留言管理',
