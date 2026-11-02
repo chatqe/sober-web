@@ -184,6 +184,10 @@ const routes: AppRouteRecordRaw[] = [
                 name: 'tagList',
                 component: () => import('../views/admin/tag/List.vue')
             }, {
+                path: 'emoji/list',
+                name: 'emojiList',
+                component: () => import('../views/admin/emoji/List.vue')
+            }, {
                 path: 'message/list',
                 name: 'messageList',
                 component: () => import('../views/admin/message/List.vue')

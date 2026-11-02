@@ -7,6 +7,7 @@
 
 import CryptoJS from 'crypto-js'
 import {APP_CONSTANTS} from './constant'
+import {resolveEmojiImageUrl} from './emojiRegistry'
 
 export interface CommonUtils {
   /** 检测是否为移动端 */
@@ -67,10 +68,16 @@ function decrypt(encryptedBase64Str: string): string {
 function faceReg(content: string): string {
   return content.replace(/\[[^\[\]]+\]/g, (word) => {
     const emojiName = word.replace('[', '').replace(']', '')
+    // 优先按动态注册表（后端下发的多包清单）反查图片地址
+    const regUrl = resolveEmojiImageUrl(emojiName)
+    if (regUrl) {
+      return `<img class="faceReg" style="vertical-align: middle;width: 32px;height: 32px" src="${regUrl}" title="${word}"/>`
+    }
+    // 回退：旧的 emojiList→qN.gif 映射（历史数据 / 后端未就绪）
     const index = APP_CONSTANTS.emojiList.indexOf(emojiName as any)
     if (index > -1) {
       const url = APP_CONSTANTS.fileEmojiUrl + 'emoji/q' + (index + 1) + '.gif'
-      return `<img style="vertical-align: middle;width: 32px;height: 32px" src="${url}" title="${word}"/>`
+      return `<img class="faceReg" style="vertical-align: middle;width: 32px;height: 32px" src="${url}" title="${word}"/>`
     }
     return word
   })

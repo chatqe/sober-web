@@ -50,7 +50,7 @@ import { canAccessAdmin } from '@/auth/navigation'
 import type { Role } from '@/auth/types'
 import {
   House, Setting, User, Document, Notebook,
-  EditPen, ChatDotRound, ChatLineSquare, Paperclip, CreditCard, Sugar, Monitor, CollectionTag, Tickets,
+  EditPen, ChatDotRound, ChatLineSquare, Paperclip, CreditCard, Sugar, Monitor, CollectionTag, Tickets, Picture,
 } from '@element-plus/icons-vue'
 
 const authStore = useAuthStore()
@@ -82,6 +82,7 @@ const menuItems = computed(() =>
     ]},
     { icon: Notebook,      index: '/admin/category/list',    title: '分类管理', isAdmin: true  },
     { icon: CollectionTag, index: '/admin/tag/list',         title: '标签管理', isAdmin: true  },
+    { icon: Picture,       index: '/admin/emoji/list',       title: '表情包管理', isAdmin: true },
     { icon: Paperclip,     index: '/admin/file',             title: '文件管理', isAdmin: true, subs: [
       { index: '/admin/file/list', title: '文件库' },
       { index: '/admin/file/recycle', title: '回收站' },

@@ -1,6 +1,7 @@
 export * as authApi from './auth'
 export * as userApi from './user'
 export * as commentApi from './comment'
+export * as emojiApi from './emoji'
 export * as familyApi from './family'
 export * as webInfoApi from './webInfo'
 export * as fileApi from './file'
