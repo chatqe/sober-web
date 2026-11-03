@@ -26,7 +26,7 @@
         <el-button type="primary" plain @click="addResourcePathDialog = true">新增资源路径</el-button>
       </template>
       <el-table :data="resourcePaths" border class="table" stripe header-cell-class-name="table-header">
-        <el-table-column prop="id" label="ID" min-width="90" align="center" show-overflow-tooltip />
+        <el-table-column prop="id" label="ID" width="80" align="center" />
         <el-table-column prop="title" label="标题" align="left" min-width="140" show-overflow-tooltip />
         <el-table-column prop="classify" label="分类" align="center" width="100" />
         <el-table-column prop="introduction" label="简介" align="left" min-width="180" show-overflow-tooltip />

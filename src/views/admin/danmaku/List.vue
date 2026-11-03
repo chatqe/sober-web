@@ -17,7 +17,7 @@
       </template>
 
       <el-table :data="danmakus" border class="table" stripe header-cell-class-name="table-header">
-        <el-table-column prop="id" label="ID" min-width="90" align="center" show-overflow-tooltip />
+        <el-table-column prop="id" label="ID" width="80" align="center" />
         <el-table-column label="头像" align="center" width="70">
           <template #default="scope">
             <TableThumb class="table-td-avatar" :src="scope.row.avatar" :preview="false" />
