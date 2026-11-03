@@ -30,3 +30,14 @@ describe('文件管理路由白名单', () => {
     expect(safeAdminRedirect('/admin/file/nope', 0)).toBe('/admin/main')
   })
 })
+
+// P3 守卫：后台路由白名单必须放行管理员（role=1）。
+// 后端 @LoginCheck 口径已按“管理员可用”对齐（见 qs-blog docs/ADMIN路由鉴权一致性矩阵），
+// 若有人把某条改回 [0]（仅站长），前端守卫会先把管理员挡在门外、复现“权限不足”类漂移。
+describe('ADMIN_ROLES 全量守卫', () => {
+  it('每条后台路由的白名单都包含管理员(1)', () => {
+    for (const [path, roles] of Object.entries(ADMIN_ROLES)) {
+      expect(roles, path).toContain(1)
+    }
+  })
+})

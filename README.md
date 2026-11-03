@@ -166,7 +166,7 @@ views/components
 
 - API 请求失败的 `ElMessage.error` 提示**只由 `src/auth/requestPolicy.ts` 拦截器发出**；页面 `catch` 仅做状态恢复，禁止重复弹 `ElMessage.error(error.message)`（历史上拦截器与页面 catch 各弹一次导致双弹框）。
 - 确需自定义文案的请求在 config 传 `silent: true` 退出拦截器弹错，由调用方自行提示（二者只能取其一）。
-- 过渡期兜底：`requestPolicy.ts` 对 `ElMessage.error` 做同文案 1.5s 短窗去重；存量 catch 弹错按模块分批清理（进度见 TECH_DEBT.md 第 15 条），清理完成后移除去重层。
+- 运行时兜底：`requestPolicy.ts` 对 `ElMessage.error` 做同文案 1.5s 短窗去重，保留为永久防线；存量 catch 双弹已全部清理（admin 批次1-3 + 前台批次4，进度见 TECH_DEBT.md 第 15 条），由守卫用例 `src/auth/errorToastContract.test.ts` 锁死（禁 `ElMessage.error(error...)`，白名单仅限 silent 请求的登录页与上传链路）。
 - 后台页面可见角色白名单 `src/auth/navigation.ts ADMIN_ROLES` 必须与后端对应 Controller 的 `@LoginCheck(value)` 口径一致（0=站长、1=管理员、2=普通用户）；改任一侧须同步另一侧并在后端模块文档留痕（一致性矩阵见 qs-blog `docs/ADMIN路由鉴权一致性矩阵-2026-11-03.md`）。
 
 ## ID 序列化契约
