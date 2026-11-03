@@ -147,8 +147,8 @@ const loadComments = async () => {
       comments.value = res.list || []
       pagination.total = res.total || 0
     }
-  } catch (error: any) {
-    ElMessage.error(error.message || '获取留言失败')
+  } catch {
+    // 错误提示由请求拦截器统一发出（见 README 错误提示唯一来源契约）
   }
 }
 
@@ -175,8 +175,8 @@ const submitComment = async () => {
     commentContent.value = ''
     showEmoji.value = false
     await loadComments()
-  } catch (error: any) {
-    ElMessage.error(error.message || '留言失败')
+  } catch {
+    // 错误提示由请求拦截器统一发出
   }
 }
 
@@ -189,8 +189,8 @@ const toggleReplies = async (item: any) => {
         const res = await messageApi.getReplies(item.id)
         replyMap.value[item.id] = res || []
         replyTotalMap.value[item.id] = (res as any[])?.length || 0
-      } catch (error: any) {
-        ElMessage.error(error.message || '加载回复失败')
+      } catch {
+        // 错误提示由请求拦截器统一发出
       }
     }
   } else {
@@ -206,8 +206,8 @@ const loadMoreReplies = async (item: any) => {
     const res = await messageApi.getReplies(item.id)
     replyMap.value[item.id] = res || []
     replyTotalMap.value[item.id] = (res as any[])?.length || 0
-  } catch (error: any) {
-    ElMessage.error(error.message || '加载回复失败')
+  } catch {
+    // 错误提示由请求拦截器统一发出
   }
 }
 

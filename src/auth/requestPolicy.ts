@@ -20,9 +20,9 @@ export class ApiError extends Error {
 /**
  * 错误提示同文案短窗去重兜底：拦截器 fail() 弹错后，同一错误抛到页面 catch 再次
  * ElMessage.error 时，1.5s 内相同文案只显示第一条，防止单请求双弹（sonner dedupe
- * 惯例）。此处包装 ElMessage.error 单点生效，覆盖全项目存量调用点；admin 页存量
- * catch 已按“API 错误提示只由拦截器发出”契约清理（2026-11），前台页仍有存量，
- * 本层保留为永久兜底，彻底移除须先清完前台并上守卫测试。
+ * 惯例）。此处包装 ElMessage.error 单点生效，覆盖全项目存量调用点；admin 与 front
+ * 页存量 catch 双弹已按“API 错误提示只由拦截器发出”契约全部清理（2026-11），
+ * 并由 src/auth/errorToastContract.test.ts 守卫防回归；本层保留为永久运行时兜底。
  */
 const ERROR_TOAST_DEDUPE_MS = 1500
 const recentErrorToasts = new Map<string, number>()

@@ -35,7 +35,6 @@
 <script setup lang="ts">
 import { inject, onMounted, ref } from 'vue'
 import type { Ref } from 'vue'
-import {ElMessage} from 'element-plus'
 import {webInfoApi} from '@/api/index.js';
 import myFooter from '../../../components/business/MyFooter.vue'
 import type { CommonUtils, AppConstants } from '@/types'
@@ -109,8 +108,8 @@ async function getCollect(): Promise<void> {
       })
     }
     collects.value = collectsData
-  } catch (error: any) {
-    ElMessage.error(error.message || '获取收藏失败')
+  } catch {
+    // 错误提示由请求拦截器统一发出（见 README 错误提示唯一来源契约）
   }
 }
 </script>

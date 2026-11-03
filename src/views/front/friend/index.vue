@@ -189,8 +189,8 @@ async function submitFriend(): Promise<void> {
     formHeight.value = '447px'
     formTop.value = '0'
     ElMessage.success('提交成功，待管理员审核！')
-  } catch (error: any) {
-    ElMessage.error(error.message)
+  } catch {
+    // 错误提示由请求拦截器统一发出（见 README 错误提示唯一来源契约）
   }
 }
 
@@ -204,8 +204,8 @@ async function getFriends(): Promise<void> {
     if (!res) return
     if (!res.length) return
     friendList.value = res as FriendData
-  } catch (error: any) {
-    ElMessage.error(error.message)
+  } catch {
+    // 错误提示由请求拦截器统一发出
   }
 }
 
