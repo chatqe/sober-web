@@ -152,8 +152,8 @@ const getComments = async (): Promise<void> => {
       comments.value = res.list ?? [];
       pagination.value.total = res.total ?? 0;
     }
-  } catch (error: any) {
-    ElMessage.error(error.message || '获取评论列表失败');
+  } catch {
+    // 错误提示由请求拦截器统一发出（见 CLAUDE.md request.ts Discipline）
   }
 };
 
@@ -199,9 +199,8 @@ const handleDelete = async (item: Comment): Promise<void> => {
         type: 'warning',
         message: '已取消删除!'
       });
-    } else {
-      ElMessage.error(error.message || '删除失败');
     }
+    // API 删除失败提示由请求拦截器统一发出
   }
 };
 </script>

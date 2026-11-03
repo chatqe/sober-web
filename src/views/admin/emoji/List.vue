@@ -159,8 +159,8 @@ const getPackages = async () => {
     const res = await emojiApi.pagePackage(pagination.pageNum, pagination.pageSize)
     packages.value = res?.list || []
     pagination.total = res?.total ?? 0
-  } catch (error: any) {
-    ElMessage.error(error.message || '获取表情包列表失败')
+  } catch {
+    // 错误提示由请求拦截器统一发出（见 CLAUDE.md request.ts Discipline）
   }
 }
 
@@ -193,8 +193,8 @@ const submitPackage = async () => {
     ElMessage.success('保存成功！')
     pkgDialogVisible.value = false
     getPackages()
-  } catch (error: any) {
-    ElMessage.error(error.message || '保存失败')
+  } catch {
+    // 错误提示由请求拦截器统一发出
   } finally {
     saving.value = false
   }
@@ -205,8 +205,8 @@ const toggleStatus = async (row: EmojiPackageAdminItem, val: boolean) => {
     await emojiApi.changePackageStatus(row.id, val)
     row.status = val
     ElMessage.success(val ? '已启用' : '已停用')
-  } catch (error: any) {
-    ElMessage.error(error.message || '状态切换失败')
+  } catch {
+    // 错误提示由请求拦截器统一发出；失败时不回写行内状态，等待列表刷新兜底
   }
 }
 
@@ -218,8 +218,8 @@ const handleDelete = async (row: EmojiPackageAdminItem) => {
     await emojiApi.deletePackage(row.id)
     ElMessage.success('删除成功！')
     getPackages()
-  } catch (error: any) {
-    if (error !== 'cancel') ElMessage.error(error.message || '删除失败')
+  } catch {
+    // 取消确认框静默；API 错误提示由请求拦截器统一发出
   }
 }
 
@@ -240,8 +240,8 @@ const loadItems = async () => {
   itemsLoading.value = true
   try {
     items.value = await emojiApi.listItem(activePack.value.id)
-  } catch (error: any) {
-    ElMessage.error(error.message || '获取条目失败')
+  } catch {
+    // 错误提示由请求拦截器统一发出
   } finally {
     itemsLoading.value = false
   }
@@ -288,8 +288,8 @@ const submitItem = async () => {
     ElMessage.success('保存成功！')
     itemDialogVisible.value = false
     loadItems()
-  } catch (error: any) {
-    ElMessage.error(error.message || '保存失败')
+  } catch {
+    // 错误提示由请求拦截器统一发出
   } finally {
     itemSaving.value = false
   }
@@ -304,8 +304,8 @@ const handleItemDelete = async (row: EmojiItemAdmin) => {
     await emojiApi.deleteItem(row.id)
     ElMessage.success('删除成功！')
     loadItems()
-  } catch (error: any) {
-    if (error !== 'cancel') ElMessage.error(error.message || '删除失败')
+  } catch {
+    // 取消确认框静默；API 错误提示由请求拦截器统一发出
   }
 }
 

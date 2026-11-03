@@ -162,6 +162,13 @@ views/components
 - 请求默认 `anonymous` 并强制清除外来 `Authorization`，按 `authScope: web | admin | anonymous` 注入对应域凭据；公开可读接口用 `web` 以便登录用户拿到个人视角字段（如 `liked`）
 - 会话过期按 generation 快照丢弃旧响应，401/300 只清理发起端，跨标签页经 storage 事件同步，`pageshow` 强制复核
 
+## 错误提示唯一来源契约
+
+- API 请求失败的 `ElMessage.error` 提示**只由 `src/auth/requestPolicy.ts` 拦截器发出**；页面 `catch` 仅做状态恢复，禁止重复弹 `ElMessage.error(error.message)`（历史上拦截器与页面 catch 各弹一次导致双弹框）。
+- 确需自定义文案的请求在 config 传 `silent: true` 退出拦截器弹错，由调用方自行提示（二者只能取其一）。
+- 过渡期兜底：`requestPolicy.ts` 对 `ElMessage.error` 做同文案 1.5s 短窗去重；存量 catch 弹错按模块分批清理（进度见 TECH_DEBT.md 第 15 条），清理完成后移除去重层。
+- 后台页面可见角色白名单 `src/auth/navigation.ts ADMIN_ROLES` 必须与后端对应 Controller 的 `@LoginCheck(value)` 口径一致（0=站长、1=管理员、2=普通用户）；改任一侧须同步另一侧并在后端模块文档留痕（一致性矩阵见 qs-blog `docs/ADMIN路由鉴权一致性矩阵-2026-11-03.md`）。
+
 ## ID 序列化契约
 
 全链路 ID 一律字符串：后端出参经全局 Jackson 字符串序列化，前端直接按字符串消费与比较（`===`），**禁止 `Number()`/`parseInt()` 归一**；详见 [src/api/README.md](src/api/README.md)。
