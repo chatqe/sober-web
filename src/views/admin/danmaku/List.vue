@@ -66,8 +66,8 @@ const getDanmakus = async (): Promise<void> => {
     const records = res.list ?? []
     pagination.total = res.total ?? 0
     danmakus.value = records as Danmaku[]
-  } catch (error: any) {
-    ElMessage.error(error.message || '获取弹幕列表失败')
+  } catch {
+    // 错误提示由请求拦截器统一发出（见 README 错误提示唯一来源契约）
   }
 }
 
@@ -104,8 +104,8 @@ const handleDelete = async (item: Danmaku): Promise<void> => {
     await danmakuApi.delete(item.id!)
     getDanmakus()
     ElMessage.success('删除成功！')
-  } catch (error: any) {
-    if (error !== 'cancel') ElMessage.error(error.message || '删除失败')
+  } catch {
+    // 取消确认框静默；API 错误提示由请求拦截器统一发出
   }
 }
 

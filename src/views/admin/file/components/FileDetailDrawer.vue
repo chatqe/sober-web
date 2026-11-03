@@ -100,8 +100,8 @@ const load = async (id: string): Promise<void> => {
       refs.value = page.list ?? [];
       refTotal.value = page.total ?? 0;
     }
-  } catch (error: any) {
-    ElMessage.error(error.message || '加载文件详情失败');
+  } catch {
+    // 错误提示由请求拦截器统一发出（见 README 错误提示唯一来源契约）
   } finally {
     loading.value = false;
   }

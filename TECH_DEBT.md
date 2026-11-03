@@ -161,13 +161,14 @@
 - **下一步**：人工真实点击复现；若仅脚本可触发则关闭本条；若人工也复现，排查 keep-alive include 与路由 name/component 匹配
 - **优先级**：低（先观察，复现后再升级）
 
-### 15. 存量 catch 弹错清理（P1 分批推进中）
+### 15. 存量 catch 弹错清理（admin 页已完成，前台页待评估）
 
-- **契约**：见 CLAUDE.md「错误提示唯一来源契约」——API 错误提示只由 `requestPolicy.ts` 拦截器发出
-- **已完成（批次1，2026-11-03）**：`message/List.vue`(7) + `comment/List.vue`(2) + `emoji/List.vue`(7) 共 16 处 catch 弹错收口，本地校验/取消提示类保留
-- **剩余**：admin 页还有 43 处 `ElMessage.error`（user/tag/operLog/moment/love/article/category/file 等模块，含少量非 catch 的合法校验提示），按模块分批清理，每批 `pnpm type-check` + 抽查验收
-- **清理完成后**：移除 `requestPolicy.ts` 的 1.5s 去重兜底层
-- **优先级**：中（过渡期已有去重兜底止血，不产生双弹框）
+- **契约**：见 README「错误提示唯一来源契约」——API 错误提示只由 `requestPolicy.ts` 拦截器发出
+- **已完成**：批次1（message 7 / comment 2 / emoji 7，共 16 处）；批次2（user 3 / tag 4 / operLog 3 / moment 3 / danmaku 2，共 15 处）；批次3（love 3 / category 8 / settings/WebEdit 4 / common/funny 2 / FileDetailDrawer 1 / article 2，共 20 处），admin 页 catch 双弹全部收口
+- **合法保留 8 处**：本地校验提示（category 270/295、emoji 276/280、tag 220、login 128）+ 登录页 API 错误（login 141，登录请求 `silent:true` 拦截器不弹，页面是唯一来源）+ 上传链路（article/Edit 340，uploadMedia 有吞登记失败前科，提示归属调用方，UNVERIFIED）
+- **去重兜底层**：保留为永久防线（前台 views 仍有存量 catch 弹错未清，且防御未来新增违规）；如需彻底移除，先清理前台存量并上 P3 守卫测试
+- **剩余**：前台页 `src/views/front` 等的 `ElMessage.error` 存量（约 56 处）待单独评估，不在本轮范围
+- **优先级**：低（admin 侧已闭环，去重兜底覆盖全项目）
 
 ---
 

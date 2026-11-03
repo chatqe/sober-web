@@ -242,8 +242,8 @@ const fetchTags = async (row: SortItem) => {
     const res: any = await adminApi.getTagPage({ categoryId: row.id })
     // 同上：客户端已剥 R 信封
     row.tags = res?.list ?? []
-  } catch (error: any) {
-    ElMessage.error(error.message)
+  } catch {
+    // 错误提示由请求拦截器统一发出（见 README 错误提示唯一来源契约）
   } finally {
     row._loading = false
   }
@@ -275,7 +275,7 @@ const saveSortEdit = async () => {
     else await adminApi.updateCategory(sortForHttp.id!, sortForHttp)
     ElMessage.success('保存成功！')
     getSortInfo(); handleClose()
-  } catch (error: any) { ElMessage.error(error.message) } finally { sortSaving.value = false }
+  } catch { /* 错误提示由请求拦截器统一发出 */ } finally { sortSaving.value = false }
 }
 
 const editLabel = (item: LabelItem) => {
@@ -299,7 +299,7 @@ const saveLabelEdit = async () => {
     else await adminApi.updateTag(labelForHttp.id!, labelForHttp)
     ElMessage.success('保存成功！')
     getSortInfo(); handleClose(); Object.assign(sort, {})
-  } catch (error: any) { ElMessage.error(error.message) } finally { labelSaving.value = false }
+  } catch { /* 错误提示由请求拦截器统一发出 */ } finally { labelSaving.value = false }
 }
 
 const handleClose = () => {
@@ -316,8 +316,8 @@ const deleteHandle = async (id: string, flag: number) => {
     ElMessage.success('删除成功！')
     getSortInfo()
     Object.assign(sort, {})
-  } catch (error: any) {
-    if (error !== 'cancel') ElMessage.error(error.message)
+  } catch {
+    // 取消确认框静默；API 错误提示由请求拦截器统一发出
   }
 }
 
@@ -331,7 +331,7 @@ const getSortInfo = async () => {
       sortInfo.value = items
       sortPagination.total = res?.total ?? 0
     }
-  } catch (error: any) { ElMessage.error(error.message) }
+  } catch { /* 错误提示由请求拦截器统一发出 */ }
 }
 
 const handleSortPageChange = (val: number) => { sortPagination.current = val; getSortInfo() }
@@ -350,7 +350,7 @@ const changeSortStatus = async (item: SortItem, nextShow: boolean) => {
     })
     ElMessage.success(nextShow ? '已设为展示！' : '已隐藏！')
     getSortInfo()
-  } catch (error: any) { ElMessage.error(error.message) }
+  } catch { /* 错误提示由请求拦截器统一发出 */ }
 }
 
 // 启用开关：只提交 status。停用后该分类不进公开口径 options（前台导航/首页消失），
@@ -365,7 +365,7 @@ const changeSortEnabled = async (item: SortItem, nextEnabled: boolean) => {
     })
     ElMessage.success(nextEnabled ? '已启用！' : '已停用！')
     getSortInfo()
-  } catch (error: any) { ElMessage.error(error.message) }
+  } catch { /* 错误提示由请求拦截器统一发出 */ }
 }
 
 // 首页展示开关：只切换 homeShow，不影响导航栏/下拉/文章列表/分类页。
@@ -379,7 +379,7 @@ const changeHomeShow = async (item: SortItem, nextHome: boolean) => {
     })
     ElMessage.success(nextHome ? '已设为首页展示！' : '已移出首页展示！')
     getSortInfo()
-  } catch (error: any) { ElMessage.error(error.message) }
+  } catch { /* 错误提示由请求拦截器统一发出 */ }
 }
 
 onMounted(() => { getSortInfo() })

@@ -394,8 +394,8 @@ const handleDelete = async (user: User): Promise<void> => {
       if (users.value.length === 1 && pagination.current > 1) pagination.current -= 1
       await getUsers()
     }
-  } catch (error: any) {
-    if (error !== 'cancel' && error !== 'close') ElMessage.error(error.message || '删除失败')
+  } catch {
+    // 取消确认框静默；API 错误提示由请求拦截器统一发出（见 README 错误提示唯一来源契约）
   } finally {
     deleting.value = false
   }
@@ -500,8 +500,8 @@ const saveAdd = async (): Promise<void> => {
     addVisible.value = false
     Object.assign(addForm, emptyAddForm())
     if (authStore.matches(snapshot) && authStore.admin.status === 'verified') await getUsers()
-  } catch (error: any) {
-    ElMessage.error(error.message || '新增用户失败')
+  } catch {
+    // 错误提示由请求拦截器统一发出
   } finally {
     adding.value = false
   }
@@ -548,8 +548,8 @@ const saveEdit = async (): Promise<void> => {
     Object.assign(editForm, emptyEditForm())
     ElMessage.success(revoked ? '保存成功，该用户需重新登录' : '保存成功')
     if (authStore.matches(snapshot) && authStore.admin.status === 'verified') await getUsers()
-  } catch (error: any) {
-    if (error !== 'cancel' && error !== 'close') ElMessage.error(error.message || '修改失败')
+  } catch {
+    // 取消确认框静默；API 错误提示由请求拦截器统一发出
   } finally {
     saving.value = false
   }

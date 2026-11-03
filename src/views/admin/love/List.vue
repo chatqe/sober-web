@@ -140,10 +140,8 @@ const handleDelete = async (item: Love): Promise<void> => {
     pagination.value.current = 1
     await getLoves()
     ElMessage.success('删除成功！')
-  } catch (error: any) {
-    if (error !== 'cancel') {
-      ElMessage.error(error.message || '删除失败')
-    }
+  } catch {
+    // 取消确认框静默；API 错误提示由请求拦截器统一发出（见 README 错误提示唯一来源契约）
   }
 }
 
@@ -172,8 +170,8 @@ const getLoves = async (): Promise<void> => {
         return item
       }
     }))
-  } catch (error: any) {
-    ElMessage.error(error.message || '获取数据失败')
+  } catch {
+    // 错误提示由请求拦截器统一发出
   } finally {
     loading.value = false
   }
@@ -187,8 +185,8 @@ const changeStatus = async (item: Love): Promise<void> => {
     };
     await familyApi.changeLoveStatus(statusRequest, 'admin')
     ElMessage.success('修改成功！')
-  } catch (error: any) {
-    ElMessage.error(error.message || '修改失败')
+  } catch {
+    // 错误提示由请求拦截器统一发出
   }
 }
 

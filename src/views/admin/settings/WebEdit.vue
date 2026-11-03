@@ -414,8 +414,8 @@ const changeWebStatus = async (info) => {
     await webInfoApi.updateWebInfo({ id: info.id, status: info.status });
     await getWebInfo();
     ElMessage.success('保存成功！');
-  } catch (error) {
-    ElMessage.error(error.message);
+  } catch {
+    // 错误提示由请求拦截器统一发出（见 README 错误提示唯一来源契约）
   }
 };
 
@@ -435,19 +435,21 @@ const getWebInfo = async () => {
     randomAvatar.value = JSON.parse(res.randomAvatar || '[]');
     randomName.value = JSON.parse(res.randomName || '[]');
     randomCover.value = JSON.parse(res.randomCover || '[]');
-  } catch (error) {
-    ElMessage.error(error.message);
+  } catch {
+    // 错误提示由请求拦截器统一发出
   }
 };
 
 const submitForm = async () => {
   try {
     await ruleFormRef.value.validate();
+  } catch {
+    return; // 表单校验失败由字段红字提示，不弹错
+  }
+  try {
     await updateWebInfo(webInfo);
-  } catch (error) {
-    if (error !== false) {
-      ElMessage.error(error.message);
-    }
+  } catch {
+    // updateWebInfo 内部已消化异常，此处仅防未处理拒绝
   }
 };
 
@@ -557,7 +559,7 @@ const updateWebInfo = async (value) => {
       ElMessage.success('已取消保存!');
       return;
     }
-    ElMessage.error(error.message || '保存失败');
+    // API 错误提示由请求拦截器统一发出（见 README 错误提示唯一来源契约）
   }
 };
 </script>

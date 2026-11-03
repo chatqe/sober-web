@@ -164,8 +164,8 @@ const getList = async (): Promise<void> => {
     const res = await operLogApi.list(buildParams())
     logs.value = res?.list ?? []
     total.value = res?.total ?? 0
-  } catch (error: any) {
-    ElMessage.error(error.message || '获取操作日志失败')
+  } catch {
+    // 错误提示由请求拦截器统一发出（见 README 错误提示唯一来源契约）
   } finally {
     loading.value = false
   }
@@ -188,8 +188,8 @@ const openDetail = async (row: OperLog): Promise<void> => {
   try {
     detail.value = await operLogApi.detail(row.id)
     detailVisible.value = true
-  } catch (error: any) {
-    ElMessage.error(error.message || '获取日志详情失败')
+  } catch {
+    // 错误提示由请求拦截器统一发出
   }
 }
 
@@ -203,10 +203,8 @@ const handleClear = async (): Promise<void> => {
     await operLogApi.clear()
     ElMessage.success('日志已清除')
     handleSearch()
-  } catch (error: any) {
-    if (error !== 'cancel' && error !== 'close') {
-      ElMessage.error(error.message || '清除日志失败')
-    }
+  } catch {
+    // 取消确认框静默；API 错误提示由请求拦截器统一发出
   }
 }
 
