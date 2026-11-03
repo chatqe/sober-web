@@ -2,34 +2,82 @@
   <div class="page-container">
     <ProTable
       v-model:page="pagination.current"
-      :page-size="pagination.size"
+      v-model:page-size="pagination.size"
+      :page-sizes="sizeOptions"
       :total="pagination.total"
       @page-change="handlePageChange"
+      @size-change="handleSizeChange"
     >
       <template #toolbar>
-        <el-input v-model="pagination.keyword" placeholder="留言内容" class="filter-input" clearable>
+        <el-input v-model="pagination.keyword" placeholder="留言内容关键字" class="filter-input" clearable>
           <template #prefix><el-icon size="14"><Search /></el-icon></template>
         </el-input>
+        <el-select v-model="pagination.isTop" placeholder="置顶状态" clearable class="filter-select">
+          <el-option label="已置顶" :value="true" />
+          <el-option label="未置顶" :value="false" />
+        </el-select>
         <el-button type="primary" @click="search">搜索</el-button>
         <el-button @click="clearSearch">清除</el-button>
       </template>
 
-      <el-table :data="comments" border class="table" stripe header-cell-class-name="table-header">
+      <!-- 后台留言管理对应后端 Message 实体（前台 /message 页面产生的留言） -->
+      <el-table :data="messages" border class="table" stripe header-cell-class-name="table-header">
         <el-table-column prop="id" label="ID" width="80" align="center" />
-        <el-table-column prop="authorName" label="留言者" width="120" align="left" show-overflow-tooltip />
+        <el-table-column prop="nickname" label="留言者" width="120" align="left" show-overflow-tooltip />
         <el-table-column prop="content" label="留言内容" min-width="220" align="left" show-overflow-tooltip />
+        <el-table-column label="状态" width="90" align="center">
+          <template #default="scope">
+            <el-tag :type="statusTag(scope.row.status).type" size="small">{{ statusTag(scope.row.status).label }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="ipLocation" label="来源地" width="100" align="center" show-overflow-tooltip />
+        <el-table-column label="赞/踩/回复" width="110" align="center">
+          <template #default="scope">
+            {{ scope.row.likeCount ?? 0 }} / {{ scope.row.dislikeCount ?? 0 }} / {{ scope.row.replyCount ?? 0 }}
+          </template>
+        </el-table-column>
         <el-table-column label="创建时间" align="center" width="170">
           <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="80" align="center" fixed="right">
+        <el-table-column label="操作" width="230" align="center" fixed="right">
           <template #default="scope">
-            <TableActions :items="[
-              { action: 'delete', onClick: () => handleDelete(scope.row) },
-            ]" />
+            <div class="op-cell">
+              <el-button v-if="scope.row.status !== 1" size="small" type="success" plain @click="handleAudit(scope.row, 'pass')">通过</el-button>
+              <el-button v-if="scope.row.status !== 3" size="small" type="warning" plain @click="handleAudit(scope.row, 'reject')">拒绝</el-button>
+              <el-button size="small" type="primary" plain @click="handleToggleTop(scope.row)">{{ scope.row.isTop ? '取消置顶' : '置顶' }}</el-button>
+              <TableActions :items="[
+                { action: 'view', tooltip: '回复', onClick: () => openReply(scope.row) },
+                { action: 'delete', onClick: () => handleDelete(scope.row) },
+              ]" />
+            </div>
           </template>
         </el-table-column>
       </el-table>
     </ProTable>
+
+    <!-- 回复管理抽屉 -->
+    <el-dialog v-model="replyVisible" title="留言回复" width="600px" class="pro-dialog" destroy-on-close>
+      <div class="reply-current" v-if="current">
+        <span class="reply-current-name">{{ current.nickname }}：</span>
+        <span class="reply-current-content">{{ current.content }}</span>
+      </div>
+      <div class="reply-list">
+        <el-empty v-if="!replies.length" description="暂无回复" :image-size="60" />
+        <div v-for="r in replies" :key="r.id" class="reply-item">
+          <div class="reply-item-main">
+            <span class="reply-item-name">{{ r.nickname }}</span>
+            <span v-if="r.replyToName" class="reply-item-to">回复 @{{ r.replyToName }}</span>
+            <span class="reply-item-content">{{ r.content }}</span>
+          </div>
+          <span class="reply-item-time">{{ formatDateTime(r.createTime) }}</span>
+          <el-button size="small" type="danger" plain @click="handleDeleteReply(r)">删除</el-button>
+        </div>
+      </div>
+      <div class="reply-add">
+        <el-input v-model="replyContent" type="textarea" :rows="3" maxlength="2000" show-word-limit placeholder="输入回复内容" />
+        <el-button type="primary" :loading="replySubmitting" @click="handleAddReply">发布回复</el-button>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -37,46 +85,50 @@
 import { ref, reactive, onMounted } from 'vue'
 import { Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { commentApi } from '@/api/modules'
+import { messageApi } from '@/api/modules'
+import { useUserStore } from '@/stores'
+import type { AdminMessageVO } from '@/types/modules/adminMessageVO'
+import type { MessageReplyVO } from '@/types/modules/messageReplyVO'
 import { formatDateTime } from '@/utils/time/timeFormat'
 
-// ID 全链路字符串：留言走评论体系（Comment.id 是 Long，序列化为字符串），按字符串消费
-// 字段对齐后端原始 Comment 实体：content=留言内容、authorName=留言者冗余字段
-interface Comment {
-  id: string;
-  authorName?: string;
-  content: string;
-  createTime: string;
-  [key: string]: any;
-}
-
+// 后台留言管理：数据来源为后端 Message 实体（/admin/message/*），非评论 Comment 实体
 interface Pagination {
   current: number;
   size: number;
   total: number;
   keyword: string;
+  isTop?: boolean;
 }
 
-const comments = ref<Comment[]>([])
+const messages = ref<AdminMessageVO[]>([])
+const sizeOptions = [10, 20, 50, 100]
 const pagination = reactive<Pagination>({
   current: 1,
   size: 10,
   total: 0,
-  keyword: ''
+  keyword: '',
+  isTop: undefined
 })
+
+const userStore = useUserStore()
+
+const statusTag = (value?: number) => {
+  if (value === 2) return { label: '审核中', type: 'warning' as const }
+  if (value === 3) return { label: '已拒绝', type: 'danger' as const }
+  if (value === 4) return { label: '已隐藏', type: 'info' as const }
+  return { label: '正常', type: 'success' as const }
+}
 
 const getMessages = async (): Promise<void> => {
   try {
-    const res = await commentApi.bossCommentList({
+    const res = await messageApi.adminList({
       pageNum: pagination.current,
       pageSize: pagination.size,
-      commentType: 'message',
-      searchKey: pagination.keyword || undefined
+      keyword: pagination.keyword || undefined,
+      isTop: pagination.isTop
     })
-    if (res && res.list) {
-      comments.value = res.list as unknown as Comment[]
-      pagination.total = res.total ?? 0
-    }
+    messages.value = res.list ?? []
+    pagination.total = res.total ?? 0
   } catch (error: any) {
     ElMessage.error(error.message || '获取留言列表失败')
   }
@@ -89,6 +141,7 @@ const search = (): void => {
 
 const clearSearch = (): void => {
   pagination.keyword = ''
+  pagination.isTop = undefined
   pagination.current = 1
   getMessages()
 }
@@ -98,16 +151,111 @@ const handlePageChange = (val: number): void => {
   getMessages()
 }
 
-const handleDelete = async (item: Comment): Promise<void> => {
+const handleSizeChange = (val: number): void => {
+  pagination.size = val
+  pagination.current = 1
+  getMessages()
+}
+
+const handleAudit = async (item: AdminMessageVO, action: 'pass' | 'reject'): Promise<void> => {
   try {
-    await ElMessageBox.confirm('确认删除该条留言？', '提示', {
+    await ElMessageBox.confirm(`确认${action === 'pass' ? '通过' : '拒绝'}该留言？`, '提示', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
       type: 'warning',
       center: true
     })
-    await commentApi.delAdminComment({ id: item.id })
+    if (action === 'pass') await messageApi.adminAuditPass(item.id!)
+    else await messageApi.adminAuditReject(item.id!)
     getMessages()
+    ElMessage.success('操作成功！')
+  } catch (error: any) {
+    if (error !== 'cancel') ElMessage.error(error.message || '操作失败')
+  }
+}
+
+const handleToggleTop = async (item: AdminMessageVO): Promise<void> => {
+  try {
+    await messageApi.adminToggleTop(item.id!)
+    getMessages()
+    ElMessage.success(item.isTop ? '已取消置顶' : '已置顶')
+  } catch (error: any) {
+    ElMessage.error(error.message || '操作失败')
+  }
+}
+
+const handleDelete = async (item: AdminMessageVO): Promise<void> => {
+  try {
+    await ElMessageBox.confirm('确认删除该留言？其下所有回复将不可见。', '提示', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning',
+      center: true
+    })
+    await messageApi.adminDelete(item.id!)
+    getMessages()
+    ElMessage.success('删除成功！')
+  } catch (error: any) {
+    if (error !== 'cancel') ElMessage.error(error.message || '删除失败')
+  }
+}
+
+// ===== 回复管理 =====
+const replyVisible = ref(false)
+const replySubmitting = ref(false)
+const replyContent = ref('')
+const current = ref<AdminMessageVO | null>(null)
+const replies = ref<MessageReplyVO[]>([])
+
+const loadReplies = async (id: string): Promise<void> => {
+  try {
+    replies.value = await messageApi.adminGetReplies(id) ?? []
+  } catch (error: any) {
+    ElMessage.error(error.message || '获取回复失败')
+  }
+}
+
+const openReply = (item: AdminMessageVO): void => {
+  current.value = item
+  replyContent.value = ''
+  replies.value = []
+  replyVisible.value = true
+  if (item.id) loadReplies(item.id)
+}
+
+const handleAddReply = async (): Promise<void> => {
+  if (!current.value?.id || !replyContent.value.trim()) {
+    ElMessage.warning('请输入回复内容')
+    return
+  }
+  replySubmitting.value = true
+  try {
+    await messageApi.adminReply({
+      messageId: current.value.id,
+      parentId: '0',
+      nickname: userStore.currentAdmin.username || '管理员',
+      content: replyContent.value.trim()
+    })
+    replyContent.value = ''
+    loadReplies(current.value.id)
+    ElMessage.success('回复成功！')
+  } catch (error: any) {
+    ElMessage.error(error.message || '回复失败')
+  } finally {
+    replySubmitting.value = false
+  }
+}
+
+const handleDeleteReply = async (reply: MessageReplyVO): Promise<void> => {
+  try {
+    await ElMessageBox.confirm('确认删除该回复？', '提示', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning',
+      center: true
+    })
+    await messageApi.adminDeleteReply(reply.id!)
+    if (current.value?.id) loadReplies(current.value.id)
     ElMessage.success('删除成功！')
   } catch (error: any) {
     if (error !== 'cancel') ElMessage.error(error.message || '删除失败')
@@ -121,5 +269,18 @@ onMounted((): void => {
 
 <style scoped>
 .page-container { display: flex; flex-direction: column; gap: 16px; }
-.filter-input { width: 220px; }
+.filter-input { width: 200px; }
+.filter-select { width: 130px; }
+.op-cell { display: inline-flex; align-items: center; gap: 6px; }
+.reply-current { padding: 10px 12px; margin-bottom: 12px; border-radius: 8px; background: var(--comment-day-bg); }
+.reply-current-name { font-weight: 600; color: var(--orangeRed); }
+.reply-current-content { color: var(--articleFontColor); }
+.reply-list { max-height: 260px; overflow-y: auto; }
+.reply-item { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid rgba(0, 0, 0, 0.06); }
+.reply-item-main { flex: 1; min-width: 0; }
+.reply-item-name { font-weight: 600; color: var(--orangeRed); margin-right: 6px; }
+.reply-item-to { font-size: 12px; color: var(--blue); margin-right: 6px; }
+.reply-item-content { color: var(--articleFontColor); word-break: break-word; }
+.reply-item-time { font-size: 12px; color: var(--greyFont); flex-shrink: 0; }
+.reply-add { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
 </style>

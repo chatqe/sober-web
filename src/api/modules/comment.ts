@@ -131,9 +131,10 @@ export const delUserComment = async (params: CommentDeleteParams): Promise<boole
     return res.data;
 };
 
-// 删除评论（管理员）
+// 删除评论（管理员，删除任意评论）
+// 后端端点为 GET /admin/comment/delComment?id=，原 /boss/deleteComment 路径不存在
 export const delAdminComment = async (params: CommentDeleteParams): Promise<boolean> => {
-    const res = await request.get<boolean>('/admin/comment/boss/deleteComment', params, { authScope: 'admin' });
+    const res = await request.get<boolean>('/admin/comment/delComment', params, { authScope: 'admin' });
     return res.data;
 };
 

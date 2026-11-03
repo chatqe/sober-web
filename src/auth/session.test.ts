@@ -6,7 +6,8 @@ import { useAuthStore } from '@/stores/modules/auth'
 import { SESSION_KEYS, USER_TYPE, USER_TYPE_LABELS } from './types'
 import type { AuthSession, Role, SessionScope } from './types'
 import { adminHome, canAccessAdmin, safeAdminRedirect } from './navigation'
-import { ensureSession, loginSession, logoutSession } from './sessionActions'
+import { ensureSession, loginSession, logoutSession, VERIFY_COOLDOWN_MS } from './sessionActions'
+import { ElMessage } from 'element-plus'
 import request from '@/utils/request'
 import { handleResponse } from '@/api/client/responseHandler'
 import { uploadMedia, sha256Hex } from '@/api/modules/upload'
@@ -271,15 +272,37 @@ describe('登录、退出与被动恢复', () => {
     expect(transport.mock.calls[0][0].headers.get('X-Session-Activity')).toBe('passive')
     expect(auth.admin.token).toBe('a'.repeat(64))
   })
-  it('恢复网络失败隐藏身份但保留凭据；后续可重试', async () => {
+  it('恢复网络失败隐藏身份但保留凭据；冷却期内短路，冷却过期后可重试', async () => {
     const auth = both()
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
     transport.mockImplementationOnce(async config => { throw new AxiosError('offline', 'ERR_NETWORK', config) })
     expect(await ensureSession('admin', true)).toBe(false)
     expect(auth.admin.status).toBe('unavailable')
     expect(auth.admin.session).toBeNull()
     expect(auth.admin.token).toBe('a'.repeat(64))
+    // 冷却窗口内的重复调用（含 force）直接短路，不再发请求
+    now.mockReturnValue(1_000_000 + VERIFY_COOLDOWN_MS - 1)
+    expect(await ensureSession('admin', true)).toBe(false)
+    expect(transport).toHaveBeenCalledTimes(1)
+    // 冷却过期后恢复可再次校验成功
+    now.mockReturnValue(1_000_000 + VERIFY_COOLDOWN_MS + 1)
     transport.mockImplementationOnce(async config => response(config, session('admin', '22', 0, 'a')))
     expect(await ensureSession('admin', true)).toBe(true)
+    now.mockRestore()
+  })
+  it('登录状态校验失败提示在冷却窗口内去重', async () => {
+    const auth = both()
+    const warn = ElMessage.warning as unknown as ReturnType<typeof vi.fn>
+    warn.mockClear()
+    const now = vi.spyOn(Date, 'now').mockReturnValue(2_000_000)
+    transport.mockImplementationOnce(async config => response(config, null, 500))
+    expect(await ensureSession('admin', true)).toBe(false)
+    expect(warn).toHaveBeenCalledTimes(1)
+    // 另一端（web）在冷却窗口内同类失败不再弹提示
+    transport.mockImplementationOnce(async config => response(config, null, 500))
+    expect(await ensureSession('web', true)).toBe(false)
+    expect(warn).toHaveBeenCalledTimes(1)
+    now.mockRestore()
   })
 })
 
