@@ -17,6 +17,32 @@ export class ApiError extends Error {
   constructor(message: string, public status?: number) { super(message) }
 }
 
+/**
+ * 错误提示同文案短窗去重兜底：拦截器 fail() 弹错后，同一错误抛到页面 catch 再次
+ * ElMessage.error 时，1.5s 内相同文案只显示第一条，防止单请求双弹（sonner dedupe
+ * 惯例）。此处包装 ElMessage.error 单点生效，覆盖全项目存量调用点；待按
+ * “API 错误提示只由拦截器发出”契约清理完存量 catch 后可移除本层。
+ */
+const ERROR_TOAST_DEDUPE_MS = 1500
+const recentErrorToasts = new Map<string, number>()
+const dedupeFlag = Symbol.for('qs.errorToastDeduped')
+if (!(ElMessage as unknown as Record<symbol, boolean>)[dedupeFlag]) {
+  (ElMessage as unknown as Record<symbol, boolean>)[dedupeFlag] = true
+  const rawError = ElMessage.error
+  ElMessage.error = ((options: unknown) => {
+    const message = typeof options === 'string' ? options
+      : (options && typeof options === 'object' && 'message' in options && typeof (options as { message: unknown }).message === 'string')
+        ? (options as { message: string }).message : ''
+    const now = Date.now()
+    for (const [text, shown] of recentErrorToasts) {
+      if (now - shown >= ERROR_TOAST_DEDUPE_MS) recentErrorToasts.delete(text)
+    }
+    if (recentErrorToasts.has(message)) return () => {}
+    recentErrorToasts.set(message, now)
+    return rawError(options as Parameters<typeof rawError>[0])
+  }) as typeof rawError
+}
+
 function fail(config: AxiosRequestConfig | undefined, status: number | undefined, message: string): never {
   const snapshot = config?.authSnapshot
   if (snapshot && !useAuthStore().matches(snapshot)) throw new CanceledError('已忽略旧会话响应')
