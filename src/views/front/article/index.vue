@@ -652,9 +652,10 @@ const pwdCloseBtn = () => {
   z-index: 0;
 }
 
-/* 定宽居中阅读列 + 右侧栏：正文列宽度固定、不随视口伸缩（对齐 ragnote 布局几何）
-   正文列容器 860px = ragnote .article-detail，左右 padding 48px = ragnote .article-container，
-   使尾卡/正文实际宽 764px 与 ragnote 完全一致 */
+/* 定宽居中阅读列 + 右侧栏：正文列宽度对齐 ragnote 布局几何
+   正文列 = min(900px, 60vw)，等同 ragnote .article-detail 的流式上限（满屏封顶 900px）；
+   .ad-main 左右 padding 48px = ragnote .article-container，使尾卡/正文满屏实宽 804px、
+   内容区 480px，与 ragnote 一致且尾卡三列 meta 不再换行 */
 .ad-container {
   position: relative;
   z-index: 1;
@@ -662,7 +663,7 @@ const pwdCloseBtn = () => {
   margin: 0 auto;
   padding: 24px 20px 100px;
   display: grid;
-  grid-template-columns: 860px 280px;
+  grid-template-columns: min(900px, 60vw) 280px;
   justify-content: center;
   gap: 28px;
   align-items: start;
