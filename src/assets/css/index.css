@@ -186,29 +186,9 @@ body {
     box-shadow: 0 5px 10px 5px var(--borderHoverColor);
 }
 
-/*el弹出框样式 */
-.el-message {
-    top: 80px !important;
-    border: 0;
-
-}
-
-.el-message * {
-    color: var(--white) !important;
-    font-weight: 600 !important;
-}
-
-.el-message--success {
-    background: var(--themeBackground);
-}
-
-.el-message--warning {
-    background: var(--gradientBG);
-}
-
-.el-message--error {
-    background: var(--gradualRed);
-}
+/*el 轻提示(el-message)覆写样式已收敛至 style/el-custom.scss 的「全站轻提示」一节
+  （原全局白字 !important 强压导致 info 类型浅灰底白字不可见，且 border:0 使
+   el-custom.scss 的边框覆写全部失效，故此处整块移除，不再双源打架） */
 
 
 /**

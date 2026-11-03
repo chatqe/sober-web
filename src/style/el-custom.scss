@@ -23,23 +23,152 @@
   --el-color-danger: var(--gradualRed); /* 危险/错误状态颜色 - 使用渐变红 */
 }
 
-/* 2. 让边框颜色 = 当前类型的主色 */
-.el-message--success {
-  background-color: var(--themeBackground);
-  border-color: var(--themeBackground); /* 成功消息边框颜色 - 与成功状态颜色保持一致 */
+// ==========================================
+//  全站轻提示（ElMessage）— 语义色染色毛玻璃 + 动感细节
+//  唯一样式来源（index.css 旧覆写已移除，不再双源打架）。
+//  选择器一律双类抬权重（.el-message.el-message / .el-message.el-message--*）：
+//  unplugin-element-plus 会在本文件之后按组件再注入 message.scss，
+//  与 EP 单类同权重时会被反超（同上方 popover 的教训）。
+//  设计语言对齐 dropdown / user-panel-popper 的毛玻璃并加现代 toast 标志元素：
+//  染色玻璃底（accent 7% 混入）、渐变强调条、圆形徽章图标、
+//  弹簧入场、底部倒计时进度条（常驻带关闭按钮的消息自动豁免）。
+//  底面与正文经 --background/--fontColor 派生，浅深主题自动换肤。
+// ==========================================
+.el-message.el-message {
+  --message-accent: var(--el-color-info); /* 默认 info 灰，各类型在下方覆写 */
+  --message-surface: color-mix(in srgb, var(--message-accent) 7%, color-mix(in srgb, var(--background) 82%, transparent));
+
+  /* 重映射 EP 设计令牌：底色=语义色淡染毛玻璃，边框=强调色淡染，文字=随主题翻转的正文字色 */
+  --el-message-bg-color: var(--message-surface);
+  --el-message-border-color: color-mix(in srgb, var(--message-accent) 26%, transparent);
+  --el-message-text-color: var(--fontColor);
+  --el-message-close-icon-color: color-mix(in srgb, var(--fontColor) 45%, transparent);
+  --el-message-close-hover-color: var(--fontColor);
+
+  top: 80px !important; /* 压掉组件运行时写入的内联 top（导航胶囊下方） */
+  overflow: hidden; /* 裁切底部进度条的圆角溢出 */
+  border-radius: 14px;
+  padding: 12px 18px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+  animation: message-pop 0.42s cubic-bezier(0.21, 1.02, 0.73, 1) backwards;
+
+  /* 同屏多条时依次下移（旧覆写把内联 top 全压成 80px 导致互相重叠，此处修复）；
+     步长 64 = 胶囊高约 48 + 间距 16，第 6 条及以上罕见、统一停在第五档 */
+  & ~ .el-message { top: 144px !important; }
+  & ~ .el-message ~ .el-message { top: 208px !important; }
+  & ~ .el-message ~ .el-message ~ .el-message { top: 272px !important; }
+  & ~ .el-message ~ .el-message ~ .el-message ~ .el-message { top: 336px !important; }
+
+  /* 左侧渐变强调条：语义色由上至下渐隐，轻盈不呆板 */
+  &::before {
+    content: '';
+    position: absolute;
+    top: 22%;
+    bottom: 22%;
+    left: 0;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: linear-gradient(180deg, var(--message-accent), color-mix(in srgb, var(--message-accent) 30%, transparent));
+  }
+
+  /* 底部倒计时进度条：仅自动消失消息（默认 3s 时长）；
+     带关闭按钮的常驻消息（duration 0）用 :has 豁免，避免误导 */
+  &:not(:has(.el-message__closeBtn))::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 2.5px;
+    transform-origin: left center;
+    background: linear-gradient(90deg, var(--message-accent), color-mix(in srgb, var(--message-accent) 45%, transparent));
+    animation: message-progress 3s linear forwards;
+  }
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.2);
+  }
+
+  .el-message__content {
+    font-weight: 600;
+  }
 }
 
-.el-message--warning {
-  border-color: var(--el-color-warning); /* 警告消息边框颜色 - 与警告状态颜色保持一致 */
+/* 圆形徽章图标：语义色淡染底 + 图标染色，替代原来光秃秃的着色 svg
+   —— 后续如需隐藏图标：在本规则内加一行 `display: none;` 即可（218 个调用点无需改动），恢复时删除 */
+.el-message.el-message .el-message__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  font-size: 13px;
+  color: var(--message-accent);
+  background-color: color-mix(in srgb, var(--message-accent) 15%, transparent);
+  border-radius: 50%;
 }
 
-.el-message--error {
-  border-color: var(--el-color-danger); /* 错误消息边框颜色 - 与危险状态颜色保持一致 */
+@keyframes message-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-26px) scale(0.82);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
-/* 注意是 danger */
-.el-message--info {
-  border-color: var(--el-color-info); /* 信息消息边框颜色 - 使用信息状态颜色 */
+@keyframes message-progress {
+  from {
+    transform: scaleX(1);
+  }
+
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.el-message.el-message--primary {
+  --message-accent: var(--el-color-primary);
+}
+
+.el-message.el-message--success {
+  --message-accent: #27ba9b; /* 站点主绿，替代原整块橙底 */
+}
+
+.el-message.el-message--warning {
+  --message-accent: #e6a23c; /* 替代原 footer 同款彩虹渐变底 */
+}
+
+.el-message.el-message--error {
+  --message-accent: #f56c6c; /* 替代原红色渐变底 */
+}
+
+.el-message.el-message--info {
+  --message-accent: #909399; /* 修复点：原 info 无底色覆写，浅灰底被全局白字强压至不可见 */
+}
+
+/* 常驻提醒（带关闭按钮 / duration 0）统一用蓝色强调，与瞬时语义色区分、更醒目；
+   :has 规则权重 (0,3,0) 高于上方各类型 (0,2,0)，--message-surface 会随之自动染蓝 */
+.el-message.el-message:has(.el-message__closeBtn) {
+  --message-accent: #409eff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* 动效无障碍降级：关闭弹簧入场/hover 位移/倒计时动画，进度条直接隐藏 */
+  .el-message.el-message {
+    transition: none;
+    animation: none;
+  }
+
+  .el-message.el-message:not(:has(.el-message__closeBtn))::after {
+    display: none;
+  }
 }
 
 
