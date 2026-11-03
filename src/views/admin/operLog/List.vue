@@ -60,7 +60,7 @@
       </template>
 
       <el-table :data="logs" class="table" header-cell-class-name="table-header">
-        <el-table-column prop="id" label="ID" width="90" align="left" header-align="left" />
+        <el-table-column prop="id" label="ID" width="80" align="left" header-align="left" />
         <el-table-column prop="username" label="操作用户" width="120" align="left" header-align="left" show-overflow-tooltip>
           <template #default="{ row }">{{ row.username || '-' }}</template>
         </el-table-column>

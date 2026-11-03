@@ -20,7 +20,7 @@
         <el-button type="primary" @click="search()">搜索</el-button>
       </template>
       <el-table :data="loves" border class="table" stripe header-cell-class-name="table-header">
-        <el-table-column prop="id" label="ID" min-width="90" align="center" show-overflow-tooltip />
+        <el-table-column prop="id" label="ID" width="80" align="center" />
         <el-table-column prop="userId" label="用户ID" align="center" width="90" />
         <el-table-column prop="manName" label="男生昵称" align="left" width="110" show-overflow-tooltip />
         <el-table-column prop="womanName" label="女生昵称" align="left" width="110" show-overflow-tooltip />

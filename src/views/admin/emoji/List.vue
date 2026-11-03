@@ -14,7 +14,7 @@
       </template>
 
       <el-table :data="packages" border class="table" stripe header-cell-class-name="table-header">
-        <el-table-column prop="id" label="ID" min-width="90" align="center" />
+        <el-table-column prop="id" label="ID" width="80" align="center" />
         <el-table-column prop="name" label="名称" min-width="140" align="left" />
         <el-table-column label="类型" width="110" align="center">
           <template #default="{ row }">
@@ -83,7 +83,7 @@
         <el-button type="primary" plain @click="openItemAdd">新增条目</el-button>
       </div>
       <el-table :data="items" border stripe v-loading="itemsLoading">
-        <el-table-column prop="id" label="ID" width="90" align="center" />
+        <el-table-column prop="id" label="ID" width="80" align="center" />
         <el-table-column prop="name" label="名称" min-width="120" align="left" />
         <el-table-column label="预览" width="90" align="center">
           <template #default="{ row }">

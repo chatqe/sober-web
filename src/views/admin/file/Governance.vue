@@ -89,7 +89,7 @@
       <el-table v-loading="loadingUnref" :data="unreferenced" border size="small" max-height="360"
                 empty-text="没有符合条件的未引用文件" @selection-change="onUnrefSelect">
         <el-table-column type="selection" width="46" />
-        <el-table-column prop="id" label="ID" min-width="90" align="center" show-overflow-tooltip />
+        <el-table-column prop="id" label="ID" width="80" align="center" />
         <el-table-column prop="originalName" label="名称" min-width="180" show-overflow-tooltip />
         <el-table-column label="场景" width="110" align="center">
           <template #default="{ row }">{{ sceneLabel(row.scene) }}</template>
@@ -126,7 +126,7 @@
                 :title="`${batchResult.dryRun ? '预演' : '已执行'}：共 ${batchResult.total} 条，处理 ${batchResult.deleted} 条，跳过 ${batchResult.skipped} 条`" />
 
       <el-table v-if="batchResult" :data="batchResult.list" border size="small" max-height="240" class="result-table">
-        <el-table-column prop="id" label="ID" min-width="90" align="center" show-overflow-tooltip />
+        <el-table-column prop="id" label="ID" width="80" align="center" />
         <el-table-column label="结果" width="90" align="center">
           <template #default="{ row }">
             <el-tag :type="row.skipped ? 'info' : 'success'" size="small">
