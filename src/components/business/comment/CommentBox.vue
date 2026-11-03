@@ -39,7 +39,7 @@
       <div class="compose-actions">
         <div class="compose-tools">
           <button class="compose-tool md-tool" type="button" title="支持轻量 Markdown" @click="noopMd">MD</button>
-          <button class="compose-tool emoji-tool-btn" type="button" title="表情包" :class="{ active: showEmoji }" @click="toggleEmoji">
+          <button ref="emojiBtnRef" class="compose-tool emoji-tool-btn" type="button" title="表情包" :class="{ active: showEmoji }" @click="toggleEmoji">
             <svg viewBox="0 0 24 24" width="1.35em" height="1.35em" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m15 8l-1 1l1 1M9 8v2m12 2a9 9 0 1 1-18 0a9 9 0 0 1 18 0m-9 6a4 4 0 0 1-4-4v-.167c0-.46.373-.833.833-.833h6.334c.46 0 .833.373.833.833V14a4 4 0 0 1-4 4"/></svg>
           </button>
           <button class="compose-tool neutral-tool" type="button" title="预览" @click="noopPreview">
@@ -60,7 +60,7 @@
     </div>
 
     <!-- 表情面板 -->
-    <EmojiPicker class="compose-emoji-pop" :visible="showEmoji" @pick="addEmoji" />
+    <EmojiPicker ref="emojiPickerRef" class="compose-emoji-pop" :visible="showEmoji" @pick="addEmoji" />
 
     <el-dialog title="图片"
                v-model="showPicture"
@@ -78,7 +78,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, inject } from 'vue'
+import { ref, reactive, inject, watch, onBeforeUnmount } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores'
 import EmojiPicker from '@/components/business/comment/EmojiPicker.vue'
@@ -94,6 +94,8 @@ const emit = defineEmits(['showGraffiti', 'submitComment'])
 const userStore = useUserStore()
 
 const textareaRef = ref(null)
+const emojiBtnRef = ref(null)
+const emojiPickerRef = ref(null)
 const commentContent = ref('')
 const showEmoji = ref(false)
 const showPicture = ref(false)
@@ -105,6 +107,25 @@ const guest = reactive({ name: '', email: '', website: '' })
 function toggleEmoji() {
   showEmoji.value = !showEmoji.value
 }
+
+/** 点击表情面板与切换按钮之外的区域时收起面板（pointerdown 早于按钮 click，不会与切换冲突） */
+function onDocPointerDown(e) {
+  if (!showEmoji.value) return
+  const target = e.target
+  const inBtn = emojiBtnRef.value && emojiBtnRef.value.contains(target)
+  const pickerEl = emojiPickerRef.value && emojiPickerRef.value.$el
+  const inPanel = pickerEl && pickerEl.contains && pickerEl.contains(target)
+  if (!inBtn && !inPanel) showEmoji.value = false
+}
+
+watch(showEmoji, (open) => {
+  if (open) document.addEventListener('pointerdown', onDocPointerDown, true)
+  else document.removeEventListener('pointerdown', onDocPointerDown, true)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onDocPointerDown, true)
+})
 
 /** 在光标处插入 token */
 function insertAtCursor(token) {
