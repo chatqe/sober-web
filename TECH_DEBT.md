@@ -153,6 +153,22 @@
   `docs/开发规范-ID序列化与下拉选项.md` 的「口径缺口的处置记录」
 - **优先级**：中（需单独一轮修复，否则守卫跑不通）
 
+### 14. SPA 内切菜单到「表情包管理」视图不更新（待复现确认）
+
+- **现象**：2026-11-03 自动化验收中，于 `/admin/main` 工作台点击菜单「表情包管理」，URL/breadcrumb/标签页已切到 `/admin/emoji/list`，但内容区仍渲染工作台视图；整页刷新直达该路由则渲染正常（列表 10 行）
+- **嫌疑**：脚本合成 `click()` 绕过了标签页系统依赖的真实事件/过渡（`keep-alive` + 自定义 tab 切换链路），人工点按未必复现——未定性为 bug
+- **涉及文件**：后台布局与 tab 切换组件（`src/views/admin/` 布局层）、`src/router/index.ts` 的 emoji 路由
+- **下一步**：人工真实点击复现；若仅脚本可触发则关闭本条；若人工也复现，排查 keep-alive include 与路由 name/component 匹配
+- **优先级**：低（先观察，复现后再升级）
+
+### 15. 存量 catch 弹错清理（P1 分批推进中）
+
+- **契约**：见 CLAUDE.md「错误提示唯一来源契约」——API 错误提示只由 `requestPolicy.ts` 拦截器发出
+- **已完成（批次1，2026-11-03）**：`message/List.vue`(7) + `comment/List.vue`(2) + `emoji/List.vue`(7) 共 16 处 catch 弹错收口，本地校验/取消提示类保留
+- **剩余**：admin 页还有 43 处 `ElMessage.error`（user/tag/operLog/moment/love/article/category/file 等模块，含少量非 catch 的合法校验提示），按模块分批清理，每批 `pnpm type-check` + 抽查验收
+- **清理完成后**：移除 `requestPolicy.ts` 的 1.5s 去重兜底层
+- **优先级**：中（过渡期已有去重兜底止血，不产生双弹框）
+
 ---
 
 ## 已解决（本次重构）

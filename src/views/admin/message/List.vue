@@ -129,8 +129,8 @@ const getMessages = async (): Promise<void> => {
     })
     messages.value = res.list ?? []
     pagination.total = res.total ?? 0
-  } catch (error: any) {
-    ElMessage.error(error.message || '获取留言列表失败')
+  } catch {
+    // 错误提示由请求拦截器统一发出（见 CLAUDE.md request.ts Discipline）
   }
 }
 
@@ -169,8 +169,8 @@ const handleAudit = async (item: AdminMessageVO, action: 'pass' | 'reject'): Pro
     else await messageApi.adminAuditReject(item.id!)
     getMessages()
     ElMessage.success('操作成功！')
-  } catch (error: any) {
-    if (error !== 'cancel') ElMessage.error(error.message || '操作失败')
+  } catch {
+    // 取消确认框静默；API 错误提示由请求拦截器统一发出
   }
 }
 
@@ -179,8 +179,8 @@ const handleToggleTop = async (item: AdminMessageVO): Promise<void> => {
     await messageApi.adminToggleTop(item.id!)
     getMessages()
     ElMessage.success(item.isTop ? '已取消置顶' : '已置顶')
-  } catch (error: any) {
-    ElMessage.error(error.message || '操作失败')
+  } catch {
+    // 错误提示由请求拦截器统一发出
   }
 }
 
@@ -195,8 +195,8 @@ const handleDelete = async (item: AdminMessageVO): Promise<void> => {
     await messageApi.adminDelete(item.id!)
     getMessages()
     ElMessage.success('删除成功！')
-  } catch (error: any) {
-    if (error !== 'cancel') ElMessage.error(error.message || '删除失败')
+  } catch {
+    // 取消确认框静默；API 错误提示由请求拦截器统一发出
   }
 }
 
@@ -210,8 +210,8 @@ const replies = ref<MessageReplyVO[]>([])
 const loadReplies = async (id: string): Promise<void> => {
   try {
     replies.value = await messageApi.adminGetReplies(id) ?? []
-  } catch (error: any) {
-    ElMessage.error(error.message || '获取回复失败')
+  } catch {
+    // 错误提示由请求拦截器统一发出
   }
 }
 
@@ -239,8 +239,8 @@ const handleAddReply = async (): Promise<void> => {
     replyContent.value = ''
     loadReplies(current.value.id)
     ElMessage.success('回复成功！')
-  } catch (error: any) {
-    ElMessage.error(error.message || '回复失败')
+  } catch {
+    // 错误提示由请求拦截器统一发出
   } finally {
     replySubmitting.value = false
   }
@@ -257,8 +257,8 @@ const handleDeleteReply = async (reply: MessageReplyVO): Promise<void> => {
     await messageApi.adminDeleteReply(reply.id!)
     if (current.value?.id) loadReplies(current.value.id)
     ElMessage.success('删除成功！')
-  } catch (error: any) {
-    if (error !== 'cancel') ElMessage.error(error.message || '删除失败')
+  } catch {
+    // 取消确认框静默；API 错误提示由请求拦截器统一发出
   }
 }
 
