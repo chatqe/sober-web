@@ -7,22 +7,29 @@
       @page-change="handlePageChange"
     >
       <template #toolbar>
-        <el-select v-if="isAdmin" v-model="pagination.commentType" placeholder="评论类型" class="filter-select">
-          <el-option label="文章评论" value="article"/>
-          <el-option label="树洞留言" value="message"/>
+        <!-- 评论管理对应后端 Comment 实体：仅文章评论(bizType=1)、动态评论(bizType=2)，不含 /message 留言 -->
+        <el-select v-if="isAdmin" v-model="pagination.commentType" placeholder="评论类型" clearable class="filter-select">
+          <el-option label="文章评论" value="1" />
+          <el-option label="动态评论" value="2" />
         </el-select>
-        <el-input v-model="pagination.source" type="number" placeholder="来源标识" class="filter-input" clearable />
+        <el-input v-model="pagination.bizId" placeholder="来源ID(bizId)" class="filter-input" clearable />
         <el-button type="primary" @click="searchComments()">搜索</el-button>
         <el-button @click="clearSearch()">清除</el-button>
       </template>
       <el-table :data="comments" border class="table" stripe header-cell-class-name="table-header">
         <el-table-column prop="id" label="ID" width="80" align="center" />
-        <el-table-column prop="source" label="来源标识" align="left" width="120" show-overflow-tooltip />
-        <el-table-column prop="type" label="来源类型" align="center" width="120" />
-        <el-table-column prop="userId" label="用户ID" align="center" width="100" />
-        <el-table-column prop="likeCount" label="点赞数" align="center" width="80" />
-        <el-table-column prop="commentContent" label="评论内容" min-width="220" align="left" show-overflow-tooltip />
-        <el-table-column prop="commentInfo" label="额外信息" width="160" align="left" show-overflow-tooltip />
+        <el-table-column label="评论者" width="130" align="left" show-overflow-tooltip>
+          <template #default="{ row }">{{ row.authorName || row.username || '-' }}</template>
+        </el-table-column>
+        <el-table-column label="类型" align="center" width="100">
+          <template #default="{ row }">{{ bizTypeLabel(row.bizType) }}</template>
+        </el-table-column>
+        <el-table-column prop="bizId" label="来源ID" align="center" width="120" show-overflow-tooltip />
+        <el-table-column label="点赞" align="center" width="80">
+          <template #default="{ row }">{{ row.likeCnt ?? row.likeCount ?? 0 }}</template>
+        </el-table-column>
+        <el-table-column prop="content" label="评论内容" min-width="220" align="left" show-overflow-tooltip />
+        <el-table-column prop="ipLocation" label="来源地" width="110" align="center" show-overflow-tooltip />
         <el-table-column label="创建时间" align="center" width="170">
           <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
         </el-table-column>
@@ -41,22 +48,25 @@
 <script setup lang="ts">
 import { ref, onMounted, inject, computed } from 'vue'
 import type { Ref } from 'vue'
-import {useAuthStore, useUserStore} from '@/stores'
+import { useAuthStore } from '@/stores'
 
-import {ElMessage, ElMessageBox} from "element-plus";
-import {commentApi} from "@/api/index.js";
+import { ElMessage, ElMessageBox } from "element-plus";
+import { commentApi } from "@/api/index.js";
 import { formatDateTime } from '@/utils/time/timeFormat'
 
-// 定义接口
-// ID 全链路字符串：id/userId/source（=bizId，业务主键）在后端都是 Long，按字符串消费
+// 评论管理数据来源为后端 Comment 实体（原始 POJO 字段：bizId/bizType/authorId/authorName/content/likeCnt/ipLocation/createTime）
+// ID 全链路字符串：id/bizId/authorId 后端为 Long，全局序列化为字符串，按字符串消费
 interface Comment {
   id: string;
-  source: string;
-  type: string;
-  userId: string;
-  likeCount: number;
-  commentContent: string;
-  commentInfo: string;
+  bizId?: string;
+  bizType?: number;
+  authorId?: string;
+  authorName?: string;
+  username?: string;
+  likeCnt?: number;
+  likeCount?: number;
+  content: string;
+  ipLocation?: string;
   createTime: string;
   [key: string]: any;
 }
@@ -65,7 +75,7 @@ interface Pagination {
   current: number;
   size: number;
   total: number;
-  source: string | null;
+  bizId: string;
   commentType: string;
 }
 
@@ -79,8 +89,7 @@ interface CommonUtils {
 }
 
 const $common = inject<CommonUtils>('$common')!
-const authStore = useAuthStore()
-const userStore = useUserStore();
+const authStore = useAuthStore();
 
 // 站长与管理员都走后台全量评论接口
 const isAdmin = computed(() => {
@@ -91,10 +100,16 @@ const pagination: Ref<Pagination> = ref({
   current: 1,
   size: 10,
   total: 0,
-  source: null,
+  bizId: '',
   commentType: ""
 });
 const comments: Ref<Comment[]> = ref([]);
+
+const bizTypeLabel = (value?: number): string => {
+  if (value === 1) return '文章评论'
+  if (value === 2) return '动态评论'
+  return value == null ? '-' : String(value)
+}
 
 // 生命周期钩子
 onMounted((): void => {
@@ -107,7 +122,7 @@ const clearSearch = (): void => {
     current: 1,
     size: 10,
     total: 0,
-    source: null,
+    bizId: '',
     commentType: ""
   };
   getComments();
@@ -118,16 +133,24 @@ const clearSearch = (): void => {
  */
 const getComments = async (): Promise<void> => {
   try {
+    const params = {
+      pageNum: pagination.value.current,
+      pageSize: pagination.value.size,
+      current: pagination.value.current,
+      size: pagination.value.size,
+      bizId: pagination.value.bizId || undefined,
+      commentType: pagination.value.commentType || undefined
+    }
     let res: any = {};
     if (isAdmin.value) {
-      res = await commentApi.bossCommentList(pagination.value);
+      res = await commentApi.bossCommentList(params);
     } else {
-      res = await commentApi.userCommentList(pagination.value);
+      res = await commentApi.userCommentList(params);
     }
 
     if (!($common.isEmpty(res))) {
-      comments.value = res.list;
-      pagination.value.total = res.total;
+      comments.value = res.list ?? [];
+      pagination.value.total = res.total ?? 0;
     }
   } catch (error: any) {
     ElMessage.error(error.message || '获取评论列表失败');
@@ -158,7 +181,7 @@ const handleDelete = async (item: Comment): Promise<void> => {
       }
     );
     // 发送请求
-    const deleteRequest: CommentDeleteRequest = {id: item.id};
+    const deleteRequest: CommentDeleteRequest = { id: item.id };
     if (isAdmin.value) {
       await commentApi.delAdminComment(deleteRequest);
     } else {
