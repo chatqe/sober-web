@@ -652,7 +652,9 @@ const pwdCloseBtn = () => {
   z-index: 0;
 }
 
-/* 定宽居中阅读列 + 右侧栏：正文列宽度固定、不随视口伸缩（对齐 ragnote 布局几何） */
+/* 定宽居中阅读列 + 右侧栏：正文列宽度固定、不随视口伸缩（对齐 ragnote 布局几何）
+   正文列容器 860px = ragnote .article-detail，左右 padding 48px = ragnote .article-container，
+   使尾卡/正文实际宽 764px 与 ragnote 完全一致 */
 .ad-container {
   position: relative;
   z-index: 1;
@@ -660,7 +662,7 @@ const pwdCloseBtn = () => {
   margin: 0 auto;
   padding: 24px 20px 100px;
   display: grid;
-  grid-template-columns: 820px 280px;
+  grid-template-columns: 860px 280px;
   justify-content: center;
   gap: 28px;
   align-items: start;
@@ -668,7 +670,7 @@ const pwdCloseBtn = () => {
 
 .ad-main {
   min-width: 0;
-  padding: 0 28px;
+  padding: 0 48px;
 }
 
 /* 返回按钮样式由 PageNavigation 组件统一实现，容器与 /tags 页 .page-back 保持一致 */
@@ -1159,8 +1161,8 @@ const pwdCloseBtn = () => {
   font-size: 16px;
 }
 
-/* 响应式：≤1180px 收起为单列，侧栏堆叠到正文下方 */
-@media screen and (max-width: 1180px) {
+/* 响应式：≤1207px 收起为单列，侧栏堆叠到正文下方（正文列 860 + gap 28 + 侧栏 280 + 容器 padding 40 = 1208，需此宽度以上才容纳两列） */
+@media screen and (max-width: 1207px) {
   .ad-container {
     grid-template-columns: minmax(0, 1fr);
   }
