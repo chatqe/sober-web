@@ -64,7 +64,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount, inject } from 'vue'
 import type { Ref } from 'vue'
-import { ElMessage } from 'element-plus'
 import { webInfoApi } from '@/api/index.js'
 import type { CommonUtils } from '@/types'
 
@@ -138,8 +137,8 @@ async function listFunny(): Promise<void> {
     if (funnys.value.length > 0) {
       changeFunny(funnys.value[0].classify)
     }
-  } catch (error: any) {
-    ElMessage.error(error.message || '获取趣味内容失败')
+  } catch {
+    // 错误提示由请求拦截器统一发出（见 README 错误提示唯一来源契约）
   }
 }
 
@@ -154,8 +153,8 @@ async function listResourcePath(): Promise<void> {
       }
     })
     pagination.value.classify = ""
-  } catch (error: any) {
-    ElMessage.error(error.message || '获取资源路径失败')
+  } catch {
+    // 错误提示由请求拦截器统一发出
   }
 }
 

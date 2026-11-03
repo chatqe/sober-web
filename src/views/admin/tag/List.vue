@@ -157,8 +157,8 @@ const getSorts = async () => {
     if (items.length > 0) {
       sorts.value = items
     }
-  } catch (error: any) {
-    ElMessage.error(error.message || '获取分类列表失败')
+  } catch {
+    // 错误提示由请求拦截器统一发出（见 README 错误提示唯一来源契约）
   }
 }
 
@@ -180,8 +180,8 @@ const getTags = async () => {
       tags.value = res.list || []
       pagination.total = res.total ?? 0
     }
-  } catch (error: any) {
-    ElMessage.error(error.message || '获取标签列表失败')
+  } catch {
+    // 错误提示由请求拦截器统一发出
   }
 }
 
@@ -230,8 +230,8 @@ const handleSubmit = async () => {
     ElMessage.success('保存成功！')
     dialogVisible.value = false
     getTags()
-  } catch (error: any) {
-    ElMessage.error(error.message || '保存失败')
+  } catch {
+    // 错误提示由请求拦截器统一发出
   } finally {
     saving.value = false
   }
@@ -248,10 +248,8 @@ const handleDelete = async (row: TagItem) => {
     await tagApi.delete(row.id)
     ElMessage.success('删除成功！')
     getTags()
-  } catch (error: any) {
-    if (error !== 'cancel') {
-      ElMessage.error(error.message || '删除失败')
-    }
+  } catch {
+    // 取消确认框静默；API 错误提示由请求拦截器统一发出
   }
 }
 

@@ -152,8 +152,8 @@ const getMoments = async (): Promise<void> => {
     })
     moments.value = (res.list || []) as AdminMomentItem[]
     pagination.total = res.total ?? 0
-  } catch (error: any) {
-    ElMessage.error(error.message || '获取动态列表失败')
+  } catch {
+    // 错误提示由请求拦截器统一发出（见 README 错误提示唯一来源契约）
   }
 }
 
@@ -219,8 +219,8 @@ const handleSubmit = async (): Promise<void> => {
     }
     dialogVisible.value = false
     getMoments()
-  } catch (error: any) {
-    ElMessage.error(error.message || '保存失败')
+  } catch {
+    // 错误提示由请求拦截器统一发出
   } finally {
     submitting.value = false
   }
@@ -237,8 +237,8 @@ const handleDelete = async (row: AdminMomentItem): Promise<void> => {
     await momentApi.adminDeleteMoment(row.id)
     getMoments()
     ElMessage.success('删除成功！')
-  } catch (error: any) {
-    if (error !== 'cancel') ElMessage.error(error.message || '删除失败')
+  } catch {
+    // 取消确认框静默；API 错误提示由请求拦截器统一发出
   }
 }
 

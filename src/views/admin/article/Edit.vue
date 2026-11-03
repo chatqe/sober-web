@@ -400,8 +400,8 @@ const submitNewCategory = async () => {
     newCategoryName.value = ''
     categoryCreateVisible.value = false
     ElMessage.success('分类已创建')
-  } catch (error) {
-    ElMessage.error(error?.message || '创建分类失败')
+  } catch {
+    // 错误提示由请求拦截器统一发出（见 README 错误提示唯一来源契约）
   } finally {
     creatingCategory.value = false
   }
@@ -438,8 +438,8 @@ const submitNewTag = async () => {
     newTagName.value = ''
     tagDialogVisible.value = false
     ElMessage.success('标签已创建')
-  } catch (error) {
-    ElMessage.error(error?.message || '创建标签失败')
+  } catch {
+    // 错误提示由请求拦截器统一发出
   } finally {
     creatingTag.value = false
   }
