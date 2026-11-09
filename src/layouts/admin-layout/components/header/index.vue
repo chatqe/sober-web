@@ -150,7 +150,7 @@ import {
 } from '@element-plus/icons-vue'
 import { authApi } from '@/api/index.js'
 import { adminHome } from '@/auth/navigation'
-import TabBar from '../TagsView/index.vue'
+import TabBar from '../tags-view/index.vue'
 
 interface AdminUser {
   id?: number

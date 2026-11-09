@@ -19,7 +19,7 @@ import router from '@/router'
 import { updateSecretInfo, changeUserStatus, updateAdminUser, deleteAdminUser } from '@/api/modules/user'
 import type { AdminUserUpdateParams } from '@/api/types/user'
 
-vi.mock('@/layouts/AdminLayout/index.vue', () => ({ default: { render: () => null } }))
+vi.mock('@/layouts/admin-layout/index.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/views/admin/dashboard/index.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/views/admin/article/List.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/views/admin/login/index.vue', () => ({ default: { render: () => null } }))

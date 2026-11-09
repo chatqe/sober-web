@@ -26,8 +26,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import MyHeader from "@/layouts/AdminLayout/components/Header/index.vue";
-import Sidebar from "@/layouts/AdminLayout/components/Sidebar/index.vue";
+import MyHeader from "@/layouts/admin-layout/components/header/index.vue";
+import Sidebar from "@/layouts/admin-layout/components/sidebar/index.vue";
 import { useAdminTabsStore } from '@/stores/modules/adminTabs'
 import { useUiStore } from '@/stores/modules/ui'
 import { useAuthStore } from '@/stores/modules/auth'

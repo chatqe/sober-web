@@ -16,7 +16,7 @@ type AppRouteRecordRaw = RouteRecordRaw & {
 const routes: AppRouteRecordRaw[] = [
     {
         path: '/',
-        component: () => import('../layouts/FrontLayout/index.vue'),
+        component: () => import('../layouts/front-layout/index.vue'),
         children: [
             {
                 path: "", // 路径建议使用空字符串，与 path: '/' 组合成根路径
@@ -118,7 +118,7 @@ const routes: AppRouteRecordRaw[] = [
         path: '/admin',
         // scope: 'admin' 标记后台主题域，子路由继承生效（见 metaCfg.resolveThemeScope）
         meta: {requiresAuth: true, scope: 'admin'},
-        component: () => import('../layouts/AdminLayout/index.vue'),
+        component: () => import('../layouts/admin-layout/index.vue'),
         children: [
             {
                 path: 'main',
