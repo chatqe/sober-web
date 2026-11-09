@@ -116,7 +116,7 @@ import proPage from '@/components/base/ProPage.vue'
 const $common = inject<CommonUtils>('$common')!
 const $constant = inject<AppConstants>('$constant')!
 
-const twoPoem = defineAsyncComponent(() => import('@/components/business/twoPoem/TwoPoem.vue'))
+const twoPoem = defineAsyncComponent(() => import('@/components/business/two-poem/TwoPoem.vue'))
 const Emoji = defineAsyncComponent(() => import('@/components/business/comment/Emoji.vue'))
 
 // 状态

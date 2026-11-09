@@ -59,7 +59,7 @@ const $constant = inject('$constant')
 
 const sortInfoStore = useSortInfoStore()
 
-const twoPoem = defineAsyncComponent(() => import("../../../components/business/twoPoem/TwoPoem.vue"))
+const twoPoem = defineAsyncComponent(() => import("../../../components/business/two-poem/TwoPoem.vue"))
 const proTag = defineAsyncComponent(() => import("../../../components/base/ProTag.vue"))
 const articleList = defineAsyncComponent(() => import("../../../components/business/article/ArticleList.vue"))
 
