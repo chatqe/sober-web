@@ -1,8 +1,8 @@
 <template>
   <footer v-show="visible" class="app-footer">
     <div class="footer-box footer-title">{{ webInfo.footer }}</div>
-    <div class="footer-box icp">Powered By<a href="https://youngwanton.top" target="_blank"> YoungWanton</a></div>
-    <div class="footer-box">© 2025 Your Company</div>
+    <div class="footer-box icp">Powered By<a href="https://soberup.top" target="_blank"> SoberUP </a></div>
+    <div class="footer-box">© 2026 Your Company</div>
   </footer>
 </template>
 
