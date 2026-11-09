@@ -39,8 +39,6 @@
           </div>
         </div>
       </div>
-      <!-- 页脚 -->
-      <!--<myFooter></myFooter>-->
     </div>
   </div>
 </template>
@@ -64,7 +62,6 @@ const sortInfoStore = useSortInfoStore()
 const twoPoem = defineAsyncComponent(() => import("../../../components/business/twoPoem/TwoPoem.vue"))
 const proTag = defineAsyncComponent(() => import("../../../components/base/ProTag.vue"))
 const articleList = defineAsyncComponent(() => import("../../../components/business/article/ArticleList.vue"))
-const myFooter = defineAsyncComponent(() => import("../../../components/business/MyFooter.vue"))
 
 
 

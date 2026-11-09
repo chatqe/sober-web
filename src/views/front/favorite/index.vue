@@ -25,18 +25,12 @@
       </div>
     </div>
   </div>
-  <!-- 页脚 -->
-  <!--<div style="background: var(&#45;&#45;background)" >-->
-  <!--<div>-->
-  <!--  <MyFooter/>-->
-  <!--</div>-->
 </template>
 
 <script setup lang="ts">
 import { inject, onMounted, ref } from 'vue'
 import type { Ref } from 'vue'
 import {webInfoApi} from '@/api/index.js';
-import myFooter from '../../../components/business/MyFooter.vue'
 import type { CommonUtils, AppConstants } from '@/types'
 
 // 获取注入的全局属性

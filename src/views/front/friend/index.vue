@@ -95,7 +95,6 @@ import { webApi } from '@/api/index.js'
 import card from '../../../components/business/resource/Card.vue'
 import proButton from '../../../components/base/ProButton.vue'
 import Favorite from "@/views/front/favorite/index.vue"
-import MyFooter from "@/components/business/MyFooter.vue"
 import type { CommonUtils, AppConstants, ResourcePath } from '@/types';
 
 // 获取注入的全局属性

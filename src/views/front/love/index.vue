@@ -409,11 +409,6 @@
                          :maxNumber="1"></uploadPicture>
         </div>
       </el-dialog>
-
-      <div>
-        <!-- 页脚 -->
-        <!--<myFooter></myFooter>-->
-      </div>
     </div>
   </div>
 </template>
@@ -439,7 +434,6 @@ const photo = defineAsyncComponent(() => import("@/components/business/travel/Ph
 const proTag = defineAsyncComponent(() => import("@/components/base/ProTag.vue"))
 const comment = defineAsyncComponent(() => import("@/components/business/comment/CommentList.vue"))
 const uploadPicture = defineAsyncComponent(() => import("@/components/media/UploadPicture.vue"))
-const myFooter = defineAsyncComponent(() => import("@/components/business/MyFooter.vue"))
 
 // 响应式数据
 const card = ref(1)

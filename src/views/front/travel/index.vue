@@ -55,12 +55,6 @@
 
       </div>
     </div>
-
-    <!-- 页脚 -->
-    <!--<div style="background: var(&#45;&#45;favoriteBg)">-->
-    <!--<div>-->
-    <!--  <myFooter></myFooter>-->
-    <!--</div>-->
   </div>
 </template>
 
@@ -81,7 +75,6 @@ import type { CommonUtils, AppConstants, PhotoTitle, PhotoPagination, ResourcePa
 const $common = inject<CommonUtils>('$common')!
 const $constant = inject<AppConstants>('$constant')!
 
-const myFooter = defineAsyncComponent(() => import("../../../components/business/MyFooter.vue"))
 const photo = defineAsyncComponent(() => import("../../../components/business/travel/Photo.vue"))
 const proTag = defineAsyncComponent(() => import("../../../components/base/ProTag.vue"))
 const emptyState = defineAsyncComponent(() => import("../../../components/base/EmptyState.vue"))

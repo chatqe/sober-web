@@ -50,7 +50,7 @@
 </template>
 
 <script setup lang="ts">
-import { defineAsyncComponent, inject, ref } from 'vue';
+import { inject, ref } from 'vue';
 import { useUserStore } from '@/stores';
 import { ElMessage } from 'element-plus';
 import vueDanmaku from 'vue-danmaku'
@@ -59,9 +59,6 @@ import { deriveImage } from '@/utils/file/fileFormat';
 import type { CommonUtils } from '@/types'
 
 const $common = inject<CommonUtils>('$common')!
-
-// comment component not used in danmaku page
-const myFooter = defineAsyncComponent(() => import('@/components/business/MyFooter.vue'))
 
 const show = ref(false);
 const messageContent = ref("");

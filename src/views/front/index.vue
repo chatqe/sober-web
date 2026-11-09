@@ -128,11 +128,6 @@
           </div>
         </div>
 
-        <!-- 页脚 -->
-        <!--<div style="background: var(&#45;&#45;background)">-->
-        <!--  <MyFooter/>-->
-        <!--</div>-->
-
       </template>
     </Loader>
   </div>
@@ -163,7 +158,6 @@ const Zombie = defineAsyncComponent(() => import('../../components/base/Zombie.v
 const Printer = defineAsyncComponent(() => import('../../components/base/Printer.vue'))
 const ArticleList = defineAsyncComponent(() => import('../../components/business/article/ArticleList.vue'))
 const SortArticle = defineAsyncComponent(() => import('../../components/business/article/SortArticle.vue'))
-const MyFooter = defineAsyncComponent(() => import('../../components/business/MyFooter.vue'))
 const TagCloud = defineAsyncComponent(() => import('../../components/business/friend/TagCloud.vue'))
 
 const userStore = useUserStore()
