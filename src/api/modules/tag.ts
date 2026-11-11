@@ -15,7 +15,7 @@ const adminTag = getAdminTag()
  * 注意：后端 TagWebVO 不返回文章数，articleCount 恒为空
  */
 export const listPublicTag = (categoryId?: string) =>
-  getTag().list5(categoryId === undefined || categoryId === null ? undefined : { categoryId }, { authScope: 'anonymous' })
+  getTag().list6(categoryId === undefined || categoryId === null ? undefined : { categoryId }, { authScope: 'anonymous' })
 
 /**
  * 标签云项（GET /tag/cloud 返回，后端 TagCloudVO）

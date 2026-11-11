@@ -18,7 +18,7 @@ export const messageApi = {
   getReplies: (messageId: string) => _messageApi.getReplies({ messageId }, { authScope: 'anonymous' }) as Promise<MessageReplyVO[]>,
 
   // ===== 后台留言管理（Message 实体，admin 会话）=====
-  adminList: (params: AdminMessagePageReqDTO) => _adminMessageApi.list3(params, { authScope: 'admin' }) as Promise<PageResultAdminMessageVO>,
+  adminList: (params: AdminMessagePageReqDTO) => _adminMessageApi.list4(params, { authScope: 'admin' }) as Promise<PageResultAdminMessageVO>,
   adminDelete: (id: string) => _adminMessageApi.delete1({ id }, { authScope: 'admin' }),
   adminAuditPass: (id: string) => _adminMessageApi.auditPass({ id }, { authScope: 'admin' }),
   adminAuditReject: (id: string) => _adminMessageApi.auditReject({ id }, { authScope: 'admin' }),
