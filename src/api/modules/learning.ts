@@ -1,0 +1,39 @@
+import { getLearningWeb } from '@/api/generated/learning-web'
+import { getLearningAdmin } from '@/api/generated/learning-admin'
+import type { LearningAccountRequestDTO } from '@/types/modules/learningAccountRequestDTO'
+import type { LearningEssaySaveRequestDTO } from '@/types/modules/learningEssaySaveRequestDTO'
+import type { LearningWebListEssaysParams } from '@/types/modules/learningWebListEssaysParams'
+import type { LearningAdminListEssaysParams } from '@/types/modules/learningAdminListEssaysParams'
+
+export type { LearningAccountVO } from '@/types/modules/learningAccountVO'
+export type { LearningContextVO } from '@/types/modules/learningContextVO'
+export type { LearningSnapshotVO } from '@/types/modules/learningSnapshotVO'
+export type { LearningWordVO } from '@/types/modules/learningWordVO'
+export type { LearningEssayVO } from '@/types/modules/learningEssayVO'
+export type { LearningEssayDetailVO } from '@/types/modules/learningEssayDetailVO'
+
+const web = getLearningWeb()
+const admin = getLearningAdmin()
+const WEB = { authScope: 'web' } as const
+const ADMIN = { authScope: 'admin' } as const
+
+export const learningWebApi = {
+  context: () => web.learningWebContext(WEB),
+  createDraft: (snapshotId: string) => web.learningWebCreateDraft({ snapshotId }, WEB),
+  listEssays: (params: LearningWebListEssaysParams) => web.learningWebListEssays(params, WEB),
+  getEssay: (id: string) => web.learningWebEssayDetail(id, WEB),
+}
+
+export const learningAdminApi = {
+  context: () => admin.learningAdminContext(ADMIN),
+  listAccounts: () => admin.learningAdminListAccounts(ADMIN),
+  createAccount: (data: LearningAccountRequestDTO) => admin.learningAdminCreateAccount(data, ADMIN),
+  updateAccount: (id: string, data: LearningAccountRequestDTO) => admin.learningAdminUpdateAccount(id, data, ADMIN),
+  activateAccount: (id: string) => admin.learningAdminActivateAccount(id, ADMIN),
+  syncAccount: (id: string) => admin.learningAdminSyncAccount(id, { ...ADMIN, timeout: 25000 }),
+  listEssays: (params: LearningAdminListEssaysParams) => admin.learningAdminListEssays(params, ADMIN),
+  createDraft: (snapshotId: string) => admin.learningAdminCreateDraft({ snapshotId }, ADMIN),
+  getEssay: (id: string) => admin.learningAdminEssayDetail(id, ADMIN),
+  saveEssay: (id: string, data: LearningEssaySaveRequestDTO) => admin.learningAdminSaveEssay(id, data, ADMIN),
+  deleteEssay: async (id: string): Promise<void> => { await admin.learningAdminDeleteEssay(id, ADMIN) },
+}

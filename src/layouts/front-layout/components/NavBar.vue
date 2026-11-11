@@ -78,7 +78,7 @@
             :hide-timeout="500"
             placement="bottom"
           >
-            <li :class="{ 'nav-active': isNavActive('/favorite') }">
+            <li :class="{ 'nav-active': isNavActive('/favorite') || isNavActive('/learning') }">
               <div class="my-menu" @mouseenter="toolboxExpanded = true" @mouseleave="toolboxExpanded = false">🧰 <span>百宝箱</span></div>
             </li>
             <template #dropdown>
@@ -88,6 +88,9 @@
                 </el-dropdown-item>
                 <el-dropdown-item>
                   <div @click="navigate({ name: 'favCollect' })">收藏夹</div>
+                </el-dropdown-item>
+                <el-dropdown-item v-if="authStore.webIsBoss">
+                  <router-link to="/learning">每日单词</router-link>
                 </el-dropdown-item>
                 <el-dropdown-item>
                   <div @click="navigate({ name: 'favFriend' })">💃 友链</div>

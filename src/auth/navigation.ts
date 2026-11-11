@@ -1,7 +1,6 @@
 import type { Role } from './types'
 
 // 路由守卫、菜单和登录回跳共用白名单；不能从 token 存在与否推断角色。
-// 后台只对站长(0)与管理员(1)开放，登录后两者可见全部菜单。
 export const ADMIN_ROLES: Readonly<Record<string, readonly Role[]>> = {
   '/admin/main': [0, 1],
   '/admin/webEdit': [0, 1],
@@ -24,11 +23,17 @@ export const ADMIN_ROLES: Readonly<Record<string, readonly Role[]>> = {
   '/admin/message/list': [0, 1],
   '/admin/moment/list': [0, 1],
   '/admin/operLog/list': [0, 1],
+  '/admin/learning/accounts': [0],
+  '/admin/learning/sync': [0],
+  '/admin/learning/essays': [0],
 }
 
 export const adminHome = (_role?: Role): string => '/admin/main'
 export const canAccessAdmin = (path: string, role?: Role): boolean =>
   role !== undefined && (ADMIN_ROLES[path]?.includes(role) ?? false)
+
+export const canAccessWeb = (roles: readonly Role[] | undefined, role?: Role): boolean =>
+  role !== undefined && (roles === undefined || roles.includes(role))
 
 export function safeAdminRedirect(value: unknown, role: Role): string {
   const fallback = adminHome(role)

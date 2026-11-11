@@ -58,10 +58,11 @@ const tabStore = useAdminTabsStore()
 
 const currentRoutePath = computed(() => router.currentRoute.value.path)
 
-// 进入子页面时自动展开所属分组（仅文件与文章有二级菜单）
+// 进入子页面时自动展开所属分组
 const openeds = computed(() => {
   const path = router.currentRoute.value.path
   const groups: string[] = []
+  if (path.startsWith('/admin/learning/')) groups.push('/admin/learning')
   if (path.startsWith('/admin/file/')) groups.push('/admin/file')
   if (path.startsWith('/admin/article/')) groups.push('/admin/article/list')
   return groups
@@ -79,6 +80,11 @@ const menuItems = computed(() =>
       { index: '/admin/article/list', title: '文章列表' },
       { index: '/admin/article/draft', title: '草稿箱' },
       { index: '/admin/article/edit', title: '文章编辑' },
+    ]},
+    { icon: Notebook,      index: '/admin/learning',         title: '英语学习', isAdmin: true, subs: [
+      { index: '/admin/learning/accounts', title: '墨墨账号' },
+      { index: '/admin/learning/sync', title: '词表同步' },
+      { index: '/admin/learning/essays', title: '范文管理' },
     ]},
     { icon: Notebook,      index: '/admin/category/list',    title: '分类管理', isAdmin: true  },
     { icon: CollectionTag, index: '/admin/tag/list',         title: '标签管理', isAdmin: true  },

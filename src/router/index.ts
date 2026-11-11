@@ -2,7 +2,7 @@ import {createRouter, createWebHistory} from 'vue-router'
 import type {RouteLocationNormalized, RouteRecordRaw} from 'vue-router'
 import {useAuthStore, useUiStore} from "@/stores";
 import {ensureSession} from '@/auth/sessionActions'
-import {ADMIN_ROLES, adminHome, canAccessAdmin, safeAdminRedirect} from '@/auth/navigation'
+import {ADMIN_ROLES, adminHome, canAccessAdmin, canAccessWeb, safeAdminRedirect} from '@/auth/navigation'
 import type {Role} from '@/auth/types'
 import type {AppRouteMeta} from '@/router/metaCfg'
 import {resolveThemeScope} from '@/router/metaCfg'
@@ -111,6 +111,21 @@ const routes: AppRouteRecordRaw[] = [
                 name: "user",
                 meta: {requiresWebAuth: true},
                 component: () => import('../views/front/user/index.vue')
+            }, {
+                path: '/learning',
+                name: 'learningToday',
+                meta: {requiresWebAuth: true, roles: [0]},
+                component: () => import('../views/front/learning/Today.vue')
+            }, {
+                path: '/learning/essays',
+                name: 'learningEssays',
+                meta: {requiresWebAuth: true, roles: [0]},
+                component: () => import('../views/front/learning/EssayList.vue')
+            }, {
+                path: '/learning/essays/:id',
+                name: 'learningEssayDetail',
+                meta: {requiresWebAuth: true, roles: [0]},
+                component: () => import('../views/front/learning/EssayDetail.vue')
             }
         ]
     },
@@ -200,6 +215,18 @@ const routes: AppRouteRecordRaw[] = [
                 path: 'operLog/list',
                 name: 'operLogList',
                 component: () => import('../views/admin/oper-log/List.vue')
+            }, {
+                path: 'learning/accounts',
+                name: 'learningAccountsAdmin',
+                component: () => import('../views/admin/learning/Accounts.vue')
+            }, {
+                path: 'learning/sync',
+                name: 'learningSyncAdmin',
+                component: () => import('../views/admin/learning/Sync.vue')
+            }, {
+                path: 'learning/essays',
+                name: 'learningEssaysAdmin',
+                component: () => import('../views/admin/learning/Essays.vue')
             }
         ]
     },
@@ -262,6 +289,9 @@ router.beforeEach(async (to: RouteLocationNormalized) => {
         if (!verified || auth.web.status !== 'verified' || !auth.web.session) {
             // 记录被拦截的目标页：登录成功后回到该页，而不是停在首页
             useUiStore().openAuthModal(to.fullPath)
+            return { path: '/' }
+        }
+        if (!canAccessWeb(to.meta.roles as readonly Role[] | undefined, auth.web.session.user.userType)) {
             return { path: '/' }
         }
         return true
