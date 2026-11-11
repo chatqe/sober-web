@@ -31,6 +31,9 @@ const ROUTE_TITLE_MAP: Record<string, string> = {
   '/admin/file/governance': '治理工具',
   '/admin/resourcePathList': '资源聚合',
   '/admin/loveList': '表白墙',
+  '/admin/learning/accounts': '墨墨账号',
+  '/admin/learning/sync': '词表同步',
+  '/admin/learning/essays': '范文管理',
 }
 
 export const useAdminTabsStore = defineStore('adminTabs', () => {

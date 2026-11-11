@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ADMIN_ROLES, canAccessAdmin, safeAdminRedirect } from './navigation'
+import { ADMIN_ROLES, canAccessAdmin, canAccessWeb, safeAdminRedirect } from './navigation'
 
 const FILE_ROUTES = ['/admin/file/list', '/admin/file/recycle', '/admin/file/governance']
 
@@ -31,13 +31,45 @@ describe('文件管理路由白名单', () => {
   })
 })
 
-// P3 守卫：后台路由白名单必须放行管理员（role=1）。
-// 后端 @LoginCheck 口径已按“管理员可用”对齐（见 qs-blog docs/ADMIN路由鉴权一致性矩阵），
-// 若有人把某条改回 [0]（仅站长），前端守卫会先把管理员挡在门外、复现“权限不足”类漂移。
-describe('ADMIN_ROLES 全量守卫', () => {
-  it('每条后台路由的白名单都包含管理员(1)', () => {
-    for (const [path, roles] of Object.entries(ADMIN_ROLES)) {
-      expect(roles, path).toContain(1)
+const LEARNING_ROUTES = [
+  '/admin/learning/accounts',
+  '/admin/learning/sync',
+  '/admin/learning/essays',
+]
+
+describe('后台角色边界', () => {
+  it('个人学习数据仅站长可访问', () => {
+    for (const path of LEARNING_ROUTES) {
+      expect(canAccessAdmin(path, 0), path).toBe(true)
+      expect(canAccessAdmin(path, 1), path).toBe(false)
+      expect(canAccessAdmin(path, 2), path).toBe(false)
+      expect(canAccessAdmin(path, undefined), path).toBe(false)
     }
+  })
+
+  it('其他后台路由继续允许管理员使用', () => {
+    for (const [path, roles] of Object.entries(ADMIN_ROLES)) {
+      if (!LEARNING_ROUTES.includes(path)) expect(roles, path).toContain(1)
+    }
+  })
+
+  it('管理员不能通过登录回跳进入学习页', () => {
+    expect(safeAdminRedirect('/admin/learning/essays?essayId=123', 1)).toBe('/admin/main')
+    expect(safeAdminRedirect('/admin/learning/essays?essayId=123', 0))
+      .toBe('/admin/learning/essays?essayId=123')
+  })
+})
+
+describe('前台角色边界', () => {
+  it('私密学习页只接受站长角色', () => {
+    expect(canAccessWeb([0], 0)).toBe(true)
+    expect(canAccessWeb([0], 1)).toBe(false)
+    expect(canAccessWeb([0], 2)).toBe(false)
+    expect(canAccessWeb([0], undefined)).toBe(false)
+  })
+
+  it('未限制角色的登录态页面保留普通用户访问能力', () => {
+    expect(canAccessWeb(undefined, 2)).toBe(true)
+    expect(canAccessWeb(undefined, undefined)).toBe(false)
   })
 })

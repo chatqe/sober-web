@@ -101,7 +101,10 @@ export const routeMeta: RouteMetaMap = {
     },
     user: {
         visible: false,
-    }
+    },
+    learningToday: { surface: 'reading', gradDir },
+    learningEssays: { surface: 'reading', gradDir },
+    learningEssayDetail: { surface: 'reading', gradDir }
 }
 
 /** 页面外观由最深的显式配置决定，未配置的子路由继承父级。 */

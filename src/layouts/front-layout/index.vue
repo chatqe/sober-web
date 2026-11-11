@@ -54,6 +54,7 @@
             <div>
               <div class="sortMenu" @click="navigate({ name: 'favMusic' })">🎧︎ 音乐</div>
               <div class="sortMenu" @click="navigate({ name: 'favCollect' })">收藏夹</div>
+              <button v-if="authStore.webIsBoss" class="sortMenu learning-menu" type="button" @click="navigate({ path: '/learning' })">每日单词</button>
               <div class="sortMenu" @click="navigate({ name: 'favFriend' })">💃 友链</div>
             </div>
           </li>
@@ -281,6 +282,16 @@ async function getSortInfo(): Promise<void> {
 </script>
 
 <style scoped>
+.learning-menu {
+  display: block;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  min-height: 44px;
+}
+
 #main-container {
   padding-top: var(--front-nav-height);
 }
