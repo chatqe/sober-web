@@ -5,7 +5,7 @@
         <div>
           <p class="learning-sync-eyebrow">MAIMEMO · MANUAL SYNC</p>
           <h1>词表同步</h1>
-          <p>先打开墨墨 App 完成学习并开启自动同步，再在这里手动获取今日词表。本页不会定时轮询。</p>
+          <p>先打开墨墨 App 完成学习并开启自动同步，再在这里手动获取今日词表。本页不会定时轮询，只在同步后本地倒计时 60 秒冷却。</p>
         </div>
         <router-link to="/admin/learning/accounts">切换墨墨账号 →</router-link>
       </header>
@@ -27,11 +27,14 @@
           </div>
           <div class="learning-sync-actions">
             <el-button :disabled="loading" @click="load">刷新状态</el-button>
-            <el-button type="primary" :loading="loading && operation === 'sync'" :disabled="loading || !account.id || !account.credentialConfigured" @click="sync">
-              {{ loading && operation === 'sync' ? '正在同步…' : '同步今日词表' }}
+            <el-button type="primary" :loading="loading && operation === 'sync'" :disabled="loading || syncBlocked || !account.id || !account.credentialConfigured" @click="sync">
+              {{ loading && operation === 'sync' ? '正在同步…' : syncCooldownSeconds > 0 ? `请等待 ${syncCooldownSeconds} 秒` : '同步今日词表' }}
             </el-button>
           </div>
         </div>
+        <p v-if="syncCooldownSeconds > 0" class="learning-sync-cooldown" role="status" aria-live="polite">
+          冷却中，{{ syncCooldownSeconds }} 秒后可再次同步；倒计时结束前本页不会向后端发起同步请求。
+        </p>
         <p v-if="account.lastSyncStatus === 'FAILED' && !syncFailed" class="learning-sync-warning" role="status">
           最近一次同步失败：{{ account.lastSyncMessage || '请检查墨墨 App 与账号凭据后重试。' }}
         </p>
@@ -71,7 +74,7 @@ import { onMounted } from 'vue'
 import { learningAdminApi } from '@/api/modules/learning'
 import { formatBeijingTime, formatStudyTime, syncStatusLabel, useLearningContext } from '@/composables/useLearningContext'
 
-const { account, snapshot, loading, error, operation, syncFailed, load, sync } = useLearningContext(learningAdminApi.context, learningAdminApi.syncAccount)
+const { account, snapshot, loading, error, operation, syncFailed, syncBlocked, syncCooldownSeconds, load, sync } = useLearningContext(learningAdminApi.context, learningAdminApi.syncAccount)
 onMounted(load)
 </script>
 
@@ -92,6 +95,7 @@ onMounted(load)
 .learning-sync-actions :deep(.el-button + .el-button) { margin-left: 0; }
 .learning-sync-warning { margin: 0 0 12px; padding: 12px 14px; border-left: 3px solid #e6a23c; background: var(--admin-subtle); color: var(--admin-text-regular); font-size: 13px; line-height: 1.7; }
 .learning-sync-hint { margin: 0 0 24px; color: var(--admin-text-muted); font-size: 12px; line-height: 1.7; }
+.learning-sync-cooldown { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--admin-border); border-radius: 8px; background: var(--admin-subtle); color: var(--admin-text-regular); font-size: 13px; line-height: 1.7; font-variant-numeric: tabular-nums; }
 .learning-sync-snapshot-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 22px; border-top: 1px solid var(--admin-border); }
 .learning-sync-snapshot-heading h2 { margin: 0 0 5px; font-size: 17px; }
 .learning-sync-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 22px 0; }

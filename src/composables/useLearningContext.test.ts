@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 import type { LearningContextVO, LearningEssayDetailVO } from '@/api/modules/learning'
 import {
   useLearningResource, useLearningContext, useLearningDraft, useLearningEditor,
-  useLearningAccountForm, formatBeijingTime, formatStudyTime,
+  useLearningAccountForm, formatBeijingTime, formatStudyTime, LEARNING_SYNC_COOLDOWN_MS,
 } from './useLearningContext'
 
 function deferred<T>() {
@@ -136,6 +136,98 @@ describe('learning context and manual sync', () => {
     expect(state.account.value?.lastSyncStatus).toBe('SUCCESS')
     expect(state.account.value?.lastSyncAt).toBe('2026-11-13T02:00:00Z')
     expect(state.syncFailed.value).toBe(false)
+  })
+})
+
+describe('learning sync cooldown', () => {
+  const snapshotOf = (id: string) => Promise.resolve({ id: 'next', accountId: id } as unknown as NonNullable<LearningContextVO['snapshot']>)
+
+  it('冷却期内直接短路，不再向后端发起同步请求', async () => {
+    let clock = 1_000_000
+    vi.spyOn(Date, 'now').mockImplementation(() => clock)
+    let calls = 0
+    const state = useLearningContext(async () => context, async id => { calls++; return snapshotOf(id) })
+    try {
+      await state.load()
+      await state.sync()
+      expect(calls).toBe(1)
+      expect(state.syncCooldownSeconds.value).toBe(60)
+      await state.sync()
+      expect(calls).toBe(1)
+      expect(state.syncBlocked.value).toBe(true)
+      clock += LEARNING_SYNC_COOLDOWN_MS
+      await state.sync()
+      expect(calls).toBe(2)
+    } finally { vi.restoreAllMocks() }
+  })
+
+  it('同步失败同样进入冷却，因为后端的 60 秒锁已在发起时消耗', async () => {
+    let clock = 1_000_000
+    vi.spyOn(Date, 'now').mockImplementation(() => clock)
+    let calls = 0
+    const state = useLearningContext(async () => context, async () => { calls++; throw new Error('sync failed') })
+    try {
+      await state.load()
+      await state.sync()
+      expect(calls).toBe(1)
+      expect(state.syncFailed.value).toBe(true)
+      await state.sync()
+      expect(calls).toBe(1)
+      clock += LEARNING_SYNC_COOLDOWN_MS
+      await state.sync()
+      expect(calls).toBe(2)
+    } finally { vi.restoreAllMocks() }
+  })
+
+  it('组件作用域内逐秒倒计时，归零后自动停止定时器并允许再次同步', async () => {
+    vi.useFakeTimers()
+    let clock = 1_000_000
+    vi.spyOn(Date, 'now').mockImplementation(() => clock)
+    const scope = effectScope()
+    let calls = 0
+    const state = scope.run(() => useLearningContext(async () => context, async id => { calls++; return snapshotOf(id) }))!
+    try {
+      await state.load()
+      await state.sync()
+      expect(state.syncCooldownSeconds.value).toBe(60)
+      clock += 20_000
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(state.syncCooldownSeconds.value).toBe(40)
+      clock += 39_500
+      await vi.advanceTimersByTimeAsync(39_500)
+      expect(state.syncCooldownSeconds.value).toBe(1)
+      clock += 1_000
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(state.syncCooldownSeconds.value).toBe(0)
+      expect(state.syncBlocked.value).toBe(false)
+      await state.sync()
+      expect(calls).toBe(2)
+    } finally { scope.stop(); vi.restoreAllMocks(); vi.useRealTimers() }
+  })
+
+  it('刷新后按后端 lastSyncAt 继续锁定，时钟异常最多只锁 60 秒', async () => {
+    let clock = 1_000_000_000
+    vi.spyOn(Date, 'now').mockImplementation(() => clock)
+    let calls = 0
+    const withStamp = (secondsAgo: number) => {
+      const lastSyncAt = new Date(clock - secondsAgo * 1000).toISOString()
+      return useLearningContext(
+        async () => ({ ...context, account: { ...context.account!, lastSyncAt } }),
+        async id => { calls++; return snapshotOf(id) })
+    }
+    try {
+      const recent = withStamp(20)
+      await recent.load()
+      expect(recent.syncCooldownSeconds.value).toBe(40)
+      await recent.sync()
+      expect(calls).toBe(0)
+      const future = withStamp(-3600)
+      await future.load()
+      expect(future.syncCooldownSeconds.value).toBe(60)
+      const stale = withStamp(86_400)
+      await stale.load()
+      expect(stale.syncBlocked.value).toBe(false)
+    } finally { vi.restoreAllMocks() }
   })
 })
 

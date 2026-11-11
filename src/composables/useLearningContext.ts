@@ -41,19 +41,59 @@ export function useLearningResource<T>(): LearningResource<T> {
   return { data, loading, error, run, clear }
 }
 
+/** 后端在发起同步时按账号原子加锁 60 秒（learning_account.sync_not_before），前端按同一时长本地短路。 */
+export const LEARNING_SYNC_COOLDOWN_MS = 60_000
+
 export function useLearningContext(fetchContext: () => Promise<LearningContextVO>, syncAccount?: (id: string) => Promise<LearningSnapshotVO>) {
   const state = useLearningResource<LearningContextVO>()
   const operation = ref<'refresh' | 'sync'>('refresh')
   const account = computed(() => state.data.value?.account ?? null)
   const snapshot = computed(() => state.data.value?.snapshot ?? null)
   const syncFailed = computed(() => operation.value === 'sync' && !!state.error.value)
+  // 冷却锚点取两者较晚者：本地发起同步的时刻 + 60 秒（与服务端加锁时刻同一），以及 lastSyncAt + 60 秒。
+  // lastSyncAt 是同步结束时间，必然晚于服务端加锁时刻，所以刷新页面后据此估算只会偏保守，不会提前放行。
+  const attemptDeadline = ref(0)
+  const nowTick = ref(Date.now())
+  const scope = getCurrentScope()
+  let ticker: ReturnType<typeof setInterval> | undefined
+  function deadline(): number {
+    const lastSyncAt = account.value?.lastSyncAt
+    const synced = lastSyncAt ? Date.parse(lastSyncAt) : Number.NaN
+    return Number.isNaN(synced) ? attemptDeadline.value : Math.max(attemptDeadline.value, synced + LEARNING_SYNC_COOLDOWN_MS)
+  }
+  // 钳制在 60 秒内：浏览器时钟与后端北京时间不一致时，最坏也只是多锁一会儿，且后端仍是唯一的强制点。
+  function remainingMs(at: number): number {
+    return Math.min(LEARNING_SYNC_COOLDOWN_MS, Math.max(0, deadline() - at))
+  }
+  const syncCooldownSeconds = computed(() => Math.ceil(remainingMs(nowTick.value) / 1000))
+  const syncBlocked = computed(() => syncCooldownSeconds.value > 0)
+  function stopTicker() {
+    if (ticker !== undefined) { clearInterval(ticker); ticker = undefined }
+  }
+  function startTicker() {
+    nowTick.value = Date.now()
+    // 秒级定时器只在组件作用域内创建，倒计时归零即自停；无作用域时（含单测）只按 Date.now() 判定冷却。
+    if (!scope || ticker !== undefined || remainingMs(nowTick.value) === 0) return
+    ticker = setInterval(() => {
+      nowTick.value = Date.now()
+      if (remainingMs(nowTick.value) === 0) stopTicker()
+    }, 1000)
+  }
+  if (scope) onScopeDispose(stopTicker)
   function load() {
     operation.value = 'refresh'
-    return state.run(fetchContext)
+    return state.run(fetchContext).then(value => {
+      if (value) startTicker()
+      return value
+    })
   }
   async function sync() {
     const original = account.value
     if (!original?.id || !syncAccount || state.loading.value) return
+    const at = Date.now()
+    if (remainingMs(at) > 0) return
+    attemptDeadline.value = at + LEARNING_SYNC_COOLDOWN_MS
+    startTicker()
     operation.value = 'sync'
     return state.run(async () => {
       const next = await syncAccount(original.id!)
@@ -61,9 +101,12 @@ export function useLearningContext(fetchContext: () => Promise<LearningContextVO
         account: { ...original, lastSyncAt: next.syncedAt, lastSyncStatus: 'SUCCESS', lastSyncMessage: undefined },
         snapshot: next,
       }
-    }, { preserve: true, message: '同步失败。保留上次成功取得的词表，请检查账号后重试。' })
+    }, { preserve: true, message: '同步失败。保留上次成功取得的词表，请检查账号后重试。' }).then(value => {
+      startTicker()
+      return value
+    })
   }
-  return { ...state, account, snapshot, operation, syncFailed, load, sync }
+  return { ...state, account, snapshot, operation, syncFailed, syncCooldownSeconds, syncBlocked, load, sync }
 }
 
 export function useLearningClipboard(write: (text: string) => Promise<void> = text => navigator.clipboard.writeText(text)) {
