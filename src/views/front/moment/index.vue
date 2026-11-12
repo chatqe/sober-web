@@ -310,22 +310,22 @@ onMounted(() => {
 .tab-item {
   padding: 6px 16px;
   font-size: 13px;
-  color: #576b95;
+  color: var(--articleGreyFontColor);
   cursor: pointer;
   border-radius: 6px;
-  background: #f2f2f2;
+  background: var(--maxLightGray);
   font-weight: 500;
   transition: background 0.2s, color 0.2s;
   user-select: none;
 }
 
 .tab-item:hover {
-  background: #ebebeb;
+  background: var(--lightGray);
 }
 
 .tab-item.active {
-  background: #e0e6f2;
-  color: #576b95;
+  background: var(--lightGray);
+  color: var(--articleFontColor);
   font-weight: 600;
 }
 
@@ -342,7 +342,7 @@ onMounted(() => {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #576b95;
+  background: var(--articleGreyFontColor);
   animation: dot-pulse 1.4s infinite ease-in-out;
 }
 
@@ -359,7 +359,7 @@ onMounted(() => {
   text-align: center;
   padding: 80px 24px;
   margin-top: 16px;
-  color: #bbb;
+  color: var(--greyFont);
 }
 
 .empty-icon {
@@ -371,12 +371,12 @@ onMounted(() => {
 .moment-empty p {
   margin: 0 0 8px;
   font-size: 15px;
-  color: #999;
+  color: var(--articleGreyFontColor);
 }
 
 .empty-hint {
   font-size: 13px !important;
-  color: #ccc !important;
+  color: var(--articleGreyFontColor) !important;
 }
 
 /* 动态列表：条目间用细分割线（样式在 MomentCard 内） */
