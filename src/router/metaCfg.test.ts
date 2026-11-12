@@ -79,6 +79,8 @@ describe('前台页面背景契约', () => {
     expect(routeMeta.article.mask).toBe('fade-up')
     expect(routeMeta.about.mask).toBe('fade-up')
     expect(routeMeta.index.mask).toBe('fade-down')
+    expect(routeMeta.index.cover).toBe(true)
+    expect(routeMeta.message.cover).toBeUndefined()
     expect(routeMeta.user.visible).toBe(false)
   })
 })

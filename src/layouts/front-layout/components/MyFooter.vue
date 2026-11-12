@@ -1,5 +1,5 @@
 <template>
-  <footer v-show="visible" :data-mask="mask" class="app-footer">
+  <footer v-show="visible" :data-mask="mask" :data-cover="cover ? 'on' : 'off'" :style="coverStyle" class="app-footer">
     <div v-if="webInfo.footer" class="footer-box footer-title">{{ webInfo.footer }}</div>
     <div class="footer-box icp">Powered By<a href="https://soberup.top" target="_blank" rel="noopener noreferrer"> SoberUP </a></div>
     <div class="footer-box">© {{ currentYear }} {{ webInfo.webName }}</div>
@@ -7,15 +7,18 @@
 </template>
 
 <script setup lang="ts">
-import {computed} from 'vue';
+import {computed, inject} from 'vue';
 import {useWebInfoStore} from '@/stores';
 import type {FooterMask} from '@/router/metaCfg';
+import type {AppConstants} from '@/types';
 
 withDefaults(defineProps<{
   mask?: FooterMask
+  cover?: boolean
   visible?: boolean
 }>(), {
   mask: 'fade-down',
+  cover: false,
   visible: true
 })
 
@@ -25,6 +28,14 @@ const currentYear = new Date().getFullYear();
 // 从Pinia获取站点信息（footer 文案、站点名）
 const webInfoStore = useWebInfoStore();
 const webInfo = computed(() => webInfoStore.webInfo);
+
+// 封面透显图源：与首页顶部大图完全同源（backgroundImage，空时回退 index_image 常量），
+// 经 CSS 变量交给 ::after 使用（伪元素吃不到内联 style，变量是唯一合法通道）
+const $constant = inject<AppConstants>('$constant')!;
+const coverStyle = computed(() => {
+  const src = webInfo.value.backgroundImage || $constant.index_image;
+  return src ? {'--footer-cover': `url(${src})`} : {};
+});
 
 </script>
 
@@ -78,6 +89,28 @@ const webInfo = computed(() => webInfoStore.webInfo);
 /* none 变体：关闭遮罩层 */
 .app-footer[data-mask='none']::before {
   content: none;
+}
+
+/* 封面透显（cover 开关，与 mask 正交）：头尾同图两窗 —— 顶部 header 露图的上部，
+   页脚 ::after 用 fixed 附着把同一张图的底部对齐视口下缘，滚到底时在此“第二窗口”显影。
+   图上层叠 --whiteMask 主题遮罩（浅色翻白/暗色翻黑）保证页脚文字可读 */
+.app-footer[data-cover='on']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(var(--whiteMask), var(--whiteMask)), var(--footer-cover);
+  background-size: auto, cover;
+  background-position: center, center bottom;
+  background-repeat: no-repeat;
+  /* 移动端 iOS 对 fixed 附着不可靠，降级为随元素铺图（仍露底部） */
+  background-attachment: scroll, scroll;
+  z-index: 0; /* 低于遮罩层(1)与文字(2)，压在页脚自身背景之上 */
+}
+
+@media (min-width: 1100px) {
+  .app-footer[data-cover='on']::after {
+    background-attachment: scroll, fixed;
+  }
 }
 
 .footer-box {
