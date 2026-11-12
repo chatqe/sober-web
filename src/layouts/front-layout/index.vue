@@ -102,7 +102,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, inject, nextTick, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { RouteLocationNormalizedLoaded, RouteLocationRaw } from 'vue-router'
@@ -131,6 +131,17 @@ const sortInfoStore = useSortInfoStore()
 const scrollStore = useScrollStore()
 
 const currBgImg: Ref<string> = ref('')
+
+// 高级灰渐变随机选取：整页兜底背景与首页顶部渐变带共用同一组色（深浅主题通用）。
+// 选取点放在布局层，经 provide 下发给 NavBar，避免两处各自随机导致颜色不一致。
+const GREY_GRADIENT_COUNT = 10
+const pickGreyGradient = () => `var(--grey-gradient-${1 + Math.floor(Math.random() * GREY_GRADIENT_COUNT)})`
+const greyGradient = ref(pickGreyGradient())
+provide('greyGradient', greyGradient)
+// 每次路由变化重新随机一组（前台布局内切页即刷新）
+watch(() => route.path, () => {
+  greyGradient.value = pickGreyGradient()
+})
 
 const adminLogin = computed(() => authStore.webCanManage)
 const frontSurface = computed(() => resolveFrontSurface(route.matched))
@@ -327,13 +338,14 @@ async function getSortInfo(): Promise<void> {
   background-blend-mode: overlay;
 }
 
-/* 兜底层：随机背景图加载失败时露出主题渐变（同首页 banner fallback） */
+/* 兜底层：随机背景图加载失败时露出高级灰渐变（与首页顶部渐变带同源随机，
+   不再用亮粉 --gradualBackground；该变量仍由首页 banner/个人中心封面兜底消费） */
 .index-container::before {
   content: '';
   position: fixed;
   inset: 0;
   z-index: -1;
-  background: var(--gradualBackground);
+  background: v-bind(greyGradient);
   background-blend-mode: overlay;
 }
 

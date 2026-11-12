@@ -190,7 +190,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, ref, watch } from 'vue'
+import { computed, inject, ref } from 'vue'
+import type { Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -240,19 +241,14 @@ const hideThreshold = computed(() => Math.max(350, scrollStore.innerHeight * 0.3
 // 胶囊态：滚动超过 20px
 const notTop = computed(() => props.notTop)
 
-// 首页缺少背景图数据时的顶部兜底：每次进入首页随机选择一组灰色渐变
-const GREY_GRADIENT_COUNT = 10
-const pickGreyGradient = () => `var(--grey-gradient-${1 + Math.floor(Math.random() * GREY_GRADIENT_COUNT)})`
+// 首页缺少背景图数据时的顶部兜底：随机灰色渐变由布局层统一选取并 provide，
+// 与整页兜底背景共用同一组色，避免两处各自随机导致颜色不一致
+const greyGradient = inject<Ref<string>>('greyGradient')!
 const isHome = computed(() => route.path === '/')
-const homeGradient = ref(pickGreyGradient())
-// 每次路由进入首页重新随机一组（NavBar 在前台布局内常驻，靠 route.path 变化触发）
-watch(() => route.path, (p) => {
-  if (p === '/') homeGradient.value = pickGreyGradient()
-})
 // 后端返回首页背景图后保持顶部透明；仅无背景图数据时显示渐变兜底，胶囊态保持原样
 const topBgStyle = computed(() =>
   props.surface === 'scenic' && isHome.value && !notTop.value && $common.isEmpty(webInfoStore.webInfo?.backgroundImage)
-    ? { backgroundImage: homeGradient.value }
+    ? { backgroundImage: greyGradient.value }
     : {},
 )
 
