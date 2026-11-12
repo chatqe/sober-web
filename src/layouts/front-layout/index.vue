@@ -143,8 +143,8 @@ const footerCfg = computed(() => {
   for (let i = route.matched.length - 1; i >= 0; i--) {
     const key = route.matched[i].name
     if (key && typeof key === 'string' && routeMeta[key]) {
-      const { gradDir, visible } = routeMeta[key]
-      return { gradDir, visible }
+      const { mask, visible } = routeMeta[key]
+      return { mask, visible }
     }
   }
   return undefined
