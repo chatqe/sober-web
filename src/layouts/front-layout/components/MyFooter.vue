@@ -1,5 +1,5 @@
 <template>
-  <footer v-show="visible" class="app-footer">
+  <footer v-show="visible" :data-mask="mask" class="app-footer">
     <div v-if="webInfo.footer" class="footer-box footer-title">{{ webInfo.footer }}</div>
     <div class="footer-box icp">Powered By<a href="https://soberup.top" target="_blank" rel="noopener noreferrer"> SoberUP </a></div>
     <div class="footer-box">© {{ currentYear }} {{ webInfo.webName }}</div>
@@ -9,12 +9,13 @@
 <script setup lang="ts">
 import {computed} from 'vue';
 import {useWebInfoStore} from '@/stores';
+import type {FooterMask} from '@/router/metaCfg';
 
 withDefaults(defineProps<{
-  gradDir?: string
+  mask?: FooterMask
   visible?: boolean
 }>(), {
-  gradDir: 'to bottom',
+  mask: 'fade-down',
   visible: true
 })
 
@@ -29,7 +30,6 @@ const webInfo = computed(() => webInfoStore.webInfo);
 
 <style scoped>
 .app-footer {
-  --grad-dir: v-bind(gradDir);
   min-height: 190px;
   position: relative; /* 让伪元素以它做定位基准 */
   display: flex;
@@ -43,14 +43,41 @@ const webInfo = computed(() => webInfoStore.webInfo);
   isolation: isolate; /* 圈定堆叠上下文，子元素 z-index 不外溢、也不被外层伪元素遮住 */
 }
 
+/* 遮罩变体：路由 routeMeta.mask 只引用枚举名，具体渐变参数封闭在此处，便于逐变体回归 */
+.app-footer[data-mask='fade-down'] {
+  --grad-dir: to bottom;
+  --mask-stop: 5%;
+}
+
+.app-footer[data-mask='fade-up'] {
+  --grad-dir: to top;
+  --mask-stop: 5%;
+}
+
+/* soft 档位：实色段延伸到 40%，淡出更绵长，页面主体与页脚接洽更自然 */
+.app-footer[data-mask='fade-down-soft'] {
+  --grad-dir: to bottom;
+  --mask-stop: 40%;
+}
+
+.app-footer[data-mask='fade-up-soft'] {
+  --grad-dir: to top;
+  --mask-stop: 40%;
+}
+
 /* 页面背景色→透明 遮罩层（压住上方内容延伸，浅色/深色各用各的 --background） */
 .app-footer::before {
   content: '';
   position: absolute;
   inset: 0;
-  background-image: linear-gradient(var(--grad-dir), var(--background) 5%, transparent 100%);
+  background-image: linear-gradient(var(--grad-dir), var(--background) var(--mask-stop), transparent 100%);
   z-index: 1; /* 盖住背景层，但低于文字 */
   pointer-events: none;
+}
+
+/* none 变体：关闭遮罩层 */
+.app-footer[data-mask='none']::before {
+  content: none;
 }
 
 .footer-box {

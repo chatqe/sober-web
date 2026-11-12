@@ -78,9 +78,7 @@ const routes: AppRouteRecordRaw[] = [
             }, {
                 path: "/travel",
                 name: "travel",
-                meta: {
-                    gradDir: 'to top'   // gradientDirection 渐变方向 由下往上渐变；不写或写 'to bottom' 就是默认由上到下
-                },
+                // 页脚遮罩配置已收口到 metaCfg.routeMeta.travel（旧 route.meta.gradDir 无读取方，属死配置）
                 component: () => import('../views/front/travel/index.vue')
             }, {
                 path: "/message",

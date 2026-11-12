@@ -13,6 +13,12 @@ export type FrontSurface = 'reading' | 'scenic'
 export type ThemeScope = 'front' | 'admin'
 
 /**
+ * 页脚渐变遮罩可插拔变体（方案A：枚举 variant，具体 CSS 值封闭在 MyFooter 内部）；
+ * fade-* 方向语义沿用旧 gradDir，*-soft 为更长更柔和的淡出档位，none 关闭遮罩层。
+ */
+export type FooterMask = 'fade-down' | 'fade-up' | 'fade-down-soft' | 'fade-up-soft' | 'none'
+
+/**
  * 路由 meta 全量字段契约（含 ThemeScope），供 index.ts 显式引用；
  * 类型集中在本文件声明，避免全局扩充把运行时依赖拖进 metaCfg。
  */
@@ -22,19 +28,16 @@ export interface AppRouteMeta {
   requiresWebAuth?: boolean
   // 角色集实际类型见 @/auth/types 的 Role（含数值成员），这里不跨模块引入具体类型
   roles?: readonly unknown[]
-  gradDir?: 'to top' | 'to bottom'
+  mask?: FooterMask
   visible?: boolean
   surface?: FrontSurface
   // 主题作用域：标 'admin' 的路由（含子路由继承）使用后台独立主题，未标注为前台域
   scope?: ThemeScope
 }
 
-// 定义渐变方向类型
-type GradDir = 'to top' | 'to bottom'
-
 // 定义路由元信息接口
 interface RouteMetaConfig {
-  gradDir?: GradDir
+  mask?: FooterMask
   visible?: boolean
   surface?: FrontSurface
 }
@@ -44,67 +47,63 @@ interface RouteMetaMap {
   [key: string]: RouteMetaConfig
 }
 
-const baseGradDir: GradDir = 'to bottom'
-const gradDir: GradDir = 'to top'
-
 export const routeMeta: RouteMetaMap = {
     index: {
         surface: 'scenic',
-        gradDir: baseGradDir, // footer 渐变方向
+        mask: 'fade-down', // footer 遮罩变体，取值见 FooterMask 契约
     },
     moment: {
-        gradDir,
+        mask: 'fade-up',
     },
     travel: {
-        gradDir,
+        mask: 'fade-up',
     },
     sort: {
-        // gradDir: baseGradDir,
-        gradDir,
+        mask: 'fade-up',
     },
     tags: {
         surface: 'reading',
-        gradDir,
+        mask: 'fade-up',
     },
     collection: {
         surface: 'reading',
-        gradDir,
+        mask: 'fade-up',
     },
     category: {
         surface: 'reading',
-        gradDir,
+        mask: 'fade-up',
     },
     timeline: {
         surface: 'reading',
-        gradDir,
+        mask: 'fade-up',
     },
     love: {
-        gradDir: baseGradDir,
+        mask: 'fade-down',
     },
     favorite: {
         surface: 'scenic',
-        gradDir,
+        mask: 'fade-up',
     },
     article: {
         surface: 'reading',
-        gradDir,
+        mask: 'fade-up',
     },
     message: {
-        gradDir,
+        mask: 'fade-up',
     },
     danmaku: {
-        gradDir,
+        mask: 'fade-up',
     },
     about: {
         surface: 'reading',
-        gradDir,
+        mask: 'fade-up',
     },
     user: {
         visible: false,
     },
-    learningToday: { surface: 'reading', gradDir },
-    learningEssays: { surface: 'reading', gradDir },
-    learningEssayDetail: { surface: 'reading', gradDir }
+    learningToday: { surface: 'reading', mask: 'fade-up' },
+    learningEssays: { surface: 'reading', mask: 'fade-up' },
+    learningEssayDetail: { surface: 'reading', mask: 'fade-up' }
 }
 
 /** 页面外观由最深的显式配置决定，未配置的子路由继承父级。 */
