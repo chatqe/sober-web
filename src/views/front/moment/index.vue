@@ -282,9 +282,9 @@ onMounted(() => {
   flex-shrink: 0;
 }
 
-/* ── 动态流：白色全宽背景，内容居中限宽 ── */
+/* ── 动态流：内容底色全宽背景（与页脚遮罩同源 token，明暗主题自动对齐），内容居中限宽 ── */
 .moment-feed {
-  background: #fff;
+  background: var(--background);
   min-height: 50vh;
   padding-bottom: 40px;
 }

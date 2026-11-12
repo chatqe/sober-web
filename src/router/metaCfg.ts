@@ -57,7 +57,8 @@ export const routeMeta: RouteMetaMap = {
         cover: true, // 首页页脚透显顶部大图底部，头尾同图两窗衔接
     },
     moment: {
-        mask: 'fade-up',
+        // 动态流底部为实色内容底（--background），遮罩需先在上沿接住它再向下淡出，故用 fade-down
+        mask: 'fade-down',
     },
     travel: {
         mask: 'fade-up',
