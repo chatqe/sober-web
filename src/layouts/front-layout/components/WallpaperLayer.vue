@@ -4,7 +4,9 @@
     <div class="wp-img" :class="{ 'wp-show': a.show }" :style="bg(a.src)"></div>
     <div class="wp-img" :class="{ 'wp-show': b.show }" :style="bg(b.src)"></div>
     <div v-if="mode === 'overlay'" class="wp-frost"></div>
-    <div v-if="ui.wallpaperSettings.waves" class="wp-waves">
+    <!-- 波浪仅横幅模式提供（banner 底缘衔接旧首页观感）；
+         fullscreen 为沉浸式整页壁纸，中间不应出现波浪白带接缝（用户反馈） -->
+    <div v-if="mode === 'banner' && ui.wallpaperSettings.waves" class="wp-waves">
       <div class="wp-wave wp-wave1"></div>
       <div class="wp-wave wp-wave2"></div>
     </div>
@@ -94,11 +96,13 @@ watch(isDesktop, () => { if (mode.value !== 'solid' && front.src) fadeTo(idx % p
   top: 0;
   left: 0;
   right: 0;
-  z-index: -2;
+  /* -1：与页面渐变背景伪元素（.index-container::before 等，同为 -1）同层但树序在后，
+     能盖住渐变又不拦内容；solid 模式下本组件不渲染，渐变照常 */
+  z-index: -1;
   overflow: hidden;
   pointer-events: none;
 }
-.wp-banner { height: calc(45vh + 60px); }
+.wp-banner { height: calc(45vh + 60px); animation: wp-banner-rise 0.8s ease-out; }
 .wp-fullscreen,
 .wp-overlay { height: 100vh; }
 
@@ -148,12 +152,16 @@ watch(isDesktop, () => { if (mode.value !== 'solid' && front.src) fadeTo(idx % p
 .wp-wave1 { width: 200%; height: 84px; background: var(--bannerWave1); }
 .wp-wave2 { width: 400%; height: 100px; background: var(--bannerWave2); opacity: 0.8; }
 
-/* 全屏/覆盖透模式：波浪锚在顶部横幅区底缘（45vh+60px），与现网首页视觉位置一致；
-   若留在层底会被正文卡片背景盖住且脱离标题区 */
-.wp-fullscreen .wp-waves,
-.wp-overlay .wp-waves {
-  bottom: auto;
-  top: calc(45vh - 40px);
+/* 横幅壁纸入场：切换/挂载时整块从下浮起（旧首页 header-effect 同款观感） */
+@keyframes wp-banner-rise {
+  from {
+    transform: translateY(60px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
 }
 
 @keyframes wp-drift {
@@ -164,5 +172,6 @@ watch(isDesktop, () => { if (mode.value !== 'solid' && front.src) fadeTo(idx % p
 @media (prefers-reduced-motion: reduce) {
   .wp-img { transition: none; }
   .wp-wave { animation: none; }
+  .wp-banner { animation: none; }
 }
 </style>

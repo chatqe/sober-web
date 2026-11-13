@@ -10,19 +10,13 @@
 
       <!-- 内容页面 -->
       <template #body>
-        <!-- 首页图片：壁纸模式（非 solid）下由全局壁纸层接管，自有 banner 图隐藏 -->
-        <el-image
+        <!-- 首页背景（solid 模式）：十个渐变灰随机一，不再使用后台配置图（用户反馈图2） -->
+        <div
             v-if="ui.wallpaperMode === 'solid'"
-            style="animation: header-effect 2s"
-            class="background-image-index"
-            v-once
-            lazy
-            :src="backgroundImage"
-            fit="cover"
-        ><template #error>
-            <div class="image-slot background-image-index-error"></div>
-          </template>
-        </el-image>
+            class="background-image-index background-gradient-index"
+            :style="{ backgroundImage: indexGradient }"
+            aria-hidden="true"
+        ></div>
 
         <!-- 导航区底部渐变蒙版：叠加在背景图之上，保证全宽态白字可读；
              滚动进入胶囊态后随 not-top 淡出，避免残留 -->
@@ -45,11 +39,12 @@
           <!-- 波浪：solid 由首页自绘（现状）；壁纸模式由 WallpaperLayer 在壁纸底缘提供 -->
           <div v-if="ui.wallpaperMode === 'solid'" id="bannerWave1"></div>
           <div v-if="ui.wallpaperMode === 'solid'" id="bannerWave2"></div>
-          <i class="el-icon-arrow-down" @click="navigation('.page-container-wrap')"></i>
+          <i v-if="ui.wallpaperMode !== 'fullscreen'" class="el-icon-arrow-down" @click="navigation('.page-container-wrap')"></i>
         </div>
 
-        <!-- 首页内容 -->
-        <div class="page-container-wrap">
+        <!-- 首页内容：fullscreen 沉浸式壁纸不渲染侧栏与内容容器（用户重定义语义）；
+             切换到横幅模式时内容从下浮起 -->
+        <div v-if="ui.wallpaperMode !== 'fullscreen'" class="page-container-wrap" :class="{ 'wp-content-rise': riseClass }">
           <div class="page-container">
             <div class="aside-content" v-if="showAside">
               <TagCloud @select-sort="(sort: any) => selectSort(sort)" @select-article="selectArticle"/>
@@ -136,7 +131,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, inject, nextTick, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, inject, nextTick, onMounted, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import {useScrollStore, useSortInfoStore, useUserStore, useWebInfoStore} from '@/stores'
 import { useUiStore } from '@/stores/modules/ui'
@@ -193,10 +188,29 @@ const guShi: Ref<GuShi> = ref({
 const articles: Ref<Article[]> = ref([])
 const sortArticles: Ref<Record<number, Article[]>> = ref({})
 
-// 计算属性
-const backgroundImage = computed(() => {
-  const bgImage = webInfoStore.webInfo?.backgroundImage
-  return !$common.isEmpty(bgImage) ? bgImage : $constant.index_image
+// solid 首页背景：十个渐变灰随机一（不再使用后台配置图，用户反馈图2）
+const GRADIENTS_GRAY = [
+  'linear-gradient(135deg, #5b6472, #8e9aa7)',
+  'linear-gradient(135deg, #61666d, #9aa0a6)',
+  'linear-gradient(135deg, #4f5b62, #7f8c8d)',
+  'linear-gradient(135deg, #6d6a67, #a39e99)',
+  'linear-gradient(135deg, #55585e, #868e96)',
+  'linear-gradient(135deg, #5d6660, #95a098)',
+  'linear-gradient(135deg, #665f68, #9c93a3)',
+  'linear-gradient(135deg, #5a5f66, #8d99a6)',
+  'linear-gradient(135deg, #63625d, #9b9a93)',
+  'linear-gradient(135deg, #4e5358, #7e858c)',
+]
+const indexGradient = GRADIENTS_GRAY[Math.floor(Math.random() * GRADIENTS_GRAY.length)]
+
+// 切换到横幅模式时内容区从下浮起入场
+const riseClass = ref(false)
+let riseTimer: ReturnType<typeof setTimeout> | null = null
+watch(() => ui.wallpaperMode, (m) => {
+  if (m !== 'banner') return
+  riseClass.value = true
+  if (riseTimer) clearTimeout(riseTimer)
+  riseTimer = setTimeout(() => { riseClass.value = false }, 900)
 })
 
 // 导航区渐变蒙版：仅全宽态（未滚动出顶部）显示，与 NavBar 的 not-top 同步淡出
@@ -336,6 +350,27 @@ onMounted(() => {
   top: 0;
   left: 0;
   z-index: -1;
+}
+
+/* solid 渐变灰背景：沿用旧 banner 图的入场动画（header-effect） */
+.background-gradient-index {
+  animation: header-effect 2s;
+}
+
+/* 切换到横幅模式时内容区从下浮起 */
+.wp-content-rise {
+  animation: wp-rise-in 0.8s ease-out;
+}
+
+@keyframes wp-rise-in {
+  from {
+    transform: translateY(8vh);
+    opacity: 0.3;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
 }
 
 .background-image-index::before {
@@ -642,6 +677,13 @@ onMounted(() => {
 
   h1 {
     font-size: 35px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .background-gradient-index,
+  .wp-content-rise {
+    animation: none;
   }
 }
 

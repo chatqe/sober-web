@@ -15,7 +15,8 @@
       </div>
     </div>
 
-    <MyFooter v-bind="footerCfg" />
+    <!-- fullscreen 沉浸式壁纸：隐藏页脚与内容容器，仅壁纸+标题（用户重定义语义） -->
+    <MyFooter v-if="uiStore.wallpaperMode !== 'fullscreen'" v-bind="footerCfg" />
 
     <!-- 浮动工具按钮 -->
     <FloatingTools :show="toolButton" @click="toTop" />
