@@ -10,11 +10,11 @@
 
       <!-- 内容页面 -->
       <template #body>
-        <!-- 首页背景（solid 模式）：站点 backgroundImage 优先，未配置/未显示出来时兜底十种高级灰渐变随机一 -->
+        <!-- 首页背景（solid 模式）：不再自绘图，透出布局层整页背景图（fixed 铺满，上下同一张），
+             本层仅提供顶部暗化遮罩（::before）与入场动画 -->
         <div
             v-if="ui.effectiveWallpaperMode === 'solid'"
             class="background-image-index background-gradient-index"
-            :style="indexBannerStyle"
             aria-hidden="true"
         ></div>
 
@@ -188,15 +188,6 @@ const guShi: Ref<GuShi> = ref({
 })
 const articles: Ref<Article[]> = ref([])
 const sortArticles: Ref<Record<number, Article[]>> = ref({})
-
-// solid 首页 banner：站点配置了 backgroundImage 就显示图；没配置或图没显示出来时，
-// 兜底十种高级灰渐变随机一（与整页 ::before 兜底、NavBar 顶部兜底共用布局层 provide 的同一组色）。
-// CSS 多层背景：url 层在上、渐变层在下，图加载失败时该层透明，渐变自然透出，无需 JS 兜底
-const greyGradient = inject<Ref<string>>('greyGradient', ref('var(--grey-gradient-5)'))
-const indexBannerStyle = computed(() => {
-  const bg = webInfoStore.webInfo?.backgroundImage
-  return { backgroundImage: $common.isEmpty(bg) ? greyGradient.value : `url(${bg}), ${greyGradient.value}` }
-})
 
 // 切换到横幅视图（含全屏首页下滑手势触发的临时视图）时内容区从下浮起入场
 const riseClass = ref(false)

@@ -1,15 +1,10 @@
 <template>
   <div>
     <div>
-      <el-image style="animation: header-effect 2s"
-                class="background-image"
-                v-once
-                lazy
-                fit="cover">
-        <template #error>
-          <div class="image-slot background-image-error"></div>
-        </template>
-      </el-image>
+      <!-- 背景：与其他页面统一，透出布局层整页背景（随机封面图/十种渐变兜底）；
+           本层仅提供暗化遮罩（.background-image::before）保证白字可读。
+           旧 el-image 无 src 永远走 error 兜底露出纯绿色，已移除 -->
+      <div class="background-image" aria-hidden="true"></div>
       <!-- 输入框 -->
       <div class="danmaku-in" style="text-align: center">
         <h2 class="danmaku-title">弹幕</h2>
