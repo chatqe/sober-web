@@ -495,3 +495,10 @@ body {
     /* 淡入动画 */
     animation: fadeIn 0.3s ease;
 }
+
+/* 壁纸模式联动：全屏/覆盖透壁纸时首页正文容器背景透明，让 fixed 壁纸层透出；
+   卡片自身 background-opacity 背景保留可读性。banner/solid 不作用（现状）。 */
+html[data-wallpaper-mode='fullscreen'] .page-container-wrap,
+html[data-wallpaper-mode='overlay'] .page-container-wrap {
+  background: transparent;
+}

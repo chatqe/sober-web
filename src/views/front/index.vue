@@ -10,8 +10,9 @@
 
       <!-- 内容页面 -->
       <template #body>
-        <!-- 首页图片 -->
+        <!-- 首页图片：壁纸模式（非 solid）下由全局壁纸层接管，自有 banner 图隐藏 -->
         <el-image
+            v-if="ui.wallpaperMode === 'solid'"
             style="animation: header-effect 2s"
             class="background-image-index"
             v-once
@@ -25,10 +26,10 @@
 
         <!-- 导航区底部渐变蒙版：叠加在背景图之上，保证全宽态白字可读；
              滚动进入胶囊态后随 not-top 淡出，避免残留 -->
-        <div class="banner-nav-overlay" :class="{ 'nav-overlay-hide': notTop }"></div>
+        <div v-if="ui.wallpaperMode === 'solid'" class="banner-nav-overlay" :class="{ 'nav-overlay-hide': notTop }"></div>
 
-        <!-- 首页文字 -->
-        <div class="signature-wall myCenter my-animation-hideToShow">
+        <!-- 首页文字：壁纸模式下受「首页壁纸标题」开关控制，solid 模式恒显示（现状） -->
+        <div v-show="ui.wallpaperMode === 'solid' || ui.wallpaperSettings.title" class="signature-wall myCenter my-animation-hideToShow">
           <h1 class="playful">
             <span v-for="(char, index) in webTitle" :key="index"> {{ char }} </span>
           </h1>
@@ -41,8 +42,9 @@
               </template>
             </Printer>
           </div>
-          <div id="bannerWave1"></div>
-          <div id="bannerWave2"></div>
+          <!-- 波浪：solid 由首页自绘（现状）；壁纸模式由 WallpaperLayer 在壁纸底缘提供 -->
+          <div v-if="ui.wallpaperMode === 'solid'" id="bannerWave1"></div>
+          <div v-if="ui.wallpaperMode === 'solid'" id="bannerWave2"></div>
           <i class="el-icon-arrow-down" @click="navigation('.page-container-wrap')"></i>
         </div>
 
@@ -137,6 +139,7 @@
 import { computed, defineAsyncComponent, inject, nextTick, onMounted, ref } from 'vue'
 import type { Ref } from 'vue'
 import {useScrollStore, useSortInfoStore, useUserStore, useWebInfoStore} from '@/stores'
+import { useUiStore } from '@/stores/modules/ui'
 import router from '@/router'
 import {ElMessage} from 'element-plus'
 import {articleApi} from '@/api/index.js'
@@ -147,6 +150,9 @@ import type { CommonUtils, AppConstants, SortItem, Article, Pagination, GuShi, A
 // 获取注入的全局属性
 const $common = inject<CommonUtils>('$common')!
 const $constant = inject<AppConstants>('$constant')!
+
+// 壁纸模式/开关：非 solid 时首页自有 banner 图、遮罩与波浪让位给全局壁纸层
+const ui = useUiStore()
 
 // DOM 引用
 const announcementRef = ref<HTMLElement | null>(null)

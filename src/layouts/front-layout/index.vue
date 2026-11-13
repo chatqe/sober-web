@@ -1,5 +1,7 @@
 <template>
   <div class="index-container">
+    <!-- 全局壁纸层：solid 模式不渲染任何内容，与现网背景机制零冲突 -->
+    <WallpaperLayer />
     <div class="front-page-surface"
          :data-surface="frontSurface"
          :class="{ 'is-nav-scrolled': navScrolled }">
@@ -116,6 +118,7 @@ import { resolveFrontSurface, routeMeta } from '@/router/metaCfg'
 import AuthModal from '@/components/business/auth/AuthModal.vue'
 import NavBar from './components/NavBar.vue'
 import FloatingTools from './components/FloatingTools.vue'
+import WallpaperLayer from './components/WallpaperLayer.vue'
 import type { CommonUtils } from '@/types'
 
 const route: RouteLocationNormalizedLoaded = useRoute()
@@ -191,6 +194,11 @@ watch(() => uiStore.mouseAnimation, (val) => {
   applyMouseAnimation(val)
 })
 
+// 壁纸模式切换时重判站点背景图是否参与渲染
+watch(() => uiStore.wallpaperMode, () => {
+  getBgImg()
+})
+
 // 鼠标点击特效（从 live2d.js 的 mouseAnimation 迁移而来）销毁句柄：
 // 开启时挂载 document 点击监听，关闭时移除监听并回收，避免重复叠加
 let mouseEffectDestroy: (() => void) | null = null
@@ -208,6 +216,11 @@ async function applyMouseAnimation(on: boolean): Promise<void> {
 }
 
 function getBgImg(): void {
+  // 全屏/覆盖透明壁纸接管整页背景，站点配置图停写避免叠图
+  if (uiStore.wallpaperMode === 'fullscreen' || uiStore.wallpaperMode === 'overlay') {
+    currBgImg.value = ''
+    return
+  }
   const covers: string[] = webInfoStore.webInfo?.randomCover?.length
     ? webInfoStore.webInfo.randomCover
     : webInfoStore.webInfo?.backgroundImage
