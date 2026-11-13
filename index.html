@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- 防 FOUC：首帧前把主题刷到 html（data-theme + EP 的 .dark 同帧写入）。
-         键名/格式与 src/stores/modules/ui.ts 的 THEME_STORAGE_KEY 契约一致：{"front":"...","admin":"..."} -->
+    <!-- 防 FOUC：首帧前把主题刷到 html（data-theme + EP 的 .dark 同帧写入，色相同帧）。
+         键名/格式与 src/stores/modules/ui.ts 的 THEME_STORAGE_KEY 契约一致：{"front":"...","admin":"...","hue":number} -->
     <script>
       (function () {
         var v = {}
@@ -16,6 +16,9 @@
         var e = document.documentElement
         e.dataset.theme = d ? 'dark' : 'light'
         e.classList.toggle('dark', d)
+        // 调色盘：首帧前写 --hue（契约见 ui.ts serializeThemeState；非法/缺失回退 CSS 默认值；按 0.5 量化）
+        var h = typeof v.hue === 'number' && isFinite(v.hue) ? Math.min(360, Math.max(0, Math.round(v.hue * 2) / 2)) : null
+        if (h !== null) e.style.setProperty('--hue', String(h))
       })()
     </script>
     <title>SoberUP</title>

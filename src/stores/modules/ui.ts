@@ -8,9 +8,34 @@ export type ThemeMode = 'light' | 'dark' | 'auto'
 
 /**
  * 持久化 key 与存储格式是和 index.html 防 FOUC 内联脚本的共享契约：
- * 存的是 { front, admin } 裸对象 JSON，两侧若改必须同步改。
+ * 存的是 { front, admin, hue } 裸对象 JSON，两侧若改必须同步改。
  */
 const THEME_STORAGE_KEY = 'theme#ui'
+
+/** 默认色相：浏览器实测 #268DF7=oklch(0.6417 0.1821 253.5) 像素级一致；整数 hue 会偏色 ±40，故保留小数 */
+export const DEFAULT_FRONT_HUE = 253.5
+
+/** 色相量化：钳位 0-360 并按 0.5 步进（不取整） */
+function normalizeHue(hue: number): number {
+  return Math.min(360, Math.max(0, Math.round(hue * 2) / 2))
+}
+
+/** theme#ui 序列化/反序列化是与 index.html 防 FOUC 脚本的共享契约，导出供单测 */
+export function serializeThemeState(state: { themeModes: Record<ThemeScope, ThemeMode>, frontHue: number }): string {
+  return JSON.stringify({ front: state.themeModes.front, admin: state.themeModes.admin, hue: state.frontHue })
+}
+
+export function deserializeThemeState(raw: string): { themeModes: Record<ThemeScope, ThemeMode>, frontHue: number } {
+  try {
+    const v = JSON.parse(raw) as Partial<Record<ThemeScope, ThemeMode>> & { hue?: unknown }
+    const hue = typeof v.hue === 'number' && Number.isFinite(v.hue)
+      ? normalizeHue(v.hue)
+      : DEFAULT_FRONT_HUE
+    return { themeModes: { front: v.front ?? 'auto', admin: v.admin ?? 'auto' }, frontHue: hue }
+  } catch {
+    return { themeModes: { front: 'auto', admin: 'auto' }, frontHue: DEFAULT_FRONT_HUE }
+  }
+}
 
 export const useUiStore = defineStore('ui', () => {
   // 鼠标点击动画开关
@@ -94,6 +119,21 @@ export const useUiStore = defineStore('ui', () => {
     themeModes.value[scope] = order[(order.indexOf(cur) + 1) % order.length]
   }
 
+  // ========== 主题调色盘（仅前台域；--hue 唯一 DOM 写出口，规则同 applyTheme） ==========
+  const frontHue = ref<number>(DEFAULT_FRONT_HUE)
+
+  function applyHue(hue: number): void {
+    document.documentElement.style.setProperty('--hue', String(hue))
+  }
+
+  /** 用户/面板写入色相：按 0.5 量化并钳位 0-360 */
+  function setFrontHue(hue: number): void {
+    frontHue.value = normalizeHue(hue)
+  }
+
+  // flush:sync 保证 DOM 写入与状态同帧（也令单测无需 nextTick）
+  watch(frontHue, (v) => { applyHue(v) }, { immediate: true, flush: 'sync' })
+
   // 移动端抽屉开关
   const toolbarDrawer = ref(false)
 
@@ -146,6 +186,8 @@ export const useUiStore = defineStore('ui', () => {
     mouseAnimation,
     toggleMouseAnimation,
     themeModes,
+    frontHue,
+    setFrontHue,
     isDark,
     isDarkFor,
     changeColor,
@@ -166,20 +208,12 @@ export const useUiStore = defineStore('ui', () => {
     contentProgressKey,
     refreshContent,
   } }, {
-    // 只持久化两域用户意图；存储格式契约见 THEME_STORAGE_KEY 注释
+    // 只持久化两域用户意图与色相；存储格式契约见 THEME_STORAGE_KEY 注释
     persist: {
       key: THEME_STORAGE_KEY,
       serializer: {
-        serialize: (state) => JSON.stringify({front: state.themeModes.front, admin: state.themeModes.admin}),
-        // 容错：脏数据/缺失字段时回退默认意图，不抛错阻断 hydrate
-        deserialize: (raw) => {
-          try {
-            const v = JSON.parse(raw) as Partial<Record<ThemeScope, ThemeMode>>
-            return {themeModes: {front: v.front ?? 'auto', admin: v.admin ?? 'auto'}}
-          } catch {
-            return {themeModes: {front: 'auto', admin: 'auto'}}
-          }
-        },
+        serialize: serializeThemeState,
+        deserialize: deserializeThemeState,
       },
     },
   })
