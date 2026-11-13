@@ -31,11 +31,6 @@
       </svg>
     </div>
 
-    <!-- 首页 -->
-    <div class="goHome">
-      <IconEpHomeFilled class="tools-icon" />
-    </div>
-
     <el-popover placement="left" :close-delay="500" trigger="hover">
       <template #reference>
         <div>
@@ -202,12 +197,6 @@ const showArrow = computed(() => scrollStore.direction === 'up')
   .toolButton {
     animation: none;
   }
-}
-
-.goHome {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .tools-icon {

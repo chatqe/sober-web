@@ -8,7 +8,7 @@ export type ThemeMode = 'light' | 'dark' | 'auto'
 
 /**
  * 持久化 key 与存储格式是和 index.html 防 FOUC 内联脚本的共享契约：
- * 存的是 { front, admin, hue } 裸对象 JSON，两侧若改必须同步改。
+ * 存的是 { front, admin, hue, wallpaper, sakura } 裸对象 JSON，两侧若改必须同步改。
  */
 const THEME_STORAGE_KEY = 'theme#ui'
 
@@ -20,20 +20,75 @@ function normalizeHue(hue: number): number {
   return Math.min(360, Math.max(0, Math.round(hue * 2) / 2))
 }
 
-/** theme#ui 序列化/反序列化是与 index.html 防 FOUC 脚本的共享契约，导出供单测 */
-export function serializeThemeState(state: { themeModes: Record<ThemeScope, ThemeMode>, frontHue: number }): string {
-  return JSON.stringify({ front: state.themeModes.front, admin: state.themeModes.admin, hue: state.frontHue })
+/** 壁纸模式：横幅/全屏/覆盖透明(磨砂)/纯色（solid=不渲染壁纸层，即现网现状） */
+export type WallpaperMode = 'banner' | 'fullscreen' | 'overlay' | 'solid'
+export const DEFAULT_WALLPAPER_MODE: WallpaperMode = 'solid'
+const WALLPAPER_MODES: readonly WallpaperMode[] = ['banner', 'fullscreen', 'overlay', 'solid']
+
+export interface WallpaperSettings {
+  title: boolean      // 首页壁纸标题
+  carousel: boolean   // 壁纸轮播
+  waves: boolean      // 水波纹动画
+  gradient: boolean   // 渐变过渡带
+}
+export const DEFAULT_WALLPAPER_SETTINGS: WallpaperSettings = { title: true, carousel: false, waves: true, gradient: true }
+
+function normalizeWallpaperMode(raw: unknown): WallpaperMode {
+  return WALLPAPER_MODES.includes(raw as WallpaperMode) ? (raw as WallpaperMode) : DEFAULT_WALLPAPER_MODE
 }
 
-export function deserializeThemeState(raw: string): { themeModes: Record<ThemeScope, ThemeMode>, frontHue: number } {
+/** 逐键容错：非 boolean 的脏值回退默认（wallpaper 子对象扁平：{mode,title,carousel,waves,gradient}） */
+function normalizeWallpaperSettings(raw: unknown): WallpaperSettings {
+  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  return {
+    title: typeof o.title === 'boolean' ? o.title : DEFAULT_WALLPAPER_SETTINGS.title,
+    carousel: typeof o.carousel === 'boolean' ? o.carousel : DEFAULT_WALLPAPER_SETTINGS.carousel,
+    waves: typeof o.waves === 'boolean' ? o.waves : DEFAULT_WALLPAPER_SETTINGS.waves,
+    gradient: typeof o.gradient === 'boolean' ? o.gradient : DEFAULT_WALLPAPER_SETTINGS.gradient,
+  }
+}
+
+/** theme#ui 存储层完整状态（序列化对的输入/输出契约） */
+export interface ThemePersistedState {
+  themeModes: Record<ThemeScope, ThemeMode>
+  frontHue: number
+  wallpaperMode: WallpaperMode
+  wallpaperSettings: WallpaperSettings
+  sakuraEnabled: boolean
+}
+
+/** theme#ui 序列化/反序列化是与 index.html 防 FOUC 脚本的共享契约，导出供单测 */
+export function serializeThemeState(state: ThemePersistedState): string {
+  return JSON.stringify({
+    front: state.themeModes.front,
+    admin: state.themeModes.admin,
+    hue: state.frontHue,
+    wallpaper: { mode: state.wallpaperMode, ...state.wallpaperSettings },
+    sakura: state.sakuraEnabled,
+  })
+}
+
+export function deserializeThemeState(raw: string): ThemePersistedState {
+  const fallback: ThemePersistedState = {
+    themeModes: { front: 'auto', admin: 'auto' },
+    frontHue: DEFAULT_FRONT_HUE,
+    wallpaperMode: DEFAULT_WALLPAPER_MODE,
+    wallpaperSettings: { ...DEFAULT_WALLPAPER_SETTINGS },
+    sakuraEnabled: false,
+  }
   try {
-    const v = JSON.parse(raw) as Partial<Record<ThemeScope, ThemeMode>> & { hue?: unknown }
-    const hue = typeof v.hue === 'number' && Number.isFinite(v.hue)
-      ? normalizeHue(v.hue)
-      : DEFAULT_FRONT_HUE
-    return { themeModes: { front: v.front ?? 'auto', admin: v.admin ?? 'auto' }, frontHue: hue }
+    const v = JSON.parse(raw) as { hue?: unknown; wallpaper?: unknown; sakura?: unknown } & Partial<Record<ThemeScope, ThemeMode>>
+    const hue = typeof v.hue === 'number' && Number.isFinite(v.hue) ? normalizeHue(v.hue) : DEFAULT_FRONT_HUE
+    const wp = (v.wallpaper && typeof v.wallpaper === 'object' ? v.wallpaper : {}) as { mode?: unknown }
+    return {
+      themeModes: { front: v.front ?? 'auto', admin: v.admin ?? 'auto' },
+      frontHue: hue,
+      wallpaperMode: normalizeWallpaperMode(wp.mode),
+      wallpaperSettings: normalizeWallpaperSettings(v.wallpaper),
+      sakuraEnabled: typeof v.sakura === 'boolean' ? v.sakura : false,
+    }
   } catch {
-    return { themeModes: { front: 'auto', admin: 'auto' }, frontHue: DEFAULT_FRONT_HUE }
+    return fallback
   }
 }
 
@@ -134,6 +189,31 @@ export const useUiStore = defineStore('ui', () => {
   // flush:sync 保证 DOM 写入与状态同帧（也令单测无需 nextTick）
   watch(frontHue, (v) => { applyHue(v) }, { immediate: true, flush: 'sync' })
 
+  // ========== 壁纸与特效（仅前台域；data-wallpaper-mode 唯一 DOM 写出口，规则同 applyHue） ==========
+  const wallpaperMode = ref<WallpaperMode>(DEFAULT_WALLPAPER_MODE)
+  const wallpaperSettings = ref<WallpaperSettings>({ ...DEFAULT_WALLPAPER_SETTINGS })
+  const sakuraEnabled = ref(false)
+
+  function applyWallpaper(mode: WallpaperMode): void {
+    document.documentElement.dataset.wallpaperMode = mode
+  }
+
+  function setWallpaperMode(mode: WallpaperMode): void {
+    if (!WALLPAPER_MODES.includes(mode)) return
+    wallpaperMode.value = mode
+  }
+
+  /** 新对象整体替换 settings：深层开关变更对 persist 与模板同时可见 */
+  function setWallpaperSetting(key: keyof WallpaperSettings, value: boolean): void {
+    wallpaperSettings.value = { ...wallpaperSettings.value, [key]: value }
+  }
+
+  function setSakuraEnabled(v: boolean): void {
+    sakuraEnabled.value = v
+  }
+
+  watch(wallpaperMode, (v) => { applyWallpaper(v) }, { immediate: true, flush: 'sync' })
+
   // 移动端抽屉开关
   const toolbarDrawer = ref(false)
 
@@ -188,6 +268,12 @@ export const useUiStore = defineStore('ui', () => {
     themeModes,
     frontHue,
     setFrontHue,
+    wallpaperMode,
+    wallpaperSettings,
+    sakuraEnabled,
+    setWallpaperMode,
+    setWallpaperSetting,
+    setSakuraEnabled,
     isDark,
     isDarkFor,
     changeColor,
@@ -208,7 +294,7 @@ export const useUiStore = defineStore('ui', () => {
     contentProgressKey,
     refreshContent,
   } }, {
-    // 只持久化两域用户意图与色相；存储格式契约见 THEME_STORAGE_KEY 注释
+    // 只持久化两域用户意图、色相与壁纸/樱花；存储格式契约见 THEME_STORAGE_KEY 注释
     persist: {
       key: THEME_STORAGE_KEY,
       serializer: {
