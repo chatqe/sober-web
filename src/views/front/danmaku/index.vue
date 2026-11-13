@@ -1,6 +1,9 @@
 <template>
   <div>
-    <div>
+    <!-- 占满首屏的定位容器：页面内容全为 fixed/absolute 不参与文档流，
+         没有本层时页脚会贴在导航下方（用户反馈：底部容器跑到顶上）；
+         现由本层提供 100vh 流内高度，弹幕与输入框改为相对本层定位，页脚回到首屏之下 -->
+    <div class="danmaku-stage">
       <!-- 背景：与其他页面统一，透出布局层整页背景（随机封面图/十种渐变兜底）；
            本层仅提供暗化遮罩（.background-image::before）保证白字可读。
            旧 el-image 无 src 永远走 error 兜底露出纯绿色，已移除 -->
@@ -135,6 +138,11 @@ const submitMessage = async () => {
 </script>
 
 <style scoped>
+
+.danmaku-stage {
+  position: relative;
+  height: 100vh;
+}
 
 .danmaku-in {
   position: absolute;
