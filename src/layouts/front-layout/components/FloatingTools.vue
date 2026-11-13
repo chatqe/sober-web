@@ -64,16 +64,27 @@
             <MagicStick />
           </el-icon>
         </div>
+        <div>
+          <el-icon
+            title="主题调色盘"
+            :aria-expanded="huePanelOpen"
+            @click="huePanelOpen = !huePanelOpen"
+          >
+            <Brush />
+          </el-icon>
+        </div>
       </div>
+      <HuePalettePanel v-if="huePanelOpen" class="hue-panel" />
     </el-popover>
   </div>
 </template>
 
 <script setup lang="ts">
-import { Sunny, Moon, MagicStick } from '@element-plus/icons-vue'
-import { computed } from 'vue'
+import { Sunny, Moon, MagicStick, Brush } from '@element-plus/icons-vue'
+import { computed, ref } from 'vue'
 import { useUiStore } from '@/stores/modules/ui'
 import { useScrollStore } from '@/stores/modules/scroll'
+import HuePalettePanel from './HuePalettePanel.vue'
 
 defineProps<{
   show: boolean
@@ -85,6 +96,9 @@ defineEmits<{
 
 const uiStore = useUiStore()
 const scrollStore = useScrollStore()
+
+// 调色盘面板开合（弹层关闭时复位）
+const huePanelOpen = ref(false)
 
 // 滚动进度百分比（借鉴 ragnote 回到顶部控件的滚动进度展示）
 const percent = computed(() => `${Math.round(scrollStore.progress * 100)}%`)
@@ -236,6 +250,13 @@ const showArrow = computed(() => scrollStore.direction === 'up')
 /* 主题意图为“跟随系统”：描边胶囊提示 auto 态，与手动锁定浅/深区分 */
 .my-setting i.is-auto {
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--themeBackground) 55%, transparent);
+}
+
+/* 调色盘面板：脱离 33px 图标字号上下文，独立排版 */
+.hue-panel {
+  flex-basis: 100%;
+  margin-top: 10px;
+  font-size: 16px;
 }
 
 @media screen and (max-width: 400px) {
