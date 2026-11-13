@@ -1,7 +1,7 @@
 <template>
   <div class="index-container">
-    <!-- 全局壁纸层：solid 模式不渲染任何内容，与现网背景机制零冲突 -->
-    <WallpaperLayer />
+    <!-- 全站唯一背景层：来源由 resolveBackground 解析（单层背景规格） -->
+    <BackgroundLayer />
     <!-- 樱花飘落特效：仅在开关打开时挂载，卸载即停 rAF -->
     <SakuraEffect v-if="uiStore.sakuraEnabled" />
     <div class="front-page-surface"
@@ -107,8 +107,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, nextTick, onMounted, onUnmounted, provide, ref, watch } from 'vue'
-import type { Ref } from 'vue'
+import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { RouteLocationNormalizedLoaded, RouteLocationRaw } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -121,7 +120,7 @@ import { resolveFrontSurface, routeMeta } from '@/router/metaCfg'
 import AuthModal from '@/components/business/auth/AuthModal.vue'
 import NavBar from './components/NavBar.vue'
 import FloatingTools from './components/FloatingTools.vue'
-import WallpaperLayer from './components/WallpaperLayer.vue'
+import BackgroundLayer from './components/BackgroundLayer.vue'
 import SakuraEffect from './components/SakuraEffect.vue'
 import type { CommonUtils } from '@/types'
 
@@ -136,19 +135,6 @@ const webInfoStore = useWebInfoStore()
 const sysConfigStore = useSysConfigStore()
 const sortInfoStore = useSortInfoStore()
 const scrollStore = useScrollStore()
-
-const currBgImg: Ref<string> = ref('')
-
-// 高级灰渐变随机选取：整页兜底背景与首页顶部渐变带共用同一组色（深浅主题通用）。
-// 选取点放在布局层，经 provide 下发给 NavBar，避免两处各自随机导致颜色不一致。
-const GREY_GRADIENT_COUNT = 10
-const pickGreyGradient = () => `var(--grey-gradient-${1 + Math.floor(Math.random() * GREY_GRADIENT_COUNT)})`
-const greyGradient = ref(pickGreyGradient())
-provide('greyGradient', greyGradient)
-// 每次路由变化重新随机一组（前台布局内切页即刷新）
-watch(() => route.path, () => {
-  greyGradient.value = pickGreyGradient()
-})
 
 const adminLogin = computed(() => authStore.webCanManage)
 const frontSurface = computed(() => resolveFrontSurface(route.matched))
@@ -170,7 +156,6 @@ const footerCfg = computed(() => {
 
 onMounted(async () => {
   await getWebInfo()
-  getBgImg()
   getSortInfo()
   getSysConfig()
   uiStore.setMobile(window.innerWidth < 1100)
@@ -203,11 +188,6 @@ watch(
 
 watch(() => uiStore.mouseAnimation, (val) => {
   applyMouseAnimation(val)
-})
-
-// 壁纸模式（含全屏首页临时横幅视图）切换时重判站点背景图是否参与渲染
-watch(() => uiStore.effectiveWallpaperMode, () => {
-  getBgImg()
 })
 
 // ========== 全屏壁纸首页手势：下滑→动画过渡到横幅临时视图；横幅视图滚到顶部再上滑→回沉浸态 ==========
@@ -273,22 +253,6 @@ async function applyMouseAnimation(on: boolean): Promise<void> {
   } else {
     mouseEffectDestroy?.()
     mouseEffectDestroy = null
-  }
-}
-
-function getBgImg(): void {
-  // 全屏/覆盖透明壁纸接管整页背景，站点配置图停写避免叠图
-  if (uiStore.effectiveWallpaperMode === 'fullscreen' || uiStore.effectiveWallpaperMode === 'overlay') {
-    currBgImg.value = ''
-    return
-  }
-  const covers: string[] = webInfoStore.webInfo?.randomCover?.length
-    ? webInfoStore.webInfo.randomCover
-    : webInfoStore.webInfo?.backgroundImage
-      ? [webInfoStore.webInfo.backgroundImage]
-      : []
-  if (covers.length) {
-    currBgImg.value = `url(${covers[Math.floor(Math.random() * covers.length)]})`
   }
 }
 
@@ -404,23 +368,6 @@ async function getSortInfo(): Promise<void> {
 .index-container {
   --front-nav-height: 60px;
   min-height: 100vh;
-  background-image: v-bind(currBgImg);
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-attachment: fixed;
-  background-blend-mode: overlay;
-}
-
-/* 兜底层：随机背景图加载失败时露出高级灰渐变（与首页顶部渐变带同源随机，
-   不再用亮粉 --gradualBackground；该变量仍由首页 banner/个人中心封面兜底消费） */
-.index-container::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: v-bind(greyGradient);
-  background-blend-mode: overlay;
 }
 
 /* 手机端抽屉导航样式在 @/assets/css/index.css 全局定义：

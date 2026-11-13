@@ -4,10 +4,9 @@
          没有本层时页脚会贴在导航下方（用户反馈：底部容器跑到顶上）；
          现由本层提供 100vh 流内高度，弹幕与输入框改为相对本层定位，页脚回到首屏之下 -->
     <div class="danmaku-stage">
-      <!-- 背景：与其他页面统一，透出布局层整页背景（随机封面图/十种渐变兜底）；
-           本层仅提供暗化遮罩（.background-image::before）保证白字可读。
-           旧 el-image 无 src 永远走 error 兜底露出纯绿色，已移除 -->
-      <div class="background-image" aria-hidden="true"></div>
+      <!-- 背景统一由布局层唯一 BackgroundLayer 渲染（单层背景规格）；
+           本层仅纯暗化蒙版保证弹幕白字在亮背景图上可读，不再自绘任何图/色层 -->
+      <div class="danmaku-dim" aria-hidden="true"></div>
       <!-- 输入框 -->
       <div class="danmaku-in" style="text-align: center">
         <h2 class="danmaku-title">弹幕</h2>
@@ -142,6 +141,15 @@ const submitMessage = async () => {
 .danmaku-stage {
   position: relative;
   height: 100vh;
+}
+
+/* 纯暗化蒙版：树序在布局背景层之后、同 z -1，盖背景但不拦交互、不参与文档流 */
+.danmaku-dim {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: rgba(0, 0, 0, 0.2);
+  pointer-events: none;
 }
 
 .danmaku-in {

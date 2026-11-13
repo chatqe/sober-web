@@ -7,6 +7,8 @@ interface WebInfo {
   webTitle: string[];
   notices: any[];
   randomCover: any[];
+  /** 后台"前台背景来源"：builtin|randomCover|single|gradient；老后端缺字段时由 resolveBackground 回退 builtin */
+  backgroundSource?: string;
   footer: string;
   backgroundImage: string;
   avatar: string;
@@ -19,6 +21,7 @@ interface WebInfoData {
   webTitle?: string;
   notices?: string;
   randomCover?: string;
+  backgroundSource?: string;
   footer: string;
   backgroundImage: string;
   avatar: string;

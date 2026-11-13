@@ -10,17 +10,11 @@
 
       <!-- 内容页面 -->
       <template #body>
-        <!-- 首页背景（solid 模式）：不再自绘图，透出布局层整页背景图（fixed 铺满，上下同一张），
-             本层仅提供顶部暗化遮罩（::before）与入场动画 -->
-        <div
-            v-if="ui.effectiveWallpaperMode === 'solid'"
-            class="background-image-index background-gradient-index"
-            aria-hidden="true"
-        ></div>
+        <!-- 背景由布局层唯一 BackgroundLayer 渲染（单层背景规格），首页不再自绘任何背景图/渐变层 -->
 
-        <!-- 导航区底部渐变蒙版：叠加在背景图之上，保证全宽态白字可读；
+        <!-- 导航区底部渐变蒙版：叠加在背景层之上，保证全宽态白字可读；
              滚动进入胶囊态后随 not-top 淡出，避免残留 -->
-        <div v-if="ui.effectiveWallpaperMode === 'solid'" class="banner-nav-overlay" :class="{ 'nav-overlay-hide': notTop }"></div>
+        <div class="banner-nav-overlay" :class="{ 'nav-overlay-hide': notTop }"></div>
 
         <!-- 首页文字：壁纸模式下受「首页壁纸标题」开关控制，solid 模式恒显示（现状） -->
         <div v-show="ui.effectiveWallpaperMode === 'solid' || ui.wallpaperSettings.title" class="signature-wall myCenter my-animation-hideToShow">
@@ -36,9 +30,14 @@
               </template>
             </Printer>
           </div>
-          <!-- 波浪：solid 由首页自绘（现状）；壁纸模式由 WallpaperLayer 在壁纸底缘提供 -->
-          <div v-if="ui.effectiveWallpaperMode === 'solid'" id="bannerWave1"></div>
-          <div v-if="ui.effectiveWallpaperMode === 'solid'" id="bannerWave2"></div>
+          <!-- 波浪/渐变带：首页专属装饰，文档流定位贴着图与内容区接缝，随页面上滑同步移动
+               （规格 §4.3：非 fixed 视口、非首页不渲染）；solid 恒绘（现状），
+               banner 壁纸视图受 waves/gradient 开关：waves 优先，关波浪开渐变则绘渐变带 -->
+          <template v-if="showHomeWaves">
+            <div id="bannerWave1"></div>
+            <div id="bannerWave2"></div>
+          </template>
+          <div v-else-if="showHomeGradientBand" class="banner-gradient-band"></div>
           <!-- 全屏沉浸态：下箭头点击切到横幅临时视图；其余正常滚到内容区 -->
           <i class="el-icon-arrow-down" @click="onArrowDown"></i>
         </div>
@@ -147,7 +146,7 @@ import type { CommonUtils, AppConstants, SortItem, Article, Pagination, GuShi, A
 const $common = inject<CommonUtils>('$common')!
 const $constant = inject<AppConstants>('$constant')!
 
-// 壁纸模式/开关：非 solid 时首页自有 banner 图、遮罩与波浪让位给全局壁纸层
+/* 壁纸模式/开关：背景由布局层唯一 BackgroundLayer 渲染，首页只保留文字/波浪/蒙版等内容性装饰 */
 const ui = useUiStore()
 
 // DOM 引用
@@ -201,6 +200,18 @@ watch(() => ui.effectiveWallpaperMode, (m) => {
 
 // 导航区渐变蒙版：仅全宽态（未滚动出顶部）显示，与 NavBar 的 not-top 同步淡出
 const notTop = computed(() => scrollStore.scrollY > 20)
+
+// 首页专属波浪/渐变带（单层背景规格 §4.3）：/love 等路由复用本组件，必须按路径拦截——
+// 仅首页渲染，否则波浪泄漏到子页面（T2 浏览器验收实证）；solid 恒有波浪（现状）；
+// banner 视图（含临时横幅）waves 开关优先，无波浪且有 gradient 开关时绘渐变带
+const isHomeRoute = computed(() => router.currentRoute.value.path === '/')
+const showHomeWaves = computed(() =>
+  isHomeRoute.value &&
+  (ui.effectiveWallpaperMode === 'solid' ||
+  (ui.effectiveWallpaperMode === 'banner' && ui.wallpaperSettings.waves)))
+const showHomeGradientBand = computed(() =>
+  isHomeRoute.value &&
+  ui.effectiveWallpaperMode === 'banner' && !ui.wallpaperSettings.waves && ui.wallpaperSettings.gradient)
 
 const webTitle = computed(() => webInfoStore.webInfo?.webTitle || '')
 const notices = computed(() => webInfoStore.webInfo?.notices || [])
@@ -334,19 +345,15 @@ onMounted(() => {
 <style scoped>
 
 
-.background-image-index {
-  width: 100vw;
-  /* 覆盖布局预留的 60px 导航区，避免顶部漏出未遮罩的兜底背景 */
-  height: calc(45vh + 60px);
-  position: fixed;
-  top: 0;
+/* 横幅视图渐变带：贴首屏底部（图与内容区接缝），文档流随页滚动 */
+.banner-gradient-band {
+  position: absolute;
   left: 0;
-  z-index: -1;
-}
-
-/* solid 渐变灰背景：沿用旧 banner 图的入场动画（header-effect） */
-.background-gradient-index {
-  animation: header-effect 2s;
+  right: 0;
+  bottom: 0;
+  height: 12vh;
+  background: linear-gradient(to bottom, transparent, var(--background));
+  pointer-events: none;
 }
 
 /* 切换到横幅模式时内容区从下浮起 */
