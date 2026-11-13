@@ -2,6 +2,8 @@
   <div class="index-container">
     <!-- 全局壁纸层：solid 模式不渲染任何内容，与现网背景机制零冲突 -->
     <WallpaperLayer />
+    <!-- 樱花飘落特效：仅在开关打开时挂载，卸载即停 rAF -->
+    <SakuraEffect v-if="uiStore.sakuraEnabled" />
     <div class="front-page-surface"
          :data-surface="frontSurface"
          :class="{ 'is-nav-scrolled': navScrolled }">
@@ -119,6 +121,7 @@ import AuthModal from '@/components/business/auth/AuthModal.vue'
 import NavBar from './components/NavBar.vue'
 import FloatingTools from './components/FloatingTools.vue'
 import WallpaperLayer from './components/WallpaperLayer.vue'
+import SakuraEffect from './components/SakuraEffect.vue'
 import type { CommonUtils } from '@/types'
 
 const route: RouteLocationNormalizedLoaded = useRoute()
