@@ -10,20 +10,20 @@
 
       <!-- 内容页面 -->
       <template #body>
-        <!-- 首页背景（solid 模式）：十个渐变灰随机一，不再使用后台配置图（用户反馈图2） -->
+        <!-- 首页背景（solid 模式）：站点 backgroundImage 优先，未配置/未显示出来时兜底十种高级灰渐变随机一 -->
         <div
-            v-if="ui.wallpaperMode === 'solid'"
+            v-if="ui.effectiveWallpaperMode === 'solid'"
             class="background-image-index background-gradient-index"
-            :style="{ backgroundImage: indexGradient }"
+            :style="indexBannerStyle"
             aria-hidden="true"
         ></div>
 
         <!-- 导航区底部渐变蒙版：叠加在背景图之上，保证全宽态白字可读；
              滚动进入胶囊态后随 not-top 淡出，避免残留 -->
-        <div v-if="ui.wallpaperMode === 'solid'" class="banner-nav-overlay" :class="{ 'nav-overlay-hide': notTop }"></div>
+        <div v-if="ui.effectiveWallpaperMode === 'solid'" class="banner-nav-overlay" :class="{ 'nav-overlay-hide': notTop }"></div>
 
         <!-- 首页文字：壁纸模式下受「首页壁纸标题」开关控制，solid 模式恒显示（现状） -->
-        <div v-show="ui.wallpaperMode === 'solid' || ui.wallpaperSettings.title" class="signature-wall myCenter my-animation-hideToShow">
+        <div v-show="ui.effectiveWallpaperMode === 'solid' || ui.wallpaperSettings.title" class="signature-wall myCenter my-animation-hideToShow">
           <h1 class="playful">
             <span v-for="(char, index) in webTitle" :key="index"> {{ char }} </span>
           </h1>
@@ -37,14 +37,15 @@
             </Printer>
           </div>
           <!-- 波浪：solid 由首页自绘（现状）；壁纸模式由 WallpaperLayer 在壁纸底缘提供 -->
-          <div v-if="ui.wallpaperMode === 'solid'" id="bannerWave1"></div>
-          <div v-if="ui.wallpaperMode === 'solid'" id="bannerWave2"></div>
-          <i v-if="ui.wallpaperMode !== 'fullscreen'" class="el-icon-arrow-down" @click="navigation('.page-container-wrap')"></i>
+          <div v-if="ui.effectiveWallpaperMode === 'solid'" id="bannerWave1"></div>
+          <div v-if="ui.effectiveWallpaperMode === 'solid'" id="bannerWave2"></div>
+          <!-- 全屏沉浸态：下箭头点击切到横幅临时视图；其余正常滚到内容区 -->
+          <i class="el-icon-arrow-down" @click="onArrowDown"></i>
         </div>
 
         <!-- 首页内容：fullscreen 沉浸式壁纸不渲染侧栏与内容容器（用户重定义语义）；
              切换到横幅模式时内容从下浮起 -->
-        <div v-if="ui.wallpaperMode !== 'fullscreen'" class="page-container-wrap" :class="{ 'wp-content-rise': riseClass }">
+        <div v-if="ui.effectiveWallpaperMode !== 'fullscreen'" class="page-container-wrap" :class="{ 'wp-content-rise': riseClass }">
           <div class="page-container">
             <div class="aside-content" v-if="showAside">
               <TagCloud @select-sort="(sort: any) => selectSort(sort)" @select-article="selectArticle"/>
@@ -188,25 +189,19 @@ const guShi: Ref<GuShi> = ref({
 const articles: Ref<Article[]> = ref([])
 const sortArticles: Ref<Record<number, Article[]>> = ref({})
 
-// solid 首页背景：十个渐变灰随机一（不再使用后台配置图，用户反馈图2）
-const GRADIENTS_GRAY = [
-  'linear-gradient(135deg, #5b6472, #8e9aa7)',
-  'linear-gradient(135deg, #61666d, #9aa0a6)',
-  'linear-gradient(135deg, #4f5b62, #7f8c8d)',
-  'linear-gradient(135deg, #6d6a67, #a39e99)',
-  'linear-gradient(135deg, #55585e, #868e96)',
-  'linear-gradient(135deg, #5d6660, #95a098)',
-  'linear-gradient(135deg, #665f68, #9c93a3)',
-  'linear-gradient(135deg, #5a5f66, #8d99a6)',
-  'linear-gradient(135deg, #63625d, #9b9a93)',
-  'linear-gradient(135deg, #4e5358, #7e858c)',
-]
-const indexGradient = GRADIENTS_GRAY[Math.floor(Math.random() * GRADIENTS_GRAY.length)]
+// solid 首页 banner：站点配置了 backgroundImage 就显示图；没配置或图没显示出来时，
+// 兜底十种高级灰渐变随机一（与整页 ::before 兜底、NavBar 顶部兜底共用布局层 provide 的同一组色）。
+// CSS 多层背景：url 层在上、渐变层在下，图加载失败时该层透明，渐变自然透出，无需 JS 兜底
+const greyGradient = inject<Ref<string>>('greyGradient', ref('var(--grey-gradient-5)'))
+const indexBannerStyle = computed(() => {
+  const bg = webInfoStore.webInfo?.backgroundImage
+  return { backgroundImage: $common.isEmpty(bg) ? greyGradient.value : `url(${bg}), ${greyGradient.value}` }
+})
 
-// 切换到横幅模式时内容区从下浮起入场
+// 切换到横幅视图（含全屏首页下滑手势触发的临时视图）时内容区从下浮起入场
 const riseClass = ref(false)
 let riseTimer: ReturnType<typeof setTimeout> | null = null
-watch(() => ui.wallpaperMode, (m) => {
+watch(() => ui.effectiveWallpaperMode, (m) => {
   if (m !== 'banner') return
   riseClass.value = true
   if (riseTimer) clearTimeout(riseTimer)
@@ -308,6 +303,12 @@ const getSortArticles = async (): Promise<void> => {
       type: "error"
     })
   }
+}
+
+// 下箭头：全屏沉浸态 → 切临时横幅视图；其余 → 滚到内容区
+const onArrowDown = (): void => {
+  if (ui.effectiveWallpaperMode === 'fullscreen') ui.setFullscreenAsBanner(true)
+  else navigation('.page-container-wrap')
 }
 
 const navigation = (selector: string): void => {

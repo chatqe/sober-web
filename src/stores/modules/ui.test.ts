@@ -170,3 +170,50 @@ describe('theme#ui 契约扩展（壁纸/樱花）', () => {
     expect(got.sakuraEnabled).toBe(false)
   })
 })
+
+describe('全屏壁纸临时视图 - effectiveWallpaperMode（会话级，不持久化）', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  it('默认 effective 等于持久化模式，临时标记初值 false', () => {
+    const ui = useUiStore()
+    ui.setWallpaperMode('fullscreen')
+    expect(ui.fullscreenAsBanner).toBe(false)
+    expect(ui.effectiveWallpaperMode).toBe('fullscreen')
+  })
+
+  it('临时标记仅在 fullscreen 下生效：effective=banner，设置值不变', () => {
+    const ui = useUiStore()
+    ui.setWallpaperMode('fullscreen')
+    ui.setFullscreenAsBanner(true)
+    expect(ui.effectiveWallpaperMode).toBe('banner')
+    expect(ui.wallpaperMode).toBe('fullscreen')
+  })
+
+  it('非 fullscreen 模式下临时标记无效化：effective 仍为设置值', () => {
+    const ui = useUiStore()
+    ui.setFullscreenAsBanner(true)
+    ui.setWallpaperMode('solid')
+    expect(ui.effectiveWallpaperMode).toBe('solid')
+  })
+
+  it('setWallpaperMode 切换设置时重置临时视图', () => {
+    const ui = useUiStore()
+    ui.setWallpaperMode('fullscreen')
+    ui.setFullscreenAsBanner(true)
+    ui.setWallpaperMode('overlay')
+    expect(ui.fullscreenAsBanner).toBe(false)
+    expect(ui.effectiveWallpaperMode).toBe('overlay')
+  })
+
+  it('DOM 写出口跟随 effective：临时视图时 data-wallpaper-mode=banner', () => {
+    const ui = useUiStore()
+    ui.setWallpaperMode('fullscreen')
+    expect(document.documentElement.dataset.wallpaperMode).toBe('fullscreen')
+    ui.setFullscreenAsBanner(true)
+    expect(document.documentElement.dataset.wallpaperMode).toBe('banner')
+    ui.setFullscreenAsBanner(false)
+    expect(document.documentElement.dataset.wallpaperMode).toBe('fullscreen')
+  })
+})

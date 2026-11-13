@@ -15,8 +15,8 @@
       </div>
     </div>
 
-    <!-- fullscreen 沉浸式壁纸：隐藏页脚与内容容器，仅壁纸+标题（用户重定义语义） -->
-    <MyFooter v-if="uiStore.wallpaperMode !== 'fullscreen'" v-bind="footerCfg" />
+    <!-- fullscreen 沉浸式壁纸：隐藏页脚与内容容器，仅壁纸+标题（用户重定义语义）；临时横幅视图下恢复 -->
+    <MyFooter v-if="uiStore.effectiveWallpaperMode !== 'fullscreen'" v-bind="footerCfg" />
 
     <!-- 浮动工具按钮 -->
     <FloatingTools :show="toolButton" @click="toTop" />
@@ -176,11 +176,18 @@ onMounted(async () => {
   uiStore.setMobile(window.innerWidth < 1100)
   scrollStore.init()
   window.addEventListener('resize', handleResize)
+  // 全屏壁纸首页下滑/上滑手势（passive，不阻正常滚动）
+  window.addEventListener('wheel', onGestureWheel, { passive: true })
+  window.addEventListener('touchstart', onTouchStart, { passive: true })
+  window.addEventListener('touchend', onTouchEnd, { passive: true })
   if (uiStore.mouseAnimation) applyMouseAnimation(true)
 })
 
 onUnmounted(() => {
   window.removeEventListener('resize', handleResize)
+  window.removeEventListener('wheel', onGestureWheel)
+  window.removeEventListener('touchstart', onTouchStart)
+  window.removeEventListener('touchend', onTouchEnd)
   scrollStore.destroy()
   mouseEffectDestroy?.()
   mouseEffectDestroy = null
@@ -198,10 +205,60 @@ watch(() => uiStore.mouseAnimation, (val) => {
   applyMouseAnimation(val)
 })
 
-// 壁纸模式切换时重判站点背景图是否参与渲染
-watch(() => uiStore.wallpaperMode, () => {
+// 壁纸模式（含全屏首页临时横幅视图）切换时重判站点背景图是否参与渲染
+watch(() => uiStore.effectiveWallpaperMode, () => {
   getBgImg()
 })
+
+// ========== 全屏壁纸首页手势：下滑→动画过渡到横幅临时视图；横幅视图滚到顶部再上滑→回沉浸态 ==========
+// 会话级视图切换（ui.setFullscreenAsBanner），不改持久化设置；刷新后回到全屏
+const GESTURE_WHEEL = 100   // 滚轮累计阈值（px）
+const GESTURE_SWIPE = 60    // 触摸滑动阈值（px）
+const GESTURE_LOCK_MS = 950 // 覆盖过渡动画期，防反复横跳
+let gestureAccum = 0
+let gestureLockUntil = 0
+let touchStartY = 0
+
+// 仅前台首页且设置为全屏壁纸时生效
+function gestureContext(): { immersive: boolean; tempBanner: boolean } {
+  const home = route.path === '/'
+  const on = home && uiStore.wallpaperMode === 'fullscreen'
+  return { immersive: on && !uiStore.fullscreenAsBanner, tempBanner: on && uiStore.fullscreenAsBanner }
+}
+
+function gestureSwitch(toBanner: boolean): void {
+  uiStore.setFullscreenAsBanner(toBanner)
+  gestureAccum = 0
+  gestureLockUntil = Date.now() + GESTURE_LOCK_MS
+}
+
+const onGestureWheel = (e: WheelEvent): void => {
+  const { immersive, tempBanner } = gestureContext()
+  if (!immersive && !tempBanner) return
+  if (Date.now() < gestureLockUntil) return
+  if (immersive && e.deltaY > 0) {
+    gestureAccum += e.deltaY
+    if (gestureAccum >= GESTURE_WHEEL) gestureSwitch(true)
+  } else if (tempBanner && e.deltaY < 0 && window.scrollY <= 0) {
+    gestureAccum += e.deltaY
+    if (gestureAccum <= -GESTURE_WHEEL) gestureSwitch(false)
+  } else {
+    gestureAccum = 0
+  }
+}
+
+const onTouchStart = (e: TouchEvent): void => {
+  touchStartY = e.touches[0]?.clientY ?? 0
+}
+
+const onTouchEnd = (e: TouchEvent): void => {
+  const { immersive, tempBanner } = gestureContext()
+  if ((!immersive && !tempBanner) || Date.now() < gestureLockUntil) return
+  const endY = e.changedTouches[0]?.clientY ?? touchStartY
+  const dy = touchStartY - endY // 正=上滑（内容下移）
+  if (immersive && dy > GESTURE_SWIPE) gestureSwitch(true)
+  else if (tempBanner && dy < -GESTURE_SWIPE && window.scrollY <= 0) gestureSwitch(false)
+}
 
 // 鼠标点击特效（从 live2d.js 的 mouseAnimation 迁移而来）销毁句柄：
 // 开启时挂载 document 点击监听，关闭时移除监听并回收，避免重复叠加
@@ -221,7 +278,7 @@ async function applyMouseAnimation(on: boolean): Promise<void> {
 
 function getBgImg(): void {
   // 全屏/覆盖透明壁纸接管整页背景，站点配置图停写避免叠图
-  if (uiStore.wallpaperMode === 'fullscreen' || uiStore.wallpaperMode === 'overlay') {
+  if (uiStore.effectiveWallpaperMode === 'fullscreen' || uiStore.effectiveWallpaperMode === 'overlay') {
     currBgImg.value = ''
     return
   }

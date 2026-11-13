@@ -194,12 +194,26 @@ export const useUiStore = defineStore('ui', () => {
   const wallpaperSettings = ref<WallpaperSettings>({ ...DEFAULT_WALLPAPER_SETTINGS })
   const sakuraEnabled = ref(false)
 
+  /** 全屏壁纸首页的会话级临时视图标记（不进 persist 契约）：
+   * 下滑手势置 true 后按横幅视图渲染（设置仍为 fullscreen），回顶部上滑/点设置即复位 */
+  const fullscreenAsBanner = ref(false)
+
+  /** 渲染层唯一取模入口：临时视图时 fullscreen 解析为 banner，其余模式原样 */
+  const effectiveWallpaperMode = computed<WallpaperMode>(() =>
+    wallpaperMode.value === 'fullscreen' && fullscreenAsBanner.value ? 'banner' : wallpaperMode.value)
+
+  function setFullscreenAsBanner(v: boolean): void {
+    fullscreenAsBanner.value = v
+  }
+
   function applyWallpaper(mode: WallpaperMode): void {
     document.documentElement.dataset.wallpaperMode = mode
   }
 
   function setWallpaperMode(mode: WallpaperMode): void {
     if (!WALLPAPER_MODES.includes(mode)) return
+    // 显式改设置即退出临时横幅视图，避免设置与视图两套态打架
+    fullscreenAsBanner.value = false
     wallpaperMode.value = mode
   }
 
@@ -212,7 +226,7 @@ export const useUiStore = defineStore('ui', () => {
     sakuraEnabled.value = v
   }
 
-  watch(wallpaperMode, (v) => { applyWallpaper(v) }, { immediate: true, flush: 'sync' })
+  watch(effectiveWallpaperMode, (v) => { applyWallpaper(v) }, { immediate: true, flush: 'sync' })
 
   // 移动端抽屉开关
   const toolbarDrawer = ref(false)
@@ -269,6 +283,9 @@ export const useUiStore = defineStore('ui', () => {
     frontHue,
     setFrontHue,
     wallpaperMode,
+    effectiveWallpaperMode,
+    fullscreenAsBanner,
+    setFullscreenAsBanner,
     wallpaperSettings,
     sakuraEnabled,
     setWallpaperMode,

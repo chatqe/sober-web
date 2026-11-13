@@ -20,7 +20,7 @@ import { useUiStore } from '@/stores/modules/ui'
 import { DESKTOP_WALLPAPERS, MOBILE_WALLPAPERS } from './wallpapers'
 
 const ui = useUiStore()
-const mode = computed(() => ui.wallpaperMode)
+const mode = computed(() => ui.effectiveWallpaperMode)
 const bg = (src: string) => ({ backgroundImage: src ? `url(${src})` : 'none' })
 
 // 断点与 uiStore.setMobile(window.innerWidth < 1100) 同口径
