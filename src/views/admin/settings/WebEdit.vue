@@ -76,6 +76,15 @@
                     :maxNumber="1"
                   />
                 </el-form-item>
+                <el-form-item label="前台背景来源" class="form-col">
+                  <!-- 单层背景架构：仅纯色（solid）壁纸模式下生效；壁纸模式优先于后台来源 -->
+                  <el-radio-group v-model="webInfo.backgroundSource" @change="saveBackgroundSource">
+                    <el-radio value="builtin">内置壁纸集（默认）</el-radio>
+                    <el-radio value="randomCover">图床随机封面</el-radio>
+                    <el-radio value="single">站点单图</el-radio>
+                    <el-radio value="gradient">高级灰渐变</el-radio>
+                  </el-radio-group>
+                </el-form-item>
                 <el-form-item label="站点头像" prop="avatar" class="form-col">
                   <div class="media-input">
                     <el-input v-model="webInfo.avatar" placeholder="请输入头像URL" />
@@ -349,6 +358,7 @@ const webInfo = reactive({
   webTitle: '',
   footer: '',
   backgroundImage: '',
+  backgroundSource: 'builtin',
   avatar: '',
   waifuJson: '',
   status: false,
@@ -380,6 +390,10 @@ onMounted(() => {
 
 const addBackgroundImage = (res) => {
   webInfo.backgroundImage = res;
+};
+// 背景来源单选即存（与网站状态开关同模式），避免漏点提交按钮导致观感不生效
+const saveBackgroundSource = () => {
+  updateWebInfo({ id: webInfo.id, backgroundSource: webInfo.backgroundSource });
 };
 const addAvatar = (res) => {
   webInfo.avatar = res;
@@ -428,6 +442,7 @@ const getWebInfo = async () => {
     webInfo.webTitle = res.webTitle;
     webInfo.footer = res.footer;
     webInfo.backgroundImage = res.backgroundImage;
+    webInfo.backgroundSource = res.backgroundSource || 'builtin';
     webInfo.avatar = res.avatar;
     webInfo.waifuJson = res.waifuJson;
     webInfo.status = res.status;
