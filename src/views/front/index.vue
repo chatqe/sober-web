@@ -10,25 +10,14 @@
 
       <!-- 内容页面 -->
       <template #body>
-        <!-- 首页图片 -->
-        <el-image
-            style="animation: header-effect 2s"
-            class="background-image-index"
-            v-once
-            lazy
-            :src="backgroundImage"
-            fit="cover"
-        ><template #error>
-            <div class="image-slot background-image-index-error"></div>
-          </template>
-        </el-image>
+        <!-- 背景由布局层唯一 BackgroundLayer 渲染（单层背景规格），首页不再自绘任何背景图/渐变层 -->
 
-        <!-- 导航区底部渐变蒙版：叠加在背景图之上，保证全宽态白字可读；
+        <!-- 导航区底部渐变蒙版：叠加在背景层之上，保证全宽态白字可读；
              滚动进入胶囊态后随 not-top 淡出，避免残留 -->
         <div class="banner-nav-overlay" :class="{ 'nav-overlay-hide': notTop }"></div>
 
-        <!-- 首页文字 -->
-        <div class="signature-wall myCenter my-animation-hideToShow">
+        <!-- 首页文字：壁纸模式下受「首页壁纸标题」开关控制，solid 模式恒显示（现状） -->
+        <div v-show="ui.effectiveWallpaperMode === 'solid' || ui.wallpaperSettings.title" class="signature-wall myCenter my-animation-hideToShow">
           <h1 class="playful">
             <span v-for="(char, index) in webTitle" :key="index"> {{ char }} </span>
           </h1>
@@ -41,13 +30,21 @@
               </template>
             </Printer>
           </div>
-          <div id="bannerWave1"></div>
-          <div id="bannerWave2"></div>
-          <i class="el-icon-arrow-down" @click="navigation('.page-container-wrap')"></i>
+          <!-- 波浪/渐变带：首页专属装饰，文档流定位贴着图与内容区接缝，随页面上滑同步移动
+               （规格 §4.3：非 fixed 视口、非首页不渲染）；solid 恒绘（现状），
+               banner 壁纸视图受 waves/gradient 开关：waves 优先，关波浪开渐变则绘渐变带 -->
+          <template v-if="showHomeWaves">
+            <div id="bannerWave1"></div>
+            <div id="bannerWave2"></div>
+          </template>
+          <div v-else-if="showHomeGradientBand" class="banner-gradient-band"></div>
+          <!-- 全屏沉浸态：下箭头点击切到横幅临时视图；其余正常滚到内容区 -->
+          <i class="el-icon-arrow-down" @click="onArrowDown"></i>
         </div>
 
-        <!-- 首页内容 -->
-        <div class="page-container-wrap">
+        <!-- 首页内容：fullscreen 沉浸式壁纸不渲染侧栏与内容容器（用户重定义语义）；
+             切换到横幅模式时内容从下浮起 -->
+        <div v-if="ui.effectiveWallpaperMode !== 'fullscreen'" class="page-container-wrap" :class="{ 'wp-content-rise': riseClass }">
           <div class="page-container">
             <div class="aside-content" v-if="showAside">
               <TagCloud @select-sort="(sort: any) => selectSort(sort)" @select-article="selectArticle"/>
@@ -134,9 +131,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, inject, nextTick, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, inject, nextTick, onMounted, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import {useScrollStore, useSortInfoStore, useUserStore, useWebInfoStore} from '@/stores'
+import { useUiStore } from '@/stores/modules/ui'
 import router from '@/router'
 import {ElMessage} from 'element-plus'
 import {articleApi} from '@/api/index.js'
@@ -147,6 +145,9 @@ import type { CommonUtils, AppConstants, SortItem, Article, Pagination, GuShi, A
 // 获取注入的全局属性
 const $common = inject<CommonUtils>('$common')!
 const $constant = inject<AppConstants>('$constant')!
+
+/* 壁纸模式/开关：背景由布局层唯一 BackgroundLayer 渲染，首页只保留文字/波浪/蒙版等内容性装饰 */
+const ui = useUiStore()
 
 // DOM 引用
 const announcementRef = ref<HTMLElement | null>(null)
@@ -187,14 +188,30 @@ const guShi: Ref<GuShi> = ref({
 const articles: Ref<Article[]> = ref([])
 const sortArticles: Ref<Record<number, Article[]>> = ref({})
 
-// 计算属性
-const backgroundImage = computed(() => {
-  const bgImage = webInfoStore.webInfo?.backgroundImage
-  return !$common.isEmpty(bgImage) ? bgImage : $constant.index_image
+// 切换到横幅视图（含全屏首页下滑手势触发的临时视图）时内容区从下浮起入场
+const riseClass = ref(false)
+let riseTimer: ReturnType<typeof setTimeout> | null = null
+watch(() => ui.effectiveWallpaperMode, (m) => {
+  if (m !== 'banner') return
+  riseClass.value = true
+  if (riseTimer) clearTimeout(riseTimer)
+  riseTimer = setTimeout(() => { riseClass.value = false }, 900)
 })
 
 // 导航区渐变蒙版：仅全宽态（未滚动出顶部）显示，与 NavBar 的 not-top 同步淡出
 const notTop = computed(() => scrollStore.scrollY > 20)
+
+// 首页专属波浪/渐变带（单层背景规格 §4.3）：/love 等路由复用本组件，必须按路径拦截——
+// 仅首页渲染，否则波浪泄漏到子页面（T2 浏览器验收实证）；solid 恒有波浪（现状）；
+// banner 视图（含临时横幅）waves 开关优先，无波浪且有 gradient 开关时绘渐变带
+const isHomeRoute = computed(() => router.currentRoute.value.path === '/')
+const showHomeWaves = computed(() =>
+  isHomeRoute.value &&
+  (ui.effectiveWallpaperMode === 'solid' ||
+  (ui.effectiveWallpaperMode === 'banner' && ui.wallpaperSettings.waves)))
+const showHomeGradientBand = computed(() =>
+  isHomeRoute.value &&
+  ui.effectiveWallpaperMode === 'banner' && !ui.wallpaperSettings.waves && ui.wallpaperSettings.gradient)
 
 const webTitle = computed(() => webInfoStore.webInfo?.webTitle || '')
 const notices = computed(() => webInfoStore.webInfo?.notices || [])
@@ -290,6 +307,12 @@ const getSortArticles = async (): Promise<void> => {
   }
 }
 
+// 下箭头：全屏沉浸态 → 切临时横幅视图；其余 → 滚到内容区
+const onArrowDown = (): void => {
+  if (ui.effectiveWallpaperMode === 'fullscreen') ui.setFullscreenAsBanner(true)
+  else navigation('.page-container-wrap')
+}
+
 const navigation = (selector: string): void => {
   const element = document.querySelector(selector)
   if (element) {
@@ -322,14 +345,31 @@ onMounted(() => {
 <style scoped>
 
 
-.background-image-index {
-  width: 100vw;
-  /* 覆盖布局预留的 60px 导航区，避免顶部漏出未遮罩的兜底背景 */
-  height: calc(45vh + 60px);
-  position: fixed;
-  top: 0;
+/* 横幅视图渐变带：贴首屏底部（图与内容区接缝），文档流随页滚动 */
+.banner-gradient-band {
+  position: absolute;
   left: 0;
-  z-index: -1;
+  right: 0;
+  bottom: 0;
+  height: 12vh;
+  background: linear-gradient(to bottom, transparent, var(--background));
+  pointer-events: none;
+}
+
+/* 切换到横幅模式时内容区从下浮起 */
+.wp-content-rise {
+  animation: wp-rise-in 0.8s ease-out;
+}
+
+@keyframes wp-rise-in {
+  from {
+    transform: translateY(8vh);
+    opacity: 0.3;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
 }
 
 .background-image-index::before {
@@ -636,6 +676,13 @@ onMounted(() => {
 
   h1 {
     font-size: 35px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .background-gradient-index,
+  .wp-content-rise {
+    animation: none;
   }
 }
 

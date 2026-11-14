@@ -1,4 +1,8 @@
 :root {
+    /* 调色盘色相角（0-360）：默认 253.5 实测与 #268DF7 像素级一致（浏览器反算验证，
+       250/255 均会偏色 ±40，故 hue 须保留小数），由 ui store applyHue 与 index.html 防FOUC脚本写入，其他代码不得直改 */
+    --hue: 253.5;
+
     /* 背景 */
     --background: white;
     --gradualBackground: linear-gradient(to right bottom, #ee7752, #e73c7e, #23a6d5, #23d5ab);
@@ -132,8 +136,8 @@
 
     /************ 新增样式 *************/
     --accent-pink: #f04494; /* 输入框底部粉色 */
-    --primary-blue: rgb(38, 141, 247);
-    --primary-gradient: linear-gradient(135deg, rgb(89, 195, 251) 10%, var(--primary-blue) 100%);
+    --primary-blue: oklch(0.6417 0.1821 var(--hue));
+    --primary-gradient: linear-gradient(135deg, oklch(0.7775 0.1258 calc(var(--hue) - 18.75)) 10%, var(--primary-blue) 100%);
     --secondary-gradient: linear-gradient(135deg, rgb(96, 228, 100) 10%, rgb(92, 184, 91) 100%);
     --text-primary: #4e5358;
     --text-secondary: #777;
@@ -299,4 +303,15 @@ html.dark .admin-container .el-table {
 .admin-container .el-table .el-table__row--striped .el-table__cell,
 html.dark .admin-container .el-table .el-table__row--striped .el-table__cell {
     background-color: var(--admin-subtle);
+}
+
+/* ============================================================
+   oklch 兜底：不支持 oklch 的旧浏览器回退原硬编码值
+   （调色盘功能降级为固定品牌色，观感与改造前一致）
+   ============================================================ */
+@supports not (color: oklch(0 0 0)) {
+    :root {
+        --primary-blue: rgb(38, 141, 247);
+        --primary-gradient: linear-gradient(135deg, rgb(89, 195, 251) 10%, rgb(38, 141, 247) 100%);
+    }
 }

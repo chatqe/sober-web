@@ -3,7 +3,6 @@
     <div
       @mouseenter="hoverEnter = true"
       @mouseleave="hoverEnter = false"
-      :style="topBgStyle"
       :class="[
         { 'not-top': notTop },
         { 'is-reading': props.surface === 'reading' },
@@ -191,7 +190,6 @@
 
 <script setup lang="ts">
 import { computed, inject, ref } from 'vue'
-import type { Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -241,16 +239,8 @@ const hideThreshold = computed(() => Math.max(350, scrollStore.innerHeight * 0.3
 // 胶囊态：滚动超过 20px
 const notTop = computed(() => props.notTop)
 
-// 首页缺少背景图数据时的顶部兜底：随机灰色渐变由布局层统一选取并 provide，
-// 与整页兜底背景共用同一组色，避免两处各自随机导致颜色不一致
-const greyGradient = inject<Ref<string>>('greyGradient')!
-const isHome = computed(() => route.path === '/')
-// 后端返回首页背景图后保持顶部透明；仅无背景图数据时显示渐变兜底，胶囊态保持原样
-const topBgStyle = computed(() =>
-  props.surface === 'scenic' && isHome.value && !notTop.value && $common.isEmpty(webInfoStore.webInfo?.backgroundImage)
-    ? { backgroundImage: greyGradient.value }
-    : {},
-)
+// 顶部背景兜底已移除：单层背景架构下导航直接透出布局层 BackgroundLayer（图/渐变由其唯一解析），
+// 首页白字可读性由 front/index.vue 的 banner-nav-overlay 蒙版保证
 
 // 是否显示：移动端始终显示；dropdown 展开时不隐藏；
 // 超过阈值后仅在向上滚动（或阈值以内）时显示，向下滚动上滑隐藏

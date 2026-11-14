@@ -8,9 +8,89 @@ export type ThemeMode = 'light' | 'dark' | 'auto'
 
 /**
  * 持久化 key 与存储格式是和 index.html 防 FOUC 内联脚本的共享契约：
- * 存的是 { front, admin } 裸对象 JSON，两侧若改必须同步改。
+ * 存的是 { front, admin, hue, wallpaper, sakura } 裸对象 JSON，两侧若改必须同步改。
  */
 const THEME_STORAGE_KEY = 'theme#ui'
+
+/** 默认色相：浏览器实测 #268DF7=oklch(0.6417 0.1821 253.5) 像素级一致；整数 hue 会偏色 ±40，故保留小数 */
+export const DEFAULT_FRONT_HUE = 253.5
+
+/** 色相量化：钳位 0-360 并按 0.5 步进（不取整） */
+function normalizeHue(hue: number): number {
+  return Math.min(360, Math.max(0, Math.round(hue * 2) / 2))
+}
+
+/** 壁纸模式：横幅/全屏/覆盖透明(磨砂)/纯色（solid=不渲染壁纸层，即现网现状） */
+export type WallpaperMode = 'banner' | 'fullscreen' | 'overlay' | 'solid'
+export const DEFAULT_WALLPAPER_MODE: WallpaperMode = 'solid'
+const WALLPAPER_MODES: readonly WallpaperMode[] = ['banner', 'fullscreen', 'overlay', 'solid']
+
+export interface WallpaperSettings {
+  title: boolean      // 首页壁纸标题
+  carousel: boolean   // 壁纸轮播
+  waves: boolean      // 水波纹动画
+  gradient: boolean   // 渐变过渡带
+}
+export const DEFAULT_WALLPAPER_SETTINGS: WallpaperSettings = { title: true, carousel: false, waves: true, gradient: true }
+
+function normalizeWallpaperMode(raw: unknown): WallpaperMode {
+  return WALLPAPER_MODES.includes(raw as WallpaperMode) ? (raw as WallpaperMode) : DEFAULT_WALLPAPER_MODE
+}
+
+/** 逐键容错：非 boolean 的脏值回退默认（wallpaper 子对象扁平：{mode,title,carousel,waves,gradient}） */
+function normalizeWallpaperSettings(raw: unknown): WallpaperSettings {
+  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  return {
+    title: typeof o.title === 'boolean' ? o.title : DEFAULT_WALLPAPER_SETTINGS.title,
+    carousel: typeof o.carousel === 'boolean' ? o.carousel : DEFAULT_WALLPAPER_SETTINGS.carousel,
+    waves: typeof o.waves === 'boolean' ? o.waves : DEFAULT_WALLPAPER_SETTINGS.waves,
+    gradient: typeof o.gradient === 'boolean' ? o.gradient : DEFAULT_WALLPAPER_SETTINGS.gradient,
+  }
+}
+
+/** theme#ui 存储层完整状态（序列化对的输入/输出契约） */
+export interface ThemePersistedState {
+  themeModes: Record<ThemeScope, ThemeMode>
+  frontHue: number
+  wallpaperMode: WallpaperMode
+  wallpaperSettings: WallpaperSettings
+  sakuraEnabled: boolean
+}
+
+/** theme#ui 序列化/反序列化是与 index.html 防 FOUC 脚本的共享契约，导出供单测 */
+export function serializeThemeState(state: ThemePersistedState): string {
+  return JSON.stringify({
+    front: state.themeModes.front,
+    admin: state.themeModes.admin,
+    hue: state.frontHue,
+    wallpaper: { mode: state.wallpaperMode, ...state.wallpaperSettings },
+    sakura: state.sakuraEnabled,
+  })
+}
+
+export function deserializeThemeState(raw: string): ThemePersistedState {
+  const fallback: ThemePersistedState = {
+    themeModes: { front: 'auto', admin: 'auto' },
+    frontHue: DEFAULT_FRONT_HUE,
+    wallpaperMode: DEFAULT_WALLPAPER_MODE,
+    wallpaperSettings: { ...DEFAULT_WALLPAPER_SETTINGS },
+    sakuraEnabled: false,
+  }
+  try {
+    const v = JSON.parse(raw) as { hue?: unknown; wallpaper?: unknown; sakura?: unknown } & Partial<Record<ThemeScope, ThemeMode>>
+    const hue = typeof v.hue === 'number' && Number.isFinite(v.hue) ? normalizeHue(v.hue) : DEFAULT_FRONT_HUE
+    const wp = (v.wallpaper && typeof v.wallpaper === 'object' ? v.wallpaper : {}) as { mode?: unknown }
+    return {
+      themeModes: { front: v.front ?? 'auto', admin: v.admin ?? 'auto' },
+      frontHue: hue,
+      wallpaperMode: normalizeWallpaperMode(wp.mode),
+      wallpaperSettings: normalizeWallpaperSettings(v.wallpaper),
+      sakuraEnabled: typeof v.sakura === 'boolean' ? v.sakura : false,
+    }
+  } catch {
+    return fallback
+  }
+}
 
 export const useUiStore = defineStore('ui', () => {
   // 鼠标点击动画开关
@@ -94,6 +174,60 @@ export const useUiStore = defineStore('ui', () => {
     themeModes.value[scope] = order[(order.indexOf(cur) + 1) % order.length]
   }
 
+  // ========== 主题调色盘（仅前台域；--hue 唯一 DOM 写出口，规则同 applyTheme） ==========
+  const frontHue = ref<number>(DEFAULT_FRONT_HUE)
+
+  function applyHue(hue: number): void {
+    document.documentElement.style.setProperty('--hue', String(hue))
+  }
+
+  /** 用户/面板写入色相：按 0.5 量化并钳位 0-360 */
+  function setFrontHue(hue: number): void {
+    frontHue.value = normalizeHue(hue)
+  }
+
+  // flush:sync 保证 DOM 写入与状态同帧（也令单测无需 nextTick）
+  watch(frontHue, (v) => { applyHue(v) }, { immediate: true, flush: 'sync' })
+
+  // ========== 壁纸与特效（仅前台域；data-wallpaper-mode 唯一 DOM 写出口，规则同 applyHue） ==========
+  const wallpaperMode = ref<WallpaperMode>(DEFAULT_WALLPAPER_MODE)
+  const wallpaperSettings = ref<WallpaperSettings>({ ...DEFAULT_WALLPAPER_SETTINGS })
+  const sakuraEnabled = ref(false)
+
+  /** 全屏壁纸首页的会话级临时视图标记（不进 persist 契约）：
+   * 下滑手势置 true 后按横幅视图渲染（设置仍为 fullscreen），回顶部上滑/点设置即复位 */
+  const fullscreenAsBanner = ref(false)
+
+  /** 渲染层唯一取模入口：临时视图时 fullscreen 解析为 banner，其余模式原样 */
+  const effectiveWallpaperMode = computed<WallpaperMode>(() =>
+    wallpaperMode.value === 'fullscreen' && fullscreenAsBanner.value ? 'banner' : wallpaperMode.value)
+
+  function setFullscreenAsBanner(v: boolean): void {
+    fullscreenAsBanner.value = v
+  }
+
+  function applyWallpaper(mode: WallpaperMode): void {
+    document.documentElement.dataset.wallpaperMode = mode
+  }
+
+  function setWallpaperMode(mode: WallpaperMode): void {
+    if (!WALLPAPER_MODES.includes(mode)) return
+    // 显式改设置即退出临时横幅视图，避免设置与视图两套态打架
+    fullscreenAsBanner.value = false
+    wallpaperMode.value = mode
+  }
+
+  /** 新对象整体替换 settings：深层开关变更对 persist 与模板同时可见 */
+  function setWallpaperSetting(key: keyof WallpaperSettings, value: boolean): void {
+    wallpaperSettings.value = { ...wallpaperSettings.value, [key]: value }
+  }
+
+  function setSakuraEnabled(v: boolean): void {
+    sakuraEnabled.value = v
+  }
+
+  watch(effectiveWallpaperMode, (v) => { applyWallpaper(v) }, { immediate: true, flush: 'sync' })
+
   // 移动端抽屉开关
   const toolbarDrawer = ref(false)
 
@@ -146,6 +280,17 @@ export const useUiStore = defineStore('ui', () => {
     mouseAnimation,
     toggleMouseAnimation,
     themeModes,
+    frontHue,
+    setFrontHue,
+    wallpaperMode,
+    effectiveWallpaperMode,
+    fullscreenAsBanner,
+    setFullscreenAsBanner,
+    wallpaperSettings,
+    sakuraEnabled,
+    setWallpaperMode,
+    setWallpaperSetting,
+    setSakuraEnabled,
     isDark,
     isDarkFor,
     changeColor,
@@ -166,20 +311,12 @@ export const useUiStore = defineStore('ui', () => {
     contentProgressKey,
     refreshContent,
   } }, {
-    // 只持久化两域用户意图；存储格式契约见 THEME_STORAGE_KEY 注释
+    // 只持久化两域用户意图、色相与壁纸/樱花；存储格式契约见 THEME_STORAGE_KEY 注释
     persist: {
       key: THEME_STORAGE_KEY,
       serializer: {
-        serialize: (state) => JSON.stringify({front: state.themeModes.front, admin: state.themeModes.admin}),
-        // 容错：脏数据/缺失字段时回退默认意图，不抛错阻断 hydrate
-        deserialize: (raw) => {
-          try {
-            const v = JSON.parse(raw) as Partial<Record<ThemeScope, ThemeMode>>
-            return {themeModes: {front: v.front ?? 'auto', admin: v.admin ?? 'auto'}}
-          } catch {
-            return {themeModes: {front: 'auto', admin: 'auto'}}
-          }
-        },
+        serialize: serializeThemeState,
+        deserialize: deserializeThemeState,
       },
     },
   })

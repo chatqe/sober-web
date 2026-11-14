@@ -31,49 +31,68 @@
       </svg>
     </div>
 
-    <!-- 首页 -->
-    <div class="goHome">
-      <IconEpHomeFilled class="tools-icon" />
-    </div>
-
-    <el-popover placement="left" :close-delay="500" trigger="hover">
+    <el-popover placement="left" :close-delay="500" trigger="hover" :width="280" @hide="settingTab = 'appearance'">
       <template #reference>
         <div>
           <IconEpTools class="iconRotate tools-icon" />
         </div>
       </template>
-      <div class="my-setting">
-        <div>
-          <!-- 三态循环 light→dark→auto：图标按实际生效值呈现（深显太阳、浅显月亮），标题提示当前意图 -->
-          <el-icon
-            :class="{ 'iconRotate': true, 'is-auto': uiStore.themeModes.front === 'auto' }"
-            :title="`主题：${{ light: '浅色', dark: '深色', auto: '跟随系统' }[uiStore.themeModes.front]}（点击切换）`"
-            @click="uiStore.cycleThemeMode()"
-          >
-            <Sunny v-if="uiStore.isDarkFor('front')" />
-            <Moon v-else />
-          </el-icon>
-        </div>
-        <div>
-          <el-icon
-            :class="{ 'is-active': uiStore.mouseAnimation }"
-            :title="uiStore.mouseAnimation ? '点击特效已开启' : '点击特效未开启'"
-            :aria-pressed="uiStore.mouseAnimation"
-            @click="uiStore.toggleMouseAnimation()"
-          >
-            <MagicStick />
-          </el-icon>
-        </div>
+      <div class="setting-tabs" role="tablist" aria-label="外观设置">
+        <button
+          v-for="t in TABS"
+          :key="t.value"
+          type="button"
+          role="tab"
+          class="setting-tab"
+          :class="{ 'is-active': settingTab === t.value }"
+          :aria-selected="settingTab === t.value"
+          @click="settingTab = t.value"
+        >
+          <el-icon><component :is="t.icon" /></el-icon>
+          <span>{{ t.label }}</span>
+        </button>
       </div>
+      <!-- 外观 Tab：主题/点击特效图标行 + 色相滑块 -->
+      <div v-show="settingTab === 'appearance'">
+        <div class="my-setting">
+          <div>
+            <!-- 三态循环 light→dark→auto：图标按实际生效值呈现（深显太阳、浅显月亮），标题提示当前意图 -->
+            <el-icon
+              :class="{ 'iconRotate': true, 'is-auto': uiStore.themeModes.front === 'auto' }"
+              :title="`主题：${{ light: '浅色', dark: '深色', auto: '跟随系统' }[uiStore.themeModes.front]}（点击切换）`"
+              @click="uiStore.cycleThemeMode()"
+            >
+              <Sunny v-if="uiStore.isDarkFor('front')" />
+              <Moon v-else />
+            </el-icon>
+          </div>
+          <div>
+            <el-icon
+              :class="{ 'is-active': uiStore.mouseAnimation }"
+              :title="uiStore.mouseAnimation ? '点击特效已开启' : '点击特效未开启'"
+              :aria-pressed="uiStore.mouseAnimation"
+              @click="uiStore.toggleMouseAnimation()"
+            >
+              <MagicStick />
+            </el-icon>
+          </div>
+        </div>
+        <HuePalettePanel class="hue-panel" />
+      </div>
+      <WallpaperPanel v-if="settingTab === 'wallpaper'" />
+      <EffectPanel v-if="settingTab === 'effects'" />
     </el-popover>
   </div>
 </template>
 
 <script setup lang="ts">
-import { Sunny, Moon, MagicStick } from '@element-plus/icons-vue'
-import { computed } from 'vue'
+import { Sunny, Moon, MagicStick, Brush, Picture, Cherry } from '@element-plus/icons-vue'
+import { computed, ref } from 'vue'
 import { useUiStore } from '@/stores/modules/ui'
 import { useScrollStore } from '@/stores/modules/scroll'
+import HuePalettePanel from './HuePalettePanel.vue'
+import WallpaperPanel from './WallpaperPanel.vue'
+import EffectPanel from './EffectPanel.vue'
 
 defineProps<{
   show: boolean
@@ -85,6 +104,15 @@ defineEmits<{
 
 const uiStore = useUiStore()
 const scrollStore = useScrollStore()
+
+// 设置弹层 Tab：不持久化，弹层关闭复位「外观」（@hide）
+type SettingTab = 'appearance' | 'wallpaper' | 'effects'
+const settingTab = ref<SettingTab>('appearance')
+const TABS: { value: SettingTab; label: string; icon: unknown }[] = [
+  { value: 'appearance', label: '外观', icon: Brush },
+  { value: 'wallpaper', label: '壁纸', icon: Picture },
+  { value: 'effects', label: '特效', icon: Cherry },
+]
 
 // 滚动进度百分比（借鉴 ragnote 回到顶部控件的滚动进度展示）
 const percent = computed(() => `${Math.round(scrollStore.progress * 100)}%`)
@@ -190,12 +218,6 @@ const showArrow = computed(() => scrollStore.direction === 'up')
   }
 }
 
-.goHome {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
 .tools-icon {
   color: var(--fontColor);
   width: 26px;
@@ -207,7 +229,7 @@ const showArrow = computed(() => scrollStore.direction === 'up')
   flex-wrap: wrap;
   justify-content: space-around;
   cursor: pointer;
-  font-size: 33px;
+  font-size: 26px;
 }
 
 .my-setting div {
@@ -236,6 +258,46 @@ const showArrow = computed(() => scrollStore.direction === 'up')
 /* 主题意图为“跟随系统”：描边胶囊提示 auto 态，与手动锁定浅/深区分 */
 .my-setting i.is-auto {
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--themeBackground) 55%, transparent);
+}
+
+/* 调色盘面板：脱离图标字号上下文，独立排版 */
+.hue-panel {
+  flex-basis: 100%;
+  margin-top: 10px;
+  font-size: 16px;
+}
+
+/* 三 Tab 栏：底部指示线标记当前面板 */
+.setting-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--borderColor);
+}
+
+.setting-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--secondfont);
+  font-size: 14px;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+}
+
+.setting-tab.is-active {
+  color: var(--primary-blue);
+  border-bottom-color: var(--primary-blue);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setting-tab {
+    transition: none;
+  }
 }
 
 @media screen and (max-width: 400px) {

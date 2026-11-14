@@ -29,8 +29,7 @@
         </div>
       </div>
 
-      <div id="bannerWave1"></div>
-      <div id="bannerWave2"></div>
+      <!-- 波浪带已移除（单层背景规格 §6.5）：波浪是首页横幅专属衔接装饰，非首页页面不得出现条带/波浪接缝 -->
     </div>
 
     <!-- 内容 -->
@@ -814,25 +813,7 @@ onUnmounted(() => {
   height: 120px;
 }
 
-#bannerWave1 {
-  height: 84px;
-  background: var(--bannerWave1);
-  position: absolute;
-  width: 200%;
-  bottom: 0;
-  z-index: 10;
-  animation: gradientBG 120s linear infinite;
-}
-
-#bannerWave2 {
-  height: 100px;
-  background: var(--bannerWave2);
-  position: absolute;
-  width: 400%;
-  bottom: 0;
-  z-index: 5;
-  animation: gradientBG 120s linear infinite;
-}
+/* bannerWave1/2 已随模板删除：规格 §6.5 禁止非首页页面出现波浪接缝 */
 
 .love-content {
   max-width: 1200px;

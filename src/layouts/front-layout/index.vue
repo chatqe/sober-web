@@ -1,5 +1,9 @@
 <template>
   <div class="index-container">
+    <!-- 全站唯一背景层：来源由 resolveBackground 解析（单层背景规格） -->
+    <BackgroundLayer />
+    <!-- 樱花飘落特效：仅在开关打开时挂载，卸载即停 rAF -->
+    <SakuraEffect v-if="uiStore.sakuraEnabled" />
     <div class="front-page-surface"
          :data-surface="frontSurface"
          :class="{ 'is-nav-scrolled': navScrolled }">
@@ -11,7 +15,8 @@
       </div>
     </div>
 
-    <MyFooter v-bind="footerCfg" />
+    <!-- fullscreen 沉浸式壁纸：隐藏页脚与内容容器，仅壁纸+标题（用户重定义语义）；临时横幅视图下恢复 -->
+    <MyFooter v-if="uiStore.effectiveWallpaperMode !== 'fullscreen'" v-bind="footerCfg" />
 
     <!-- 浮动工具按钮 -->
     <FloatingTools :show="toolButton" @click="toTop" />
@@ -102,8 +107,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, nextTick, onMounted, onUnmounted, provide, ref, watch } from 'vue'
-import type { Ref } from 'vue'
+import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { RouteLocationNormalizedLoaded, RouteLocationRaw } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -116,6 +120,8 @@ import { resolveFrontSurface, routeMeta } from '@/router/metaCfg'
 import AuthModal from '@/components/business/auth/AuthModal.vue'
 import NavBar from './components/NavBar.vue'
 import FloatingTools from './components/FloatingTools.vue'
+import BackgroundLayer from './components/BackgroundLayer.vue'
+import SakuraEffect from './components/SakuraEffect.vue'
 import type { CommonUtils } from '@/types'
 
 const route: RouteLocationNormalizedLoaded = useRoute()
@@ -130,19 +136,6 @@ const sysConfigStore = useSysConfigStore()
 const sortInfoStore = useSortInfoStore()
 const scrollStore = useScrollStore()
 
-const currBgImg: Ref<string> = ref('')
-
-// 高级灰渐变随机选取：整页兜底背景与首页顶部渐变带共用同一组色（深浅主题通用）。
-// 选取点放在布局层，经 provide 下发给 NavBar，避免两处各自随机导致颜色不一致。
-const GREY_GRADIENT_COUNT = 10
-const pickGreyGradient = () => `var(--grey-gradient-${1 + Math.floor(Math.random() * GREY_GRADIENT_COUNT)})`
-const greyGradient = ref(pickGreyGradient())
-provide('greyGradient', greyGradient)
-// 每次路由变化重新随机一组（前台布局内切页即刷新）
-watch(() => route.path, () => {
-  greyGradient.value = pickGreyGradient()
-})
-
 const adminLogin = computed(() => authStore.webCanManage)
 const frontSurface = computed(() => resolveFrontSurface(route.matched))
 const navScrolled = computed(() => scrollStore.scrollY > 20)
@@ -154,8 +147,8 @@ const footerCfg = computed(() => {
   for (let i = route.matched.length - 1; i >= 0; i--) {
     const key = route.matched[i].name
     if (key && typeof key === 'string' && routeMeta[key]) {
-      const { mask, visible, cover } = routeMeta[key]
-      return { mask, visible, cover }
+      const { mask, visible } = routeMeta[key]
+      return { mask, visible }
     }
   }
   return undefined
@@ -163,17 +156,23 @@ const footerCfg = computed(() => {
 
 onMounted(async () => {
   await getWebInfo()
-  getBgImg()
   getSortInfo()
   getSysConfig()
   uiStore.setMobile(window.innerWidth < 1100)
   scrollStore.init()
   window.addEventListener('resize', handleResize)
+  // 全屏壁纸首页下滑/上滑手势（passive，不阻正常滚动）
+  window.addEventListener('wheel', onGestureWheel, { passive: true })
+  window.addEventListener('touchstart', onTouchStart, { passive: true })
+  window.addEventListener('touchend', onTouchEnd, { passive: true })
   if (uiStore.mouseAnimation) applyMouseAnimation(true)
 })
 
 onUnmounted(() => {
   window.removeEventListener('resize', handleResize)
+  window.removeEventListener('wheel', onGestureWheel)
+  window.removeEventListener('touchstart', onTouchStart)
+  window.removeEventListener('touchend', onTouchEnd)
   scrollStore.destroy()
   mouseEffectDestroy?.()
   mouseEffectDestroy = null
@@ -191,6 +190,56 @@ watch(() => uiStore.mouseAnimation, (val) => {
   applyMouseAnimation(val)
 })
 
+// ========== 全屏壁纸首页手势：下滑→动画过渡到横幅临时视图；横幅视图滚到顶部再上滑→回沉浸态 ==========
+// 会话级视图切换（ui.setFullscreenAsBanner），不改持久化设置；刷新后回到全屏
+const GESTURE_WHEEL = 100   // 滚轮累计阈值（px）
+const GESTURE_SWIPE = 60    // 触摸滑动阈值（px）
+const GESTURE_LOCK_MS = 950 // 覆盖过渡动画期，防反复横跳
+let gestureAccum = 0
+let gestureLockUntil = 0
+let touchStartY = 0
+
+// 仅前台首页且设置为全屏壁纸时生效
+function gestureContext(): { immersive: boolean; tempBanner: boolean } {
+  const home = route.path === '/'
+  const on = home && uiStore.wallpaperMode === 'fullscreen'
+  return { immersive: on && !uiStore.fullscreenAsBanner, tempBanner: on && uiStore.fullscreenAsBanner }
+}
+
+function gestureSwitch(toBanner: boolean): void {
+  uiStore.setFullscreenAsBanner(toBanner)
+  gestureAccum = 0
+  gestureLockUntil = Date.now() + GESTURE_LOCK_MS
+}
+
+const onGestureWheel = (e: WheelEvent): void => {
+  const { immersive, tempBanner } = gestureContext()
+  if (!immersive && !tempBanner) return
+  if (Date.now() < gestureLockUntil) return
+  if (immersive && e.deltaY > 0) {
+    gestureAccum += e.deltaY
+    if (gestureAccum >= GESTURE_WHEEL) gestureSwitch(true)
+  } else if (tempBanner && e.deltaY < 0 && window.scrollY <= 0) {
+    gestureAccum += e.deltaY
+    if (gestureAccum <= -GESTURE_WHEEL) gestureSwitch(false)
+  } else {
+    gestureAccum = 0
+  }
+}
+
+const onTouchStart = (e: TouchEvent): void => {
+  touchStartY = e.touches[0]?.clientY ?? 0
+}
+
+const onTouchEnd = (e: TouchEvent): void => {
+  const { immersive, tempBanner } = gestureContext()
+  if ((!immersive && !tempBanner) || Date.now() < gestureLockUntil) return
+  const endY = e.changedTouches[0]?.clientY ?? touchStartY
+  const dy = touchStartY - endY // 正=上滑（内容下移）
+  if (immersive && dy > GESTURE_SWIPE) gestureSwitch(true)
+  else if (tempBanner && dy < -GESTURE_SWIPE && window.scrollY <= 0) gestureSwitch(false)
+}
+
 // 鼠标点击特效（从 live2d.js 的 mouseAnimation 迁移而来）销毁句柄：
 // 开启时挂载 document 点击监听，关闭时移除监听并回收，避免重复叠加
 let mouseEffectDestroy: (() => void) | null = null
@@ -204,17 +253,6 @@ async function applyMouseAnimation(on: boolean): Promise<void> {
   } else {
     mouseEffectDestroy?.()
     mouseEffectDestroy = null
-  }
-}
-
-function getBgImg(): void {
-  const covers: string[] = webInfoStore.webInfo?.randomCover?.length
-    ? webInfoStore.webInfo.randomCover
-    : webInfoStore.webInfo?.backgroundImage
-      ? [webInfoStore.webInfo.backgroundImage]
-      : []
-  if (covers.length) {
-    currBgImg.value = `url(${covers[Math.floor(Math.random() * covers.length)]})`
   }
 }
 
@@ -330,23 +368,6 @@ async function getSortInfo(): Promise<void> {
 .index-container {
   --front-nav-height: 60px;
   min-height: 100vh;
-  background-image: v-bind(currBgImg);
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-attachment: fixed;
-  background-blend-mode: overlay;
-}
-
-/* 兜底层：随机背景图加载失败时露出高级灰渐变（与首页顶部渐变带同源随机，
-   不再用亮粉 --gradualBackground；该变量仍由首页 banner/个人中心封面兜底消费） */
-.index-container::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: v-bind(greyGradient);
-  background-blend-mode: overlay;
 }
 
 /* 手机端抽屉导航样式在 @/assets/css/index.css 全局定义：
