@@ -29,8 +29,6 @@ export interface AppRouteMeta {
   // 角色集实际类型见 @/auth/types 的 Role（含数值成员），这里不跨模块引入具体类型
   roles?: readonly unknown[]
   mask?: FooterMask
-  // 页脚透显封面图底部（与首页顶部大图同源）；与 mask 遮罩变体正交，默认关闭
-  cover?: boolean
   visible?: boolean
   surface?: FrontSurface
   // 主题作用域：标 'admin' 的路由（含子路由继承）使用后台独立主题，未标注为前台域
@@ -40,7 +38,6 @@ export interface AppRouteMeta {
 // 定义路由元信息接口
 interface RouteMetaConfig {
   mask?: FooterMask
-  cover?: boolean
   visible?: boolean
   surface?: FrontSurface
 }
@@ -54,7 +51,6 @@ export const routeMeta: RouteMetaMap = {
     index: {
         surface: 'scenic',
         mask: 'fade-down', // footer 遮罩变体，取值见 FooterMask 契约
-        cover: true, // 首页页脚透显顶部大图底部，头尾同图两窗衔接
     },
     moment: {
         // 动态流底部为实色内容底（--background），遮罩需先在上沿接住它再向下淡出，故用 fade-down
