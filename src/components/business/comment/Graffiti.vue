@@ -351,7 +351,7 @@
         }
         const file = new File([u8arr], 'graffiti.png', { type: mine })
         try {
-          const result = await uploadApi.uploadMedia(file, 'web', 'graffiti',
+          const result = await uploadApi.uploadMedia(file, 'web', 'comment-graffiti',
             localStorage.getItem('defaultStoreType'), $constant.qiniuUrl, $constant.qiniuDownload)
           if (disposed || !auth.matches(result.snapshot)) return
           clearContext()

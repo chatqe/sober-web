@@ -81,6 +81,8 @@ interface UploadProps {
   accept: string;
   maxSize: number;
   maxNumber: number;
+  /** 按文件 MIME 将 scene 分流到 media-video/media-audio，其余回退 prefix（默认关） */
+  sceneByType?: boolean;
 }
 
 // 定义props
@@ -90,7 +92,8 @@ const props = withDefaults(defineProps<UploadProps>(), {
   storeType: () => localStorage.getItem("defaultStoreType") || "",
   accept: "image/*",
   maxSize: 5,
-  maxNumber: 5
+  maxNumber: 5,
+  sceneByType: false
 });
 
 // 定义emits
@@ -112,9 +115,18 @@ function submitUpload(): void {
   uploadRef.value.submit();
 }
 
+// 依据文件 MIME 决定 scene：开启 sceneByType 时视频/音频分别归 media-video/media-audio，其余用 prefix
+function sceneOf(file: File): string {
+  if (!props.sceneByType) return props.prefix;
+  const type = file.type || '';
+  if (type.startsWith('video/')) return 'media-video';
+  if (type.startsWith('audio/')) return 'media-audio';
+  return props.prefix;
+}
+
 // 自定义上传
 function customUpload(options: UploadRequestOptions): Promise<MediaUploadResult> {
-  return uploadApi.uploadMedia(options.file, props.scope, props.prefix, props.storeType,
+  return uploadApi.uploadMedia(options.file, props.scope, sceneOf(options.file), props.storeType,
     $constant.qiniuUrl, $constant.qiniuDownload, {
       onProgress: options.onProgress,
       onCompressed: ({ originalSize, size }) => {

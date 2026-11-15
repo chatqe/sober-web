@@ -70,7 +70,7 @@
                   <uploadPicture
                     class="form-uploader"
                     scope="admin"
-                    :prefix="'webBackgroundImage'"
+                    :prefix="'site-background'"
                     @addPicture="addBackgroundImage"
                     :maxSize="3"
                     :maxNumber="1"
@@ -100,7 +100,7 @@
                   <uploadPicture
                     class="form-uploader"
                     scope="admin"
-                    :prefix="'webAvatar'"
+                    :prefix="'site-logo'"
                     @addPicture="addAvatar"
                     :maxSize="2"
                     :maxNumber="1"
@@ -240,7 +240,7 @@
               <el-button v-else size="small" @click="showRandomAvatarInput">+ 添加头像</el-button>
               <uploadPicture
                 scope="admin"
-                :prefix="'randomAvatar'"
+                :prefix="'random-avatar'"
                 @addPicture="addRandomAvatar"
                 :maxSize="1"
                 :maxNumber="5"
@@ -287,7 +287,7 @@
               <el-button v-else size="small" @click="showRandomCoverInput">+ 添加封面</el-button>
               <uploadPicture
                 scope="admin"
-                :prefix="'randomCover'"
+                :prefix="'random-cover'"
                 @addPicture="addRandomCover"
                 :maxSize="8"
                 :maxNumber="5"
@@ -402,8 +402,8 @@ const addAvatar = (res) => {
 // 选图容器：记录当前回填目标，上传前缀与字段保持一致
 const picker = reactive({ visible: false, target: '', title: '', prefix: '' });
 const PICKER_CONF = {
-  backgroundImage: { title: '选择背景图片', prefix: 'webBackgroundImage' },
-  avatar: { title: '选择站点头像', prefix: 'webAvatar' },
+  backgroundImage: { title: '选择背景图片', prefix: 'site-background' },
+  avatar: { title: '选择站点头像', prefix: 'site-logo' },
 };
 const openPicker = (target) => {
   const conf = PICKER_CONF[target];

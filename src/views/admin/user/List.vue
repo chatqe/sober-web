@@ -192,7 +192,7 @@
       source="library"
       scene="avatar"
       lock-scene
-      upload-prefix="userAvatar"
+      upload-prefix="avatar"
       :max-size="1"
       @confirm="applyAddAvatarPick" />
     <ImagePickerDialog
@@ -203,7 +203,7 @@
       source="library"
       scene="avatar"
       lock-scene
-      upload-prefix="userAvatar"
+      upload-prefix="avatar"
       :max-size="1"
       @confirm="applyAvatarPick" />
   </div>

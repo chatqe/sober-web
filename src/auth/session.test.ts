@@ -581,7 +581,7 @@ describe('上传身份链', () => {
     both()
     transport.mockImplementationOnce(async config => credential(config))
     transport.mockImplementationOnce(async config => response(config, '/image.png'))
-    const result = await uploadMedia(file(), 'admin', 'cover', 'local', '', '')
+    const result = await uploadMedia(file(), 'admin', 'article-cover', 'local', '', '')
     expect(result.url).toBe('/image.png')
     expect(tokenRequest().url).toBe('/file/uploadToken')
     expect(tokenPayload()).toEqual({ scene: 'article-cover', originalName: 'image.png',
@@ -597,7 +597,7 @@ describe('上传身份链', () => {
     both()
     transport.mockImplementationOnce(async config => credential(config))
     transport.mockImplementationOnce(async config => ({ ...response(config, null), data: { key: KEY } }))
-    const result = await uploadMedia(file(), 'admin', 'cover', 'qiniu', 'https://upload.example.invalid', 'https://cdn.example.invalid/')
+    const result = await uploadMedia(file(), 'admin', 'article-cover', 'qiniu', 'https://upload.example.invalid', 'https://cdn.example.invalid/')
     expect(result.url).toBe(`https://cdn.example.invalid/${KEY}`)
     expect(tokenPayload().scene).toBe('article-cover')
     const config = transport.mock.calls[2][0]
@@ -608,6 +608,14 @@ describe('上传身份链', () => {
       fileSize: 5, mimeType: 'image/png', thirdPartyName: 3,
       cdnDomain: 'https://cdn.example.invalid/', scene: 'article-cover' })
     expect(payload.fileHash).toMatch(/^[0-9a-f]{64}$/)
+  })
+  it('scene 直传：uploadMedia 不再映射前缀，原样作为 scene 下发', async () => {
+    both()
+    transport.mockImplementationOnce(async config => credential(config))
+    transport.mockImplementationOnce(async config => ({ ...response(config, null), data: { key: KEY } }))
+    // moment-image 不在旧的 SCENE_BY_PREFIX 表里，若仍走映射会落 unknown；直传则应原样下发
+    await uploadMedia(file(), 'web', 'moment-image', 'qiniu', 'https://upload.example.invalid', 'https://cdn.example.invalid/')
+    expect(tokenPayload().scene).toBe('moment-image')
   })
   it('登记前在浏览器内计算 SHA-256', async () => {
     const digest = await sha256Hex(new File(['abc'], 'a.txt', { type: 'text/plain' }))
@@ -622,7 +630,7 @@ describe('上传身份链', () => {
     both()
     transport.mockImplementationOnce(async config => credential(config, key))
     transport.mockImplementationOnce(async config => ({ ...response(config, null), data: { key } }))
-    const result = await uploadMedia(file(), 'admin', 'cover', 'qiniu', 'https://upload.example.invalid', domain)
+    const result = await uploadMedia(file(), 'admin', 'article-cover', 'qiniu', 'https://upload.example.invalid', domain)
     expect(result.url).toBe(expectedUrl)
     expect(JSON.parse(transport.mock.calls[2][0].data)).toMatchObject({ cdnDomain: expectedDomain, storagePath: key })
   })
@@ -631,7 +639,7 @@ describe('上传身份链', () => {
     if (scope === 'admin') auth.accept('admin', session('admin', '22', 1, 'a'))
     transport.mockImplementationOnce(async config => credential(config))
     transport.mockImplementationOnce(async config => ({ ...response(config, null), data: { key: 'image.png' } }))
-    const result = await uploadMedia(file(), scope, 'cover', 'qiniu', 'https://upload.example.invalid', 'https://cdn.example.invalid/')
+    const result = await uploadMedia(file(), scope, 'article-cover', 'qiniu', 'https://upload.example.invalid', 'https://cdn.example.invalid/')
     // 两端都带自己的会话登记，不借用另一端权限：C 端走 /file/register，后台管理员(ADMIN) 走 /file/admin/save
     expect(result.registered).toBe(true)
     expect(transport).toHaveBeenCalledTimes(3)
@@ -657,7 +665,7 @@ describe('上传身份链', () => {
     const gate = deferred<void>()
     transport.mockImplementationOnce(async config => credential(config))
     transport.mockImplementationOnce(async config => { await gate.promise; return { ...response(config, null), data: { key: 'image.png' } } })
-    const upload = uploadMedia(file(), 'admin', 'cover', 'qiniu', 'https://upload.example.invalid', 'https://cdn.example.invalid/')
+    const upload = uploadMedia(file(), 'admin', 'article-cover', 'qiniu', 'https://upload.example.invalid', 'https://cdn.example.invalid/')
     await vi.waitFor(() => expect(transport).toHaveBeenCalledTimes(2))
     auth.accept('admin', session('admin', '33', 0, 'n'))
     gate.resolve()

@@ -182,7 +182,7 @@
       scope="admin"
       source="library"
       scene="article-cover"
-      upload-prefix="articleCover"
+      upload-prefix="article-cover"
       :max-size="8"
       @confirm="applyCoverPick" />
 
@@ -332,7 +332,7 @@ watch(() => article.categoryId, (newVal, oldVal) => {
 // 图片添加处理
 const imgAdd = async (file, insertImage) => {
   try {
-    const result = await uploadApi.uploadMedia(file, 'admin', 'articlePicture',
+    const result = await uploadApi.uploadMedia(file, 'admin', 'article-content',
       localStorage.getItem('defaultStoreType'), import.meta.env.VITE_QINIU_URL,
       import.meta.env.VITE_QINIU_DOWNLOAD);
     if (!disposed && auth.matches(result.snapshot)) insertImage(result.url);

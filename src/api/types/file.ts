@@ -198,14 +198,26 @@ export interface FileUnreferencedResult extends FilePage<FileItem> {
   days: number;
 }
 
-/** 业务场景选项：与后端 FileSceneEnum 取值一致 */
+/** 业务场景选项：与后端 FileSceneEnum 取值一致（写入用规范 kebab code，末尾保留历史项供旧数据回显/筛选） */
 export const FILE_SCENES: ReadonlyArray<{ label: string; value: string }> = [
   { label: '用户头像', value: 'avatar' },
-  { label: '动态图片', value: 'moment' },
-  { label: '评论图片', value: 'comment' },
+  { label: '动态图片', value: 'moment-image' },
+  { label: '评论图片', value: 'comment-image' },
+  { label: '评论涂鸦', value: 'comment-graffiti' },
+  { label: '恋爱相册', value: 'love-album' },
   { label: '文章封面', value: 'article-cover' },
   { label: '文章正文', value: 'article-content' },
-  { label: '站点素材', value: 'system' },
+  { label: '站点 Logo', value: 'site-logo' },
+  { label: '站点背景', value: 'site-background' },
   { label: '随机封面', value: 'random-cover' },
+  { label: '随机头像', value: 'random-avatar' },
+  { label: '表情贴图', value: 'emoji' },
+  { label: '视频素材', value: 'media-video' },
+  { label: '音频素材', value: 'media-audio' },
+  { label: '资源路径', value: 'resource-cover' },
+  // ↓ 历史废弃项：仅用于旧数据的标签回显与筛选，新上传不再产生
+  { label: '站点素材(旧)', value: 'system' },
+  { label: '动态图片(旧)', value: 'moment' },
+  { label: '评论图片(旧)', value: 'comment' },
   { label: '未知场景', value: 'unknown' },
 ]

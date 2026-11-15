@@ -132,30 +132,12 @@ export type FileRegisterPayload = FileCreateReqVO & {
   fileHash?: string;
 };
 
-/** 前端上传前缀 → 后端业务场景，避免把 articleCover/graffiti 直接当 scene 落库。 */
-const SCENE_BY_PREFIX: Record<string, string> = {
-    avatar: 'avatar',
-    userAvatar: 'avatar',
-    graffiti: 'comment',
-    comment: 'comment',
-    moment: 'moment',
-    cover: 'article-cover',
-    articleCover: 'article-cover',
-    articlePicture: 'article-content',
-    // 站点级素材：logo、背景图、随机头像
-    webAvatar: 'system',
-    webBackgroundImage: 'system',
-    randomAvatar: 'system',
-    // 随机封面库：单独成类，便于在媒体库按“随机封面”筛选
-    randomCover: 'random-cover'
-};
-
-const sceneOf = (prefix: string): string => SCENE_BY_PREFIX[prefix] ?? 'unknown';
+/** 业务场景(scene)由调用方直接给定，与后端 FileSceneEnum 取值一致；不再做前缀→场景映射，避免失配落 unknown。 */
 
 export interface MediaUploadResult { url: string; snapshot: SessionSnapshot; registered: boolean }
 
 /** 上传链始终绑定发起时的身份，异步步骤之间不允许切换账号。 */
-export async function uploadMedia(file: File, scope: SessionScope, prefix: string,
+export async function uploadMedia(file: File, scope: SessionScope, scene: string,
     storeType: string, qiniuUrl: string, qiniuDownload: string,
     options: UploadOptions = {}): Promise<MediaUploadResult> {
     const auth = useAuthStore();
@@ -179,7 +161,6 @@ export async function uploadMedia(file: File, scope: SessionScope, prefix: strin
     const payload = compressed.file;
 
     const mimeType = payload.type || 'application/octet-stream';
-    const scene = sceneOf(prefix);
     // 允许调用方自定义落库文件名（用于列表展示与搜索）；未给后缀时补回原扩展名，避免生成无扩展对象
     const customName = options.fileName?.trim();
     let displayName = payload.name;
@@ -211,7 +192,7 @@ export async function uploadMedia(file: File, scope: SessionScope, prefix: strin
         data.append('key', key);
         data.append('originalName', key.slice(nameAt));
         data.append('relativePath', key.slice(0, nameAt));
-        data.append('type', prefix);
+        data.append('type', scene);
         data.append('storeType', storeType);
         url = await uploadFile(data, scope, options);
     } else if (storeType === 'qiniu') {
