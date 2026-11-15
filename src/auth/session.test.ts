@@ -680,4 +680,23 @@ describe('上传身份链', () => {
     expect(transport).toHaveBeenCalledTimes(1)
     expect(tokenRequest().url).toBe('/file/uploadToken')
   })
+  it('cfbed 走后端代理：只调 /file/proxyUpload，不请求 uptoken、不直连图床', async () => {
+    both()
+    transport.mockImplementationOnce(async config =>
+      response(config, { id: '1', storagePath: 'article-cover/202611/abc.png',
+        cdnDomain: 'https://img.soberup.top/file/', thirdPartyName: 7 }))
+    const result = await uploadMedia(file(), 'web', 'article-cover', 'cfbed', '', '')
+    // 只发一次请求：绝不先申请七牛 uptoken，也绝不直连 cfbed 主机
+    expect(transport).toHaveBeenCalledTimes(1)
+    const req = transport.mock.calls[0][0]
+    expect(req.url).toBe('/file/proxyUpload')
+    expect(req.headers.get('Authorization')).toBe('w'.repeat(64))
+    expect(req.data).toBeInstanceOf(FormData)
+    expect(req.data.get('scene')).toBe('article-cover')
+    expect(req.data.get('file')).toBeTruthy()
+    const urls = transport.mock.calls.map(call => call[0].url)
+    expect(urls).not.toContain('/file/uploadToken')
+    expect(result.registered).toBe(true)
+    expect(result.url).toBe('https://img.soberup.top/file/article-cover/202611/abc.png')
+  })
 })

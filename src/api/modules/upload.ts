@@ -119,6 +119,26 @@ export const saveFile = async (file: FileRegisterPayload, scope: SessionScope): 
 };
 
 /**
+ * cfbed 后端代理上传：只把文件与场景元数据发到 /file/proxyUpload。
+ *
+ * 认证码（authCode）/ API Token 与 file_info 登记全部在服务端完成，
+ * 前端不请求七牛 uptoken、绝不直连图床主机。返回体为已登记的 FileRespVO，
+ * 访问地址由服务端回传的 cdnDomain + storagePath 拼成。
+ */
+export const proxyUpload = async (
+    data: FormData, scope: SessionScope, options: UploadOptions = {}
+): Promise<{ url: string }> => {
+    const auth = useAuthStore();
+    auth.readStorage(scope);
+    const res = await request.upload<FileRespVO>('/file/proxyUpload', data, { authScope: scope }, options);
+    const file = res.data;
+    const cdn = (file.cdnDomain || '').replace(/\/+$/, '');
+    const path = (file.storagePath || '').replace(/^\/+/, '');
+    const url = cdn ? `${cdn}/${path}` : (file.storagePath || '');
+    return { url };
+};
+
+/**
  * 文件登记入参：在生成层 FileCreateReqVO 之上补充前端仍在下发的业务字段。
  *
  * 后端 FileCreateReqVO 并没有 scene/fileHash（Spring Boot 默认忽略未知属性，不会报错），
@@ -167,6 +187,18 @@ export async function uploadMedia(file: File, scope: SessionScope, scene: string
     if (customName) {
         const originalExt = payload.name.includes('.') ? payload.name.split('.').pop() : '';
         displayName = originalExt && !customName.includes('.') ? `${customName}.${originalExt}` : customName;
+    }
+    // cfbed：后端代理上传，不发七牛 uptoken、不直连图床；scene 白名单/大小/摘要与 file_info 登记都由服务端把关
+    if (storeType === 'cfbed') {
+        const data = new FormData();
+        data.append('file', payload);
+        data.append('scene', scene);
+        data.append('originalName', displayName);
+        data.append('mimeType', mimeType);
+        data.append('fileSize', String(payload.size));
+        const { url } = await proxyUpload(data, scope, options);
+        check();
+        return { url, snapshot, registered: true };
     }
     const credential = await getUploadToken({
         scene,
@@ -232,5 +264,6 @@ export default {
     getUpToken,
     getUploadToken,
     uploadFile,
-    saveFile
+    saveFile,
+    proxyUpload
 };

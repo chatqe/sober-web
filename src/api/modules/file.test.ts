@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({ post: vi.fn(), get: vi.fn() }));
 vi.mock('@/utils/request', () => ({ default: { post: mocks.post, get: mocks.get } }));
 
 import * as fileApi from './file';
-import { fileUrl, thumbUrl } from '@/utils/file/fileFormat';
+import { fileUrl, thumbUrl, deriveImage } from '@/utils/file/fileFormat';
 import { APP_CONSTANTS } from '@/utils/constant';
 
 describe('头像库文件访问地址', () => {
@@ -30,6 +30,26 @@ describe('头像库文件访问地址', () => {
     const file = { id: '1', storagePath: 'avatar/a.webp', thirdPartyName: 3, mimeType: 'image/webp' };
     expect(thumbUrl(file, 112)).toBe(`${fileUrl(file)}?imageView2/2/w/112/q/75`);
     expect(thumbUrl({ ...file, mimeType: 'image/gif' })).toBe(fileUrl(file));
+  });
+  it('优先消费后端已下发的 variants（不再前端重派生）', () => {
+    const file = { id: '1', storagePath: 'article-cover/202611/a.png',
+      cdnDomain: 'https://img.soberup.top/file/', thirdPartyName: 7, mimeType: 'image/png',
+      variants: { thumb: 'https://img.soberup.top/file/article-cover/202611/a.png?width=320&fit=cover' } };
+    expect(thumbUrl(file, 999)).toBe(file.variants!.thumb);
+  });
+  it('cfbed 行缩略图无 variants 时兜底用 ?width&fit，不残留七牛 imageView2', () => {
+    const file = { id: '1', storagePath: 'avatar/202611/a.png',
+      cdnDomain: 'https://img.soberup.top/file/', thirdPartyName: 7, mimeType: 'image/png' };
+    const url = thumbUrl(file, 200);
+    expect(url).toBe(`${fileUrl(file)}?width=200&fit=cover`);
+    expect(url).not.toContain('imageView2');
+    expect(thumbUrl({ ...file, mimeType: 'image/gif' }, 200)).toBe(fileUrl(file));
+  });
+  it('deriveImage 对 /file/ 图床地址用 ?width&fit，历史七牛地址仍用 imageView2', () => {
+    const cfbedUrl = 'https://img.soberup.top/file/article-cover/202611/a.png';
+    expect(deriveImage(cfbedUrl, 240)).toBe(`${cfbedUrl}?width=240&fit=cover`);
+    const qiniuUrl = 'https://img.soberup.top/qingsi/avatar/a.png';
+    expect(deriveImage(qiniuUrl, 240)).toContain('imageView2/2/w/240');
   });
 });
 
