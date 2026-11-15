@@ -34,20 +34,21 @@ describe('头像库文件访问地址', () => {
   it('优先消费后端已下发的 variants（不再前端重派生）', () => {
     const file = { id: '1', storagePath: 'article-cover/202611/a.png',
       cdnDomain: 'https://img.soberup.top/file/', thirdPartyName: 7, mimeType: 'image/png',
-      variants: { thumb: 'https://img.soberup.top/file/article-cover/202611/a.png?width=320&fit=cover' } };
+      variants: { thumb: 'https://img.soberup.top/file/article-cover/202611/a.png?width=320&fallback=original' } };
     expect(thumbUrl(file, 999)).toBe(file.variants!.thumb);
   });
-  it('cfbed 行缩略图无 variants 时兜底用 ?width&fit，不残留七牛 imageView2', () => {
+  it('cfbed 行缩略图无 variants 时兜底用 ?width&fallback，不残留七牛 imageView2', () => {
     const file = { id: '1', storagePath: 'avatar/202611/a.png',
       cdnDomain: 'https://img.soberup.top/file/', thirdPartyName: 7, mimeType: 'image/png' };
     const url = thumbUrl(file, 200);
-    expect(url).toBe(`${fileUrl(file)}?width=200&fit=cover`);
+    expect(url).toBe(`${fileUrl(file)}?width=200&fallback=original`);
     expect(url).not.toContain('imageView2');
+    expect(url).not.toContain('fit=');
     expect(thumbUrl({ ...file, mimeType: 'image/gif' }, 200)).toBe(fileUrl(file));
   });
-  it('deriveImage 对 /file/ 图床地址用 ?width&fit，历史七牛地址仍用 imageView2', () => {
+  it('deriveImage 对 /file/ 图床地址用 ?width&fallback，历史七牛地址仍用 imageView2', () => {
     const cfbedUrl = 'https://img.soberup.top/file/article-cover/202611/a.png';
-    expect(deriveImage(cfbedUrl, 240)).toBe(`${cfbedUrl}?width=240&fit=cover`);
+    expect(deriveImage(cfbedUrl, 240)).toBe(`${cfbedUrl}?width=240&fallback=original`);
     const qiniuUrl = 'https://img.soberup.top/qingsi/avatar/a.png';
     expect(deriveImage(qiniuUrl, 240)).toContain('imageView2/2/w/240');
   });

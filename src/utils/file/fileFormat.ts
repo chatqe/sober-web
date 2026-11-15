@@ -26,8 +26,8 @@ export const isImageFile = (item: Pick<FileItem, 'mimeType'>): boolean =>
 /** 存储类型：1-本地 3-七牛云 7-cfbed 图床 */
 const QINIU = 3;
 const CFBED = 7;
-/** cfbed 尺寸处理的裁剪模式 */
-const CFBED_FIT = 'cover';
+/** cfbed 尺寸处理降级参数：格式不支持/超限时回原图 */
+const CFBED_FALLBACK = 'fallback=original';
 
 /** 优先使用完整地址或记录的 CDN；历史七牛记录缺少 CDN 时使用站点七牛访问域名。 */
 export const fileUrl = (item: Pick<FileItem, 'cdnDomain' | 'storagePath' | 'thirdPartyName'>): string => {
@@ -55,7 +55,7 @@ export const thumbUrl = (item: FileItem & { variants?: FileVariants }, width = 4
   }
   const separator = base.includes('?') ? '&' : '?';
   if (item.thirdPartyName === CFBED) {
-    return `${base}${separator}width=${width}&fit=${CFBED_FIT}`;
+    return `${base}${separator}width=${width}&${CFBED_FALLBACK}`;
   }
   if (item.thirdPartyName === QINIU) {
     return `${base}${separator}imageView2/2/w/${width}/q/75`;
@@ -83,7 +83,7 @@ export const deriveImage = (url: string | undefined, width: number): string => {
   if (!/\.(png|jpe?g|webp|bmp)(\?|#|$)/.test(lower)) return url;
   const separator = url.includes('?') ? '&' : '?';
   if (lower.includes('/file/')) {
-    return `${url}${separator}width=${width}&fit=${CFBED_FIT}`;
+    return `${url}${separator}width=${width}&${CFBED_FALLBACK}`;
   }
   return `${url}${separator}imageView2/2/w/${width}/q/75`;
 };
