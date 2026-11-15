@@ -169,6 +169,7 @@
         </el-form-item>
         <el-form-item label="存储平台">
           <el-select v-model="storeType" placeholder="存储平台">
+            <el-option label="cfbed 图床" value="cfbed" />
             <el-option label="七牛云" value="qiniu" />
             <el-option label="服务器" value="local" />
           </el-select>
