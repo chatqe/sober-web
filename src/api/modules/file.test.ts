@@ -179,6 +179,21 @@ describe('file 模块 API', () => {
       { fileId: '7', bizType: 2, bizId: '100' }, ADMIN);
   });
 
+  it('引用接口可选 scope 透传（后端 EITHER，C 端可传 web）', async () => {
+    const WEB = { authScope: 'web' };
+    await fileApi.listFileRefs({ fileId: '7', current: 1, size: 10 }, 'web');
+    expect(mocks.post).toHaveBeenLastCalledWith('/file/ref/list',
+      { fileId: '7', current: 1, size: 10 }, WEB);
+
+    await fileApi.bindFileRef({ fileId: '7', bizType: 2, bizId: '100', bizField: 'cover' }, 'web');
+    expect(mocks.post).toHaveBeenLastCalledWith('/file/ref/bind',
+      { fileId: '7', bizType: 2, bizId: '100', bizField: 'cover' }, WEB);
+
+    await fileApi.unbindFileRef({ fileId: '7', bizType: 2, bizId: '100' }, 'web');
+    expect(mocks.post).toHaveBeenLastCalledWith('/file/ref/unbind',
+      { fileId: '7', bizType: 2, bizId: '100' }, WEB);
+  });
+
   it('请求失败向上抛出，交由调用方处理', async () => {
     mocks.get.mockRejectedValue(new Error('文件不存在'));
     await expect(fileApi.getFileDetail('404')).rejects.toThrow('文件不存在');
