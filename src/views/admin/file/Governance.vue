@@ -22,8 +22,11 @@
       <div class="toolbar">
         <el-input v-model="scanQuery.prefix" placeholder="key 前缀，如 avatar/；留空表示整个 bucket" class="prefix" />
         <el-input-number v-model="scanQuery.limit" :min="1" :max="5000" :step="100" />
-        <el-button type="primary" :loading="scanning" @click="handleScan">扫描</el-button>
+        <el-button type="primary" :loading="scanning" :disabled="scanUnsupported" @click="handleScan">扫描</el-button>
       </div>
+
+      <el-alert v-if="scanUnsupported" type="warning" :closable="false" show-icon class="summary"
+                :title="scanResult?.unsupportedReason || '当前存储不支持孤儿扫描/补登记'" />
 
       <el-alert v-if="scanResult" type="info" :closable="false" show-icon class="summary"
                 :title="`存储=${scanResult.storeType} 扫描=${scanResult.scanned} 已登记=${scanResult.registered} 未登记=${scanResult.orphanCount}${scanResult.truncated ? '（结果被 limit 截断）' : ''}`" />
@@ -45,7 +48,7 @@
         <span class="hint">已选 {{ selectedKeys.length }} 个 key</span>
         <el-switch v-model="backfillDryRun" />
         <span class="hint">{{ backfillDryRun ? '仅预演，不写库' : '真实写入' }}</span>
-        <el-button type="primary" :disabled="!selectedKeys.length" :loading="backfilling" @click="handleBackfill">
+        <el-button type="primary" :disabled="!selectedKeys.length || scanUnsupported" :loading="backfilling" @click="handleBackfill">
           补登记
         </el-button>
       </div>
@@ -141,7 +144,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Tools } from '@element-plus/icons-vue';
@@ -165,6 +168,8 @@ const batching = ref(false);
 
 const scanQuery = reactive({ prefix: '', limit: 1000 });
 const scanResult = ref<FileOrphanScanResult | null>(null);
+/** 后端明确降级（cfbed/本地无对象列表接口）时禁用扫描/补登记 */
+const scanUnsupported = computed(() => scanResult.value?.supported === false);
 const selectedKeys = ref<string[]>([]);
 const backfillDryRun = ref(true);
 const backfillResult = ref<FileOrphanBackfillResult | null>(null);
@@ -187,7 +192,11 @@ const handleScan = async (): Promise<void> => {
     scanResult.value = await fileApi.scanFileOrphans({ ...scanQuery, dryRun: true });
     backfillResult.value = null;
     selectedKeys.value = [];
-    if (!scanResult.value.list?.length) ElMessage.info('该前缀下没有可扫描对象');
+    if (scanResult.value.supported === false) {
+      ElMessage.warning(scanResult.value.unsupportedReason || '当前存储不支持孤儿扫描');
+    } else if (!scanResult.value.list?.length) {
+      ElMessage.info('该前缀下没有可扫描对象');
+    }
   } catch {
     // 拦截器统一提示
   } finally {

@@ -157,6 +157,9 @@ export interface FileOrphanScanItem {
 
 export interface FileOrphanScanResult {
   dryRun: boolean;
+  /** 当前存储是否支持孤儿扫描；cfbed/本地为 false（明确降级） */
+  supported?: boolean;
+  unsupportedReason?: string;
   storeType: string;
   prefix: string;
   scanned: number;
@@ -183,6 +186,9 @@ export interface FileOrphanBackfillItem {
 
 export interface FileOrphanBackfillResult {
   dryRun: boolean;
+  /** 当前存储是否支持补登记；cfbed/本地为 false（明确降级） */
+  supported?: boolean;
+  unsupportedReason?: string;
   total: number;
   registered: number;
   skipped: number;
