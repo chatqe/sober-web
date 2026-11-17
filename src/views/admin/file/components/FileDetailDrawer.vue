@@ -47,13 +47,24 @@
         <div class="block">
           <div class="block-title">引用（{{ refTotal }}）</div>
           <el-table :data="refs" size="small" border>
-            <el-table-column prop="bizType" label="业务类型" width="90" align="center" />
+            <el-table-column label="业务类型" width="90" align="center">
+              <template #default="{ row }">{{ bizTypeLabel(row.bizType) }}</template>
+            </el-table-column>
             <el-table-column prop="bizId" label="业务ID" width="110" align="center" />
             <el-table-column prop="bizField" label="字段" align="center" />
             <el-table-column label="创建时间" width="150" align="center">
               <template #default="{ row }">{{ formatTime(row.createTime) }}</template>
             </el-table-column>
           </el-table>
+          <el-pagination
+            v-if="refTotal > refSize"
+            class="ref-pager"
+            layout="prev, pager, next"
+            :total="refTotal"
+            :page-size="refSize"
+            :current-page="refPage"
+            @current-change="onRefPage"
+          />
         </div>
       </template>
     </div>
@@ -65,7 +76,7 @@ import { computed, ref, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import { fileApi } from '@/api/index';
 import type { FileDetail, FileRefItem } from '@/api/types';
-import { formatBytes, formatTime, sceneLabel, storageLabel } from '@/utils/file/fileFormat';
+import { formatBytes, formatTime, sceneLabel, storageLabel, bizTypeLabel } from '@/utils/file/fileFormat';
 
 const props = defineProps<{ modelValue: boolean; fileId: string | null }>();
 const emit = defineEmits<{ (e: 'update:modelValue', value: boolean): void }>();
@@ -74,6 +85,8 @@ const loading = ref(false);
 const detail = ref<FileDetail | null>(null);
 const refs = ref<FileRefItem[]>([]);
 const refTotal = ref(0);
+const refPage = ref(1);
+const refSize = ref(10);
 
 const variantList = computed(() => {
   const variants = detail.value?.variants;
@@ -85,21 +98,28 @@ const variantList = computed(() => {
   ].filter(item => !!item.url) as Array<{ label: string; url: string }>;
 });
 
+const loadRefs = async (id: string, page: number): Promise<void> => {
+  const res = await fileApi.listFileRefs({ fileId: id, current: page, size: refSize.value }).catch(() => null);
+  refs.value = res?.list ?? [];
+  refTotal.value = res?.total ?? 0;
+  refPage.value = page;
+};
+
+const onRefPage = (page: number): void => {
+  if (props.fileId) void loadRefs(props.fileId, page);
+};
+
 const load = async (id: string): Promise<void> => {
   loading.value = true;
   detail.value = null;
   refs.value = [];
   refTotal.value = 0;
   try {
-    const [info, page] = await Promise.all([
+    const [info] = await Promise.all([
       fileApi.getFileDetail(id),
-      fileApi.listFileRefs({ fileId: id, current: 1, size: 50 }).catch(() => null)
+      loadRefs(id, 1)
     ]);
     detail.value = info;
-    if (page) {
-      refs.value = page.list ?? [];
-      refTotal.value = page.total ?? 0;
-    }
   } catch {
     // 错误提示由请求拦截器统一发出（见 README 错误提示唯一来源契约）
   } finally {
@@ -129,4 +149,5 @@ watch(() => [props.modelValue, props.fileId], ([visible, id]) => {
 .variants { display: flex; gap: 12px; flex-wrap: wrap; }
 .variant { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: var(--admin-text-secondary); }
 .variant :deep(.el-image) { width: 140px; height: 96px; border-radius: 8px; background: var(--admin-active-bg); }
+.ref-pager { margin-top: 8px; justify-content: flex-end; }
 </style>

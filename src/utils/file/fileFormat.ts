@@ -90,3 +90,20 @@ export const deriveImage = (url: string | undefined, width: number): string => {
 
 export const sceneLabel = (scene?: string): string =>
   FILE_SCENES.find(item => item.value === scene)?.label ?? (scene || '未知场景');
+
+/** 业务类型：与后端 BizTypeEnum 对齐（1文章 2说说 3评论 4相册 5视频 6音乐 7分类 8标签 9留言） */
+const BIZ_TYPE_LABELS: Record<number, string> = {
+  1: '文章',
+  2: '说说',
+  3: '评论',
+  4: '相册',
+  5: '视频',
+  6: '音乐',
+  7: '分类',
+  8: '标签',
+  9: '留言'
+};
+
+/** 引用记录业务类型中文标签；未知类型回退为「类型N」，缺失为 '-' */
+export const bizTypeLabel = (bizType?: number): string =>
+  bizType == null ? '-' : (BIZ_TYPE_LABELS[bizType] ?? `类型${bizType}`);
