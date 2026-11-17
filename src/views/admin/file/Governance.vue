@@ -72,6 +72,38 @@
     <el-card shadow="never" class="panel">
       <template #header>
         <div class="panel-header">
+          <span>封面引用回填</span>
+          <span class="hint">为存量文章补齐缺失的封面引用（已绑定幂等跳过）；未登记/外链封面只报告不处理</span>
+        </div>
+      </template>
+
+      <div class="toolbar">
+        <el-switch v-model="coverDryRun" />
+        <span class="hint">{{ coverDryRun ? '仅预演，不写库' : '真实回填引用' }}</span>
+        <el-button type="primary" :loading="coverBackfilling" @click="handleCoverBackfill">回填封面引用</el-button>
+      </div>
+
+      <el-alert v-if="coverResult" type="info" :closable="false" show-icon class="summary"
+                :title="`${coverResult.dryRun ? '预演' : '已执行'}：扫描 ${coverResult.scanned} 篇，新绑定 ${coverResult.bound}，已存在 ${coverResult.alreadyBound}，未登记 ${coverResult.unresolved}`" />
+
+      <el-table v-if="coverResult" :data="coverResult.list" border size="small" max-height="300"
+                empty-text="没有带封面的文章">
+        <el-table-column prop="articleId" label="文章ID" width="90" align="center" />
+        <el-table-column prop="cover" label="封面" min-width="240" show-overflow-tooltip />
+        <el-table-column label="文件ID" width="90" align="center">
+          <template #default="{ row }">{{ row.fileId ?? '-' }}</template>
+        </el-table-column>
+        <el-table-column label="动作" width="100" align="center">
+          <template #default="{ row }">
+            <el-tag :type="coverActionTag(row.action)" size="small">{{ coverBackfillActionLabel(row.action) }}</el-tag>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-card>
+
+    <el-card shadow="never" class="panel">
+      <template #header>
+        <div class="panel-header">
           <span>未引用清单</span>
           <span class="hint">仅统计 ref_count=0 且创建超过 N 天的文件，批量操作默认仅预演</span>
         </div>
@@ -153,11 +185,12 @@ import { fileApi } from '@/api/index';
 import { FILE_SCENES } from '@/api/types';
 import type {
   FileBatchResult,
+  FileCoverBackfillResult,
   FileItem,
   FileOrphanBackfillResult,
   FileOrphanScanResult
 } from '@/api/types';
-import { formatBytes, formatTime, sceneLabel } from '@/utils/file/fileFormat';
+import { formatBytes, formatTime, sceneLabel, coverBackfillActionLabel } from '@/utils/file/fileFormat';
 
 const router = useRouter();
 
@@ -181,6 +214,14 @@ const selectedIds = ref<string[]>([]);
 const batchDryRun = ref(true);
 const batchForce = ref(false);
 const batchResult = ref<FileBatchResult | null>(null);
+
+const coverBackfilling = ref(false);
+const coverDryRun = ref(true);
+const coverResult = ref<FileCoverBackfillResult | null>(null);
+
+/** 回填动作标签色：新绑定绿、待绑定黄、未登记灰、已存在蓝 */
+const coverActionTag = (action: string): 'success' | 'warning' | 'info' | 'primary' =>
+  action === 'bound' ? 'success' : action === 'would-bind' ? 'warning' : action === 'unresolved' ? 'info' : 'primary';
 
 /** 七牛 putTime 以 100ns 为单位，本地存储可能为空 */
 const formatPutTime = (value?: number): string =>
@@ -284,6 +325,29 @@ const handleBatch = async (): Promise<void> => {
     // 拦截器统一提示
   } finally {
     batching.value = false;
+  }
+};
+
+const handleCoverBackfill = async (): Promise<void> => {
+  if (!coverDryRun.value) {
+    try {
+      await ElMessageBox.confirm('将为存量文章补齐缺失的封面引用（已绑定的幂等跳过），是否继续？', '封面引用回填', {
+        confirmButtonText: '回填', cancelButtonText: '取消', type: 'warning'
+      });
+    } catch {
+      return;
+    }
+  }
+  coverBackfilling.value = true;
+  try {
+    coverResult.value = await fileApi.backfillArticleCovers({ dryRun: coverDryRun.value });
+    ElMessage.success(coverDryRun.value ? '预演完成，未写入数据' : '封面引用回填完成');
+    // 真实回填会改变 ref_count，未引用清单需同步刷新
+    if (!coverDryRun.value) await loadUnreferenced();
+  } catch {
+    // 拦截器统一提示
+  } finally {
+    coverBackfilling.value = false;
   }
 };
 

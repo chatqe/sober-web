@@ -195,6 +195,29 @@ export interface FileOrphanBackfillResult {
   list: FileOrphanBackfillItem[];
 }
 
+/** 存量文章封面引用回填：默认 dryRun 只报告 */
+export interface FileCoverBackfillParams {
+  dryRun?: boolean;
+}
+
+export interface FileCoverBackfillItem {
+  articleId: string;
+  cover: string;
+  /** 反查到的登记文件 ID；unresolved 时缺失 */
+  fileId?: string;
+  /** bound / would-bind / already-bound / unresolved */
+  action: string;
+}
+
+export interface FileCoverBackfillResult {
+  dryRun: boolean;
+  scanned: number;
+  bound: number;
+  alreadyBound: number;
+  unresolved: number;
+  list: FileCoverBackfillItem[];
+}
+
 /** 未引用清单：ref_count=0 且创建超过 days 天 */
 export interface FileUnreferencedParams extends FileListParams {
   days?: number;

@@ -144,6 +144,16 @@ describe('file 模块 API', () => {
       { keys: ['a.jpg'], dryRun: false }, ADMIN);
   });
 
+  it('封面引用回填默认预演，显式关闭后写入', async () => {
+    await fileApi.backfillArticleCovers();
+    expect(mocks.post).toHaveBeenLastCalledWith('/file/backfill/article-cover',
+      { dryRun: true }, ADMIN);
+
+    await fileApi.backfillArticleCovers({ dryRun: false });
+    expect(mocks.post).toHaveBeenLastCalledWith('/file/backfill/article-cover',
+      { dryRun: false }, ADMIN);
+  });
+
   it('未引用清单透传天数', async () => {
     await fileApi.listUnreferencedFiles({ current: 1, size: 10, days: 30, scene: 'moment' });
     expect(mocks.post).toHaveBeenLastCalledWith('/file/unreferenced/list',

@@ -11,6 +11,8 @@ import type { SessionScope } from '@/auth/types';
 import type {
   FileBatchParams,
   FileBatchResult,
+  FileCoverBackfillParams,
+  FileCoverBackfillResult,
   FileDeleteParams,
   FileDetail,
   FileItem,
@@ -81,6 +83,13 @@ export const scanFileOrphans = async (params: FileOrphanScanParams = {}): Promis
 export const backfillFileOrphans = async (params: FileOrphanBackfillParams): Promise<FileOrphanBackfillResult> => {
     const res = await request.post<FileOrphanBackfillResult>('/file/orphan/backfill',
         { keys: params.keys, dryRun: params.dryRun !== false }, ADMIN);
+    return res.data;
+};
+
+/** 存量文章封面引用回填：只补缺失引用，默认 dryRun 只预演 */
+export const backfillArticleCovers = async (params: FileCoverBackfillParams = {}): Promise<FileCoverBackfillResult> => {
+    const res = await request.post<FileCoverBackfillResult>('/file/backfill/article-cover',
+        { dryRun: params.dryRun !== false }, ADMIN);
     return res.data;
 };
 

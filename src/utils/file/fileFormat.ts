@@ -107,3 +107,14 @@ const BIZ_TYPE_LABELS: Record<number, string> = {
 /** 引用记录业务类型中文标签；未知类型回退为「类型N」，缺失为 '-' */
 export const bizTypeLabel = (bizType?: number): string =>
   bizType == null ? '-' : (BIZ_TYPE_LABELS[bizType] ?? `类型${bizType}`);
+
+/** 封面引用回填动作中文标签；未知动作原样返回，缺失为 '-' */
+const COVER_BACKFILL_ACTION_LABELS: Record<string, string> = {
+  'bound': '已绑定',
+  'would-bind': '待绑定',
+  'already-bound': '已存在',
+  'unresolved': '未登记'
+};
+
+export const coverBackfillActionLabel = (action?: string): string =>
+  action == null ? '-' : (COVER_BACKFILL_ACTION_LABELS[action] ?? action);

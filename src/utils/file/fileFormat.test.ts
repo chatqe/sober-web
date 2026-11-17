@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bizTypeLabel } from './fileFormat';
+import { bizTypeLabel, coverBackfillActionLabel } from './fileFormat';
 
 describe('bizTypeLabel', () => {
   it('maps known biz types to Chinese labels', () => {
@@ -14,5 +14,19 @@ describe('bizTypeLabel', () => {
   it('falls back for unknown or missing biz type', () => {
     expect(bizTypeLabel(99)).toBe('类型99');
     expect(bizTypeLabel(undefined)).toBe('-');
+  });
+});
+
+describe('coverBackfillActionLabel', () => {
+  it('maps backfill actions to Chinese labels', () => {
+    expect(coverBackfillActionLabel('bound')).toBe('已绑定');
+    expect(coverBackfillActionLabel('would-bind')).toBe('待绑定');
+    expect(coverBackfillActionLabel('already-bound')).toBe('已存在');
+    expect(coverBackfillActionLabel('unresolved')).toBe('未登记');
+  });
+
+  it('falls back to raw action for unknown or missing values', () => {
+    expect(coverBackfillActionLabel('mystery')).toBe('mystery');
+    expect(coverBackfillActionLabel(undefined)).toBe('-');
   });
 });
