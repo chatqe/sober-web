@@ -32,7 +32,16 @@
                       aria-label="视图切换" @change="onViewChange">
           <template #default="{ item }">
             <el-tooltip :content="item.label" placement="top">
-              <el-icon :size="15" role="img" :aria-label="item.label"><component :is="item.icon" /></el-icon>
+              <!-- 内联 SVG 对齐设计稿：卡片=四宫格窗口，列表=点线列表（EP 无同形图标） -->
+              <svg v-if="item.value === 'card'" class="view-switch__svg" viewBox="0 0 16 16"
+                   role="img" :aria-label="item.label">
+                <rect x="2.2" y="2.2" width="11.6" height="11.6" rx="2.4" />
+                <path d="M8 2.2v11.6M2.2 8h11.6" />
+              </svg>
+              <svg v-else class="view-switch__svg" viewBox="0 0 16 16" role="img" :aria-label="item.label">
+                <circle cx="3" cy="4" r="1.2" /><circle cx="3" cy="8" r="1.2" /><circle cx="3" cy="12" r="1.2" />
+                <path d="M6.8 4h7M6.8 8h7M6.8 12h7" />
+              </svg>
             </el-tooltip>
           </template>
         </el-segmented>
@@ -223,7 +232,7 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Check, CopyDocument, Delete, Document, Edit, FolderOpened, Grid, Link, List, View } from '@element-plus/icons-vue';
+import { Check, CopyDocument, Delete, Document, Edit, FolderOpened, Link, View } from '@element-plus/icons-vue';
 import UploadPicture from '@/components/media/UploadPicture.vue';
 import FileDetailDrawer from './components/FileDetailDrawer.vue';
 import FilePageHeader from './components/FilePageHeader.vue';
@@ -261,8 +270,8 @@ const editForm = reactive({ id: '', originalName: '', scene: '' });
 // 视图偏好：卡片便于认图，列表便于排查字段，选择记忆到本地
 const viewMode = ref<string>(localStorage.getItem('fileViewMode') || 'card');
 const viewOptions = [
-  { label: '卡片', value: 'card', icon: Grid },
-  { label: '列表', value: 'list', icon: List }
+  { label: '卡片', value: 'card' },
+  { label: '列表', value: 'list' }
 ];
 
 // 缩略图加载失败后回退原图，再失败由 el-image 的 error 插槽兜底
@@ -522,7 +531,7 @@ onMounted(load);
 .size { flex-shrink: 0; }
 .grid-empty { grid-column: 1 / -1; }
 
-/* 视图切换：胶囊外框 + 纯图标段，选中段为浅色圆角块；全部走主题变量，暗色自动适配 */
+/* 视图切换：圆角外框 + 等宽纯图标段，选中段为浅色圆角方块；全部走主题变量，暗色自动适配 */
 .view-switch {
   --el-segmented-color: var(--admin-text-muted);
   --el-segmented-bg-color: var(--admin-card);
@@ -531,11 +540,23 @@ onMounted(load);
   --el-segmented-item-hover-bg-color: var(--admin-subtle);
   --el-segmented-item-hover-color: var(--admin-text);
   --el-segmented-item-active-bg-color: var(--admin-subtle);
-  --el-segmented-padding: 3px;
-  min-height: 28px;
+  --el-segmented-padding: 4px;
   border: 1px solid var(--admin-border);
-  border-radius: 999px;
+  border-radius: 14px;
 }
-.view-switch :deep(.el-segmented__item) { padding: 0 9px; border-radius: 10px; }
+/* 等宽固定段 + 显式居中：游标宽度由 JS 取段宽，等宽即对称 */
+.view-switch :deep(.el-segmented__item) {
+  flex: none; width: 34px; height: 30px; padding: 0;
+  justify-content: center; border-radius: 10px;
+}
+.view-switch :deep(.el-segmented__item-label) {
+  display: flex; align-items: center; justify-content: center;
+}
 .view-switch :deep(.el-segmented__item-selected) { border-radius: 10px; }
+.view-switch__svg {
+  width: 16px; height: 16px; display: block;
+  fill: none; stroke: currentColor; stroke-width: 1.7;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.view-switch__svg circle { fill: currentColor; stroke: none; }
 </style>
