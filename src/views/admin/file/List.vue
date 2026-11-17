@@ -90,6 +90,11 @@
               <span>{{ row.refCount ?? 0 }}</span>
             </div>
 
+            <el-tooltip v-if="isLegacyQiniu(row)" placement="top"
+                        content="域名已切换图床，七牛旧直链失效，待迁移后恢复">
+              <span class="legacy-badge">待迁移</span>
+            </el-tooltip>
+
             <div class="hover-actions">
               <button class="act" type="button" title="详情" @click.stop="openDetail(row)">
                 <el-icon><View /></el-icon>
@@ -149,8 +154,14 @@
           <template #default="{ row }">{{ formatBytes(row.fileSize) }}</template>
         </el-table-column>
         <el-table-column prop="mimeType" label="MIME" width="150" show-overflow-tooltip />
-        <el-table-column label="存储" width="88" align="center">
-          <template #default="{ row }">{{ storageLabel(row.thirdPartyName) }}</template>
+        <el-table-column label="存储" width="110" align="center">
+          <template #default="{ row }">
+            {{ storageLabel(row.thirdPartyName) }}
+            <el-tooltip v-if="isLegacyQiniu(row)" placement="top"
+                        content="域名已切换图床，七牛旧直链失效，待迁移后恢复">
+              <el-icon class="legacy-warn"><WarningFilled /></el-icon>
+            </el-tooltip>
+          </template>
         </el-table-column>
         <el-table-column label="引用" width="76" align="center">
           <template #default="{ row }">
@@ -232,7 +243,7 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Check, CopyDocument, Delete, Document, Edit, FolderOpened, Link, View } from '@element-plus/icons-vue';
+import { Check, CopyDocument, Delete, Document, Edit, FolderOpened, Link, View, WarningFilled } from '@element-plus/icons-vue';
 import UploadPicture from '@/components/media/UploadPicture.vue';
 import FileDetailDrawer from './components/FileDetailDrawer.vue';
 import FilePageHeader from './components/FilePageHeader.vue';
@@ -280,6 +291,8 @@ const failedThumbs = ref<Set<string>>(new Set());
 // 预览可用性与"能否拿到可解析地址"对齐：绝对 URL 可直接预览，
 // 仅在彻底没有可用 URL 时才降级为文件图标（不再单纯依赖 cdnDomain 非空）
 const canPreview = (row: FileItem): boolean => isImageFile(row) && !!fileUrl(row);
+// 七牛存量行：下载域已交 cfbed Workers，旧直链实测返回 HTML 占位页，标记待迁移（迁移改 thirdPartyName 后自消）
+const isLegacyQiniu = (row: FileItem): boolean => row.thirdPartyName === 3;
 const displayName = (row: FileItem): string => row.originalName || row.storedName || row.id;
 const extLabel = (row: FileItem): string =>
   (row.fileExt || row.mimeType?.split('/')[1] || 'file').replace(/^\./, '').slice(0, 6).toUpperCase();
@@ -498,6 +511,16 @@ onMounted(load);
   background: rgba(15, 23, 42, 0.55); color: #fff;
   font-size: 11px; line-height: 16px;
 }
+/* 七牛存量待迁移标记：warning 色混入卡片底色，亮暗主题均安全 */
+.legacy-badge {
+  position: absolute; top: 8px; right: 8px; z-index: 2;
+  padding: 2px 8px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--el-color-warning) 35%, var(--admin-card));
+  background: color-mix(in srgb, var(--el-color-warning) 14%, var(--admin-card));
+  color: var(--el-color-warning);
+  font-size: 11px; line-height: 16px; cursor: default;
+}
+.legacy-warn { margin-left: 4px; vertical-align: -2px; color: var(--el-color-warning); }
 .ref-badge.is-active { background: rgba(79, 70, 229, 0.85); }
 /* 悬停操作组：默认隐藏，移入卡片后浮于缩略图左上角 */
 .hover-actions {

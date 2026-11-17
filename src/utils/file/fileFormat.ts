@@ -53,6 +53,10 @@ export const thumbUrl = (item: FileItem & { variants?: FileVariants }, width = 4
   if (!base || !isImageFile(item) || item.mimeType === 'image/gif') {
     return base;
   }
+  // 登记原宽不大于请求宽时免派生：cfbed 不放大但会重编码，无缩小收益只会膨胀
+  if (item.width != null && item.width <= width) {
+    return base;
+  }
   const separator = base.includes('?') ? '&' : '?';
   if (item.thirdPartyName === CFBED) {
     return `${base}${separator}width=${width}&${CFBED_FALLBACK}`;

@@ -46,6 +46,15 @@ describe('头像库文件访问地址', () => {
     expect(url).not.toContain('fit=');
     expect(thumbUrl({ ...file, mimeType: 'image/gif' }, 200)).toBe(fileUrl(file));
   });
+  it('登记原宽不大于请求宽时免派生回原图（cfbed 重编码只会膨胀）', () => {
+    const file = { id: '1', storagePath: 'avatar/202611/a.png',
+      cdnDomain: 'https://img.soberup.top/file/', thirdPartyName: 7, mimeType: 'image/png', width: 160 };
+    expect(thumbUrl(file, 480)).toBe(fileUrl(file));
+    expect(thumbUrl({ ...file, width: 480 }, 480)).toBe(fileUrl(file));
+    expect(thumbUrl({ ...file, width: 1600 }, 480)).toBe(`${fileUrl(file)}?width=480&fallback=original`);
+    const qiniu = { id: '2', storagePath: 'avatar/a.webp', thirdPartyName: 3, mimeType: 'image/webp', width: 100 };
+    expect(thumbUrl(qiniu, 112)).toBe(fileUrl(qiniu));
+  });
   it('deriveImage 对 /file/ 图床地址用 ?width&fallback，历史七牛地址仍用 imageView2', () => {
     const cfbedUrl = 'https://img.soberup.top/file/article-cover/202611/a.png';
     expect(deriveImage(cfbedUrl, 240)).toBe(`${cfbedUrl}?width=240&fallback=original`);
