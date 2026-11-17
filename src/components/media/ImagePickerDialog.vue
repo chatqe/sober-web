@@ -49,6 +49,13 @@
           </el-button>
         </el-upload>
       </el-tooltip>
+      <!-- 批量上传入口：仅预留 UI，功能尚未接入 -->
+      <el-tooltip content="批量上传功能即将上线，当前可逐张上传" placement="top">
+        <el-button class="batch-trigger" @click="onBatchEntry">
+          <el-icon class="mr-4"><Files /></el-icon>批量上传
+          <span class="batch-badge">规划中</span>
+        </el-button>
+      </el-tooltip>
       <span class="total-tip">共 {{ total }} 张</span>
     </div>
 
@@ -118,7 +125,7 @@
 import { computed, inject, onUnmounted, ref, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import type { UploadRequestOptions } from 'element-plus';
-import { Check, Document, Picture, Search, Upload } from '@element-plus/icons-vue';
+import { Check, Document, Files, Picture, Search, Upload } from '@element-plus/icons-vue';
 import { fileApi } from '@/api/modules';
 import { uploadApi } from '@/api/index.js';
 import { FILE_SCENES } from '@/api/types/file';
@@ -238,6 +245,11 @@ const search = (): void => {
   load();
 };
 
+/** 批量上传入口暂只预留 UI：给出明确反馈，不做任何上传行为 */
+const onBatchEntry = (): void => {
+  ElMessage.info('批量上传功能即将上线，当前可逐张上传');
+};
+
 // 兼容父组件在已打开状态下条件挂载；不依赖弹窗过渡的 open 事件。
 watch(() => props.modelValue, visible => {
   if (!visible) {
@@ -324,17 +336,17 @@ const doUpload = async (options: UploadRequestOptions): Promise<void> => {
 }
 
 .scene-select {
-  width: 130px;
+  width: 120px;
   flex: none;
 }
 
 .search-input {
-  width: 220px;
+  width: 200px;
   flex: none;
 }
 
 .name-input {
-  width: 150px;
+  width: 140px;
   flex: none;
 }
 
@@ -344,19 +356,44 @@ const doUpload = async (options: UploadRequestOptions): Promise<void> => {
 
 /* 选定图片类型后，上传按钮给出柔和高亮，暗示可点击 */
 .upload-trigger.is-ready :deep(.el-button.is-ready) {
-  border-color: #6366f1;
-  color: #4f46e5;
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.22);
+  border-color: var(--el-color-primary);
+  color: var(--el-color-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--el-color-primary) 22%, transparent);
   transition: box-shadow 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
 .upload-trigger.is-ready :deep(.el-button.is-ready:hover) {
-  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.32);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--el-color-primary) 32%, transparent);
 }
 
 /* 未选定类型时保持禁用观感 */
 .upload-trigger :deep(.el-button.is-disabled) {
   cursor: not-allowed;
+}
+
+/* 批量上传入口：虚线弱化观感 + 「规划中」徽标，表明尚未开放 */
+.batch-trigger {
+  border: 1px dashed var(--el-border-color);
+  background: var(--el-fill-color-lighter);
+  color: var(--el-text-color-secondary);
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.batch-trigger:hover,
+.batch-trigger:focus {
+  border-color: var(--el-color-primary);
+  color: var(--el-color-primary);
+  background: var(--el-fill-color-light);
+}
+
+.batch-badge {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--el-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 12%, transparent);
 }
 
 .mr-4 {
@@ -366,7 +403,7 @@ const doUpload = async (options: UploadRequestOptions): Promise<void> => {
 .total-tip {
   margin-left: auto;
   font-size: 13px;
-  color: #64748b;
+  color: var(--el-text-color-secondary);
 }
 
 .picker-body {
@@ -384,27 +421,27 @@ const doUpload = async (options: UploadRequestOptions): Promise<void> => {
 
 .pic-card {
   position: relative;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--el-border-color-lighter);
   border-radius: 8px;
   overflow: hidden;
   cursor: pointer;
-  background: #fff;
+  background: var(--el-bg-color-overlay);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .pic-card:hover {
-  border-color: #c7d2fe;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+  border-color: var(--el-color-primary-light-5);
+  box-shadow: var(--el-box-shadow-light);
 }
 
 .pic-card.is-active {
-  border-color: #6366f1;
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.28);
+  border-color: var(--el-color-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--el-color-primary) 28%, transparent);
 }
 
 .pic-thumb {
   aspect-ratio: 4 / 3;
-  background: #f8fafc;
+  background: var(--el-fill-color-lighter);
 }
 
 .pic-thumb :deep(.el-image) {
@@ -418,17 +455,17 @@ const doUpload = async (options: UploadRequestOptions): Promise<void> => {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #94a3b8;
+  color: var(--el-text-color-placeholder);
   font-size: 20px;
-  background: #f1f5f9;
+  background: var(--el-fill-color-light);
 }
 
 .pic-name {
   padding: 6px 8px;
   font-size: 12px;
-  color: #334155;
+  color: var(--el-text-color-regular);
   line-height: 1.4;
-  background: #fff;
+  background: var(--el-bg-color-overlay);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -444,8 +481,8 @@ const doUpload = async (options: UploadRequestOptions): Promise<void> => {
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: #6366f1;
-  color: #fff;
+  background: var(--el-color-primary);
+  color: var(--el-color-white);
   font-size: 12px;
 }
 
@@ -464,14 +501,14 @@ const doUpload = async (options: UploadRequestOptions): Promise<void> => {
 
 .picked-tip {
   font-size: 13px;
-  color: #64748b;
+  color: var(--el-text-color-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .picked-tip b {
-  color: #334155;
+  color: var(--el-text-color-regular);
   font-weight: 500;
 }
 
