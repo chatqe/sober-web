@@ -1,5 +1,5 @@
 <template>
-  <el-drawer :model-value="modelValue" title="文件详情" size="520px" destroy-on-close
+  <el-drawer :model-value="modelValue" title="文件详情" size="680px" destroy-on-close
              @update:model-value="emit('update:modelValue', $event)">
     <div v-loading="loading" class="detail">
       <template v-if="detail">
@@ -50,10 +50,22 @@
             <el-table-column label="业务类型" width="90" align="center">
               <template #default="{ row }">{{ bizTypeLabel(row.bizType) }}</template>
             </el-table-column>
-            <el-table-column prop="bizId" label="业务ID" width="110" align="center" />
-            <el-table-column prop="bizField" label="字段" align="center" />
+            <el-table-column prop="bizId" label="业务ID" width="90" align="center" />
+            <el-table-column label="主体" min-width="120" show-overflow-tooltip>
+              <template #default="{ row }">{{ row.bizTitle || '-' }}</template>
+            </el-table-column>
+            <el-table-column prop="bizField" label="字段" width="70" align="center" />
             <el-table-column label="创建时间" width="150" align="center">
               <template #default="{ row }">{{ formatTime(row.createTime) }}</template>
+            </el-table-column>
+            <el-table-column label="操作" width="70" align="center">
+              <template #default="{ row }">
+                <el-tooltip v-if="refTarget(row.bizType, row.bizId)"
+                            :content="row.bizAvailable === false ? '引用主体已删除或不可用' : refTarget(row.bizType, row.bizId)?.label"
+                            placement="top">
+                  <el-button link type="primary" :disabled="row.bizAvailable === false" @click="jumpRef(row)">来源</el-button>
+                </el-tooltip>
+              </template>
             </el-table-column>
           </el-table>
           <el-pagination
@@ -73,10 +85,14 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { fileApi } from '@/api/index';
 import type { FileDetail, FileRefItem } from '@/api/types';
 import { formatBytes, formatTime, sceneLabel, storageLabel, bizTypeLabel } from '@/utils/file/fileFormat';
+import { refTarget } from '@/utils/file/fileRefTarget';
+
+const router = useRouter();
 
 const props = defineProps<{ modelValue: boolean; fileId: string | null }>();
 const emit = defineEmits<{ (e: 'update:modelValue', value: boolean): void }>();
@@ -107,6 +123,13 @@ const loadRefs = async (id: string, page: number): Promise<void> => {
 
 const onRefPage = (page: number): void => {
   if (props.fileId) void loadRefs(props.fileId, page);
+};
+
+// 引用溯源：新标签页打开主体管理页，保留抽屉现场；主体不可用时按钮已禁用兜底
+const jumpRef = (row: FileRefItem): void => {
+  const target = refTarget(row.bizType, row.bizId);
+  if (!target || row.bizAvailable === false) return;
+  window.open(router.resolve({ path: target.path, query: target.query }).href, '_blank', 'noopener');
 };
 
 const load = async (id: string): Promise<void> => {

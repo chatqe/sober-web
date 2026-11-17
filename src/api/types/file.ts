@@ -95,6 +95,10 @@ export interface FileRefItem {
   sort?: number;
   status?: number;
   createTime?: string;
+  /** 主体名称（后端聚合）；无管理主体或主体不存在时缺省 */
+  bizTitle?: string;
+  /** 主体可用态：逻辑删除/不存在为 false；无管理主体类型缺省 */
+  bizAvailable?: boolean;
 }
 
 /** 引用查询：fileId 维度或 bizType+bizId 维度 */
