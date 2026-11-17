@@ -99,6 +99,10 @@ export interface FileRefItem {
   bizTitle?: string;
   /** 主体可用态：逻辑删除/不存在为 false；无管理主体类型缺省 */
   bizAvailable?: boolean;
+  /** 评论宿主类型（CommentTypeEnum：1文章 2树洞 3表白墙），后端聚合 */
+  hostBizType?: number;
+  /** 评论宿主ID，后端聚合 */
+  hostBizId?: string;
 }
 
 /** 引用查询：fileId 维度或 bizType+bizId 维度 */

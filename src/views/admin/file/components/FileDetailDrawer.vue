@@ -60,8 +60,8 @@
             </el-table-column>
             <el-table-column label="操作" width="70" align="center">
               <template #default="{ row }">
-                <el-tooltip v-if="refTarget(row.bizType, row.bizId)"
-                            :content="row.bizAvailable === false ? '引用主体已删除或不可用' : refTarget(row.bizType, row.bizId)?.label"
+                <el-tooltip v-if="refTarget(row)"
+                            :content="row.bizAvailable === false ? '引用主体已删除或不可用' : refTarget(row)?.label"
                             placement="top">
                   <el-button link type="primary" :disabled="row.bizAvailable === false" @click="jumpRef(row)">来源</el-button>
                 </el-tooltip>
@@ -125,9 +125,9 @@ const onRefPage = (page: number): void => {
   if (props.fileId) void loadRefs(props.fileId, page);
 };
 
-// 引用溯源：新标签页打开主体管理页，保留抽屉现场；主体不可用时按钮已禁用兜底
+// 引用溯源：新标签页打开主体前台公开页，保留抽屉现场；主体不可用时按钮已禁用兜底
 const jumpRef = (row: FileRefItem): void => {
-  const target = refTarget(row.bizType, row.bizId);
+  const target = refTarget(row);
   if (!target || row.bizAvailable === false) return;
   window.open(router.resolve({ path: target.path, query: target.query }).href, '_blank', 'noopener');
 };
