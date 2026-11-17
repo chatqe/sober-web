@@ -28,7 +28,14 @@
           <el-option v-for="item in FILE_SCENES" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
         <el-button type="primary" @click="search">搜索</el-button>
-        <el-segmented v-model="viewMode" :options="viewOptions" size="small" @change="onViewChange" />
+        <el-segmented v-model="viewMode" :options="viewOptions" size="small" class="view-switch"
+                      aria-label="视图切换" @change="onViewChange">
+          <template #default="{ item }">
+            <el-tooltip :content="item.label" placement="top">
+              <el-icon :size="15" role="img" :aria-label="item.label"><component :is="item.icon" /></el-icon>
+            </el-tooltip>
+          </template>
+        </el-segmented>
       </template>
       <template #actions>
         <el-tooltip content="上传前需先选择业务场景" :disabled="!!query.scene" placement="top">
@@ -216,7 +223,7 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Check, CopyDocument, Delete, Document, Edit, FolderOpened, Link, View } from '@element-plus/icons-vue';
+import { Check, CopyDocument, Delete, Document, Edit, FolderOpened, Grid, Link, List, View } from '@element-plus/icons-vue';
 import UploadPicture from '@/components/media/UploadPicture.vue';
 import FileDetailDrawer from './components/FileDetailDrawer.vue';
 import FilePageHeader from './components/FilePageHeader.vue';
@@ -254,8 +261,8 @@ const editForm = reactive({ id: '', originalName: '', scene: '' });
 // 视图偏好：卡片便于认图，列表便于排查字段，选择记忆到本地
 const viewMode = ref<string>(localStorage.getItem('fileViewMode') || 'card');
 const viewOptions = [
-  { label: '卡片', value: 'card' },
-  { label: '列表', value: 'list' }
+  { label: '卡片', value: 'card', icon: Grid },
+  { label: '列表', value: 'list', icon: List }
 ];
 
 // 缩略图加载失败后回退原图，再失败由 el-image 的 error 插槽兜底
@@ -514,4 +521,21 @@ onMounted(load);
 .scene { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .size { flex-shrink: 0; }
 .grid-empty { grid-column: 1 / -1; }
+
+/* 视图切换：胶囊外框 + 纯图标段，选中段为浅色圆角块；全部走主题变量，暗色自动适配 */
+.view-switch {
+  --el-segmented-color: var(--admin-text-muted);
+  --el-segmented-bg-color: var(--admin-card);
+  --el-segmented-item-selected-bg-color: color-mix(in srgb, var(--admin-accent) 14%, var(--admin-card));
+  --el-segmented-item-selected-color: var(--admin-accent);
+  --el-segmented-item-hover-bg-color: var(--admin-subtle);
+  --el-segmented-item-hover-color: var(--admin-text);
+  --el-segmented-item-active-bg-color: var(--admin-subtle);
+  --el-segmented-padding: 3px;
+  min-height: 28px;
+  border: 1px solid var(--admin-border);
+  border-radius: 999px;
+}
+.view-switch :deep(.el-segmented__item) { padding: 0 9px; border-radius: 10px; }
+.view-switch :deep(.el-segmented__item-selected) { border-radius: 10px; }
 </style>
