@@ -54,6 +54,7 @@ import { ElMessage } from 'element-plus';
 import type { UploadRequestOptions } from 'element-plus';
 import { isCancel } from 'axios';
 import { uploadApi } from '@/api/index.js';
+import { resolveUploadName } from '@/utils/file/uploadName';
 import { useAuthStore } from '@/stores/modules/auth';
 import type { SessionScope } from '@/auth/types';
 import type { MediaUploadResult } from '@/api/modules/upload';
@@ -83,6 +84,8 @@ interface UploadProps {
   maxNumber: number;
   /** 按文件 MIME 将 scene 分流到 media-video/media-audio，其余回退 prefix（默认关） */
   sceneByType?: boolean;
+  /** 上传命名（可选）：仅作展示名，且仅单文件上传生效；批量保留各自原名 */
+  fileName?: string;
 }
 
 // 定义props
@@ -93,7 +96,8 @@ const props = withDefaults(defineProps<UploadProps>(), {
   accept: "image/*",
   maxSize: 5,
   maxNumber: 5,
-  sceneByType: false
+  sceneByType: false,
+  fileName: ''
 });
 
 // 定义emits
@@ -128,6 +132,7 @@ function sceneOf(file: File): string {
 function customUpload(options: UploadRequestOptions): Promise<MediaUploadResult> {
   return uploadApi.uploadMedia(options.file, props.scope, sceneOf(options.file), props.storeType,
     $constant.qiniuUrl, $constant.qiniuDownload, {
+      fileName: resolveUploadName(props.fileName, uploadRef.value?.uploadFiles?.length ?? 1),
       onProgress: options.onProgress,
       onCompressed: ({ originalSize, size }) => {
         if (disposed) return;

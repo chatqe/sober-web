@@ -33,7 +33,7 @@
       <template #actions>
         <el-tooltip content="上传前需先选择业务场景" :disabled="!!query.scene" placement="top">
           <span>
-            <el-button type="primary" :disabled="!query.scene" @click="uploadVisible = true">上传文件</el-button>
+            <el-button type="primary" :disabled="!query.scene" @click="openUpload">上传文件</el-button>
           </span>
         </el-tooltip>
       </template>
@@ -174,9 +174,15 @@
             <el-option label="服务器" value="local" />
           </el-select>
         </el-form-item>
+        <el-form-item label="上传命名">
+          <el-input class="pro-field--full" v-model="uploadName" maxlength="255" clearable
+                    placeholder="可选，仅单文件上传生效" />
+          <div class="pro-form-tip">命名仅作列表展示名；多文件批量上传保留各自原名。</div>
+        </el-form-item>
         <el-form-item label="上传文件">
           <UploadPicture scope="admin" class="form-uploader" :prefix="query.scene" :storeType="storeType" :list-type="'text'"
                          :accept="'image/*, video/*, audio/*'" :max-size="100" :max-number="10"
+                         :file-name="uploadName"
                          @addPicture="onUploaded" />
         </el-form-item>
       </el-form>
@@ -230,7 +236,13 @@ const selectedIds = ref<string[]>([]);
 const tableRef = ref<any>(null);
 
 const uploadVisible = ref(false);
+const uploadName = ref('');
 const storeType = ref<string>(localStorage.getItem('defaultStoreType') || 'qiniu');
+
+const openUpload = (): void => {
+  uploadName.value = '';
+  uploadVisible.value = true;
+};
 
 const detailVisible = ref(false);
 const detailId = ref<string | null>(null);
