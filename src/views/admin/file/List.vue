@@ -47,11 +47,7 @@
         </el-segmented>
       </template>
       <template #actions>
-        <el-tooltip content="上传前需先选择业务场景" :disabled="!!query.scene" placement="top">
-          <span>
-            <el-button type="primary" :disabled="!query.scene" @click="openUpload">上传文件</el-button>
-          </span>
-        </el-tooltip>
+        <el-button type="primary" class="upload-btn" :icon="UploadFilled" @click="openUpload">上传文件</el-button>
       </template>
 
       <div v-if="selectedIds.length" class="bulk">
@@ -188,29 +184,41 @@
       </el-table>
     </ProTable>
 
-    <el-dialog v-model="uploadVisible" title="上传文件" width="520px" class="pro-dialog" :append-to-body="true"
+    <el-dialog v-model="uploadVisible" title="上传文件" width="min(560px, 92vw)"
+               class="pro-dialog upload-dialog" :append-to-body="true"
                :close-on-click-modal="false" destroy-on-close>
-      <el-form label-width="96px" class="pro-form">
-        <el-form-item label="业务场景">
-          <span class="pro-form-static">{{ sceneLabel(query.scene) }}</span>
-        </el-form-item>
-        <el-form-item label="存储平台">
-          <el-select v-model="storeType" placeholder="存储平台">
-            <el-option label="cfbed 图床" value="cfbed" />
-            <el-option label="七牛云" value="qiniu" />
-            <el-option label="服务器" value="local" />
-          </el-select>
-        </el-form-item>
+      <p class="upload-lead">选择业务场景与存储平台后拖拽或点击添加文件；场景决定存储路径与引用归属。</p>
+      <el-form label-position="top" class="pro-form upload-form" @submit.prevent>
+        <div class="upload-row">
+          <el-form-item label="业务场景" required>
+            <el-select v-model="uploadScene" placeholder="请选择业务场景" class="pro-field--full">
+              <el-option v-for="item in UPLOAD_SCENES" :key="item.value" :label="item.label" :value="item.value" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="存储平台">
+            <el-select v-model="storeType" placeholder="存储平台" class="pro-field--full">
+              <el-option label="cfbed 图床" value="cfbed" />
+              <el-option label="七牛云" value="qiniu" />
+              <el-option label="服务器" value="local" />
+            </el-select>
+          </el-form-item>
+        </div>
         <el-form-item label="上传命名">
           <el-input class="pro-field--full" v-model="uploadName" maxlength="255" clearable
                     placeholder="可选，仅单文件上传生效" />
           <div class="pro-form-tip">命名仅作列表展示名；多文件批量上传保留各自原名。</div>
         </el-form-item>
-        <el-form-item label="上传文件">
-          <UploadPicture scope="admin" class="form-uploader" :prefix="query.scene" :storeType="storeType" :list-type="'text'"
+        <el-form-item label="上传文件" required>
+          <!-- 场景未选时不渲染上传器：后端 scene 必填，前置引导避免无效请求 -->
+          <UploadPicture v-if="uploadScene" :key="uploadScene" scope="admin" class="form-uploader"
+                         :prefix="uploadScene" :storeType="storeType" :list-type="'text'"
                          :accept="'image/*, video/*, audio/*'" :max-size="100" :max-number="10"
                          :file-name="uploadName"
                          @addPicture="onUploaded" />
+          <div v-else class="upload-gate">
+            <el-icon :size="22"><UploadFilled /></el-icon>
+            <span>请先选择业务场景，再添加上传文件</span>
+          </div>
         </el-form-item>
       </el-form>
     </el-dialog>
@@ -243,7 +251,7 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Check, CopyDocument, Delete, Document, Edit, FolderOpened, Link, View, WarningFilled } from '@element-plus/icons-vue';
+import { Check, CopyDocument, Delete, Document, Edit, FolderOpened, Link, UploadFilled, View, WarningFilled } from '@element-plus/icons-vue';
 import UploadPicture from '@/components/media/UploadPicture.vue';
 import FileDetailDrawer from './components/FileDetailDrawer.vue';
 import FilePageHeader from './components/FilePageHeader.vue';
@@ -251,6 +259,7 @@ import { fileApi } from '@/api/index';
 import { FILE_SCENES } from '@/api/types';
 import type { FileItem } from '@/api/types';
 import { fileUrl, formatBytes, formatTime, isImageFile, sceneLabel, storageLabel, thumbUrl } from '@/utils/file/fileFormat';
+import { UPLOAD_SCENES, initialUploadScene } from '@/utils/file/uploadScene';
 
 const router = useRouter();
 const goTo = (path: string): void => { router.push(path); };
@@ -264,9 +273,12 @@ const tableRef = ref<any>(null);
 
 const uploadVisible = ref(false);
 const uploadName = ref('');
+// 弹框内独立选择场景：不再依赖列表筛选，打开时仅继承仍可用的筛选值
+const uploadScene = ref('');
 const storeType = ref<string>(localStorage.getItem('defaultStoreType') || 'qiniu');
 
 const openUpload = (): void => {
+  uploadScene.value = initialUploadScene(query.scene);
   uploadName.value = '';
   uploadVisible.value = true;
 };
@@ -313,7 +325,7 @@ const toggleSelect = (id: string): void => {
     : [...selectedIds.value, id];
 };
 const emptyText = computed(() =>
-  query.scene || query.keyword ? '没有符合条件的文件' : '暂无文件，选择业务场景后可上传'
+  query.scene || query.keyword ? '没有符合条件的文件' : '暂无文件，点击上传文件按钮添加'
 );
 const statusLabel = (status?: number): string => status === 0 ? '禁用' : status === 2 ? '审核中' : '正常';
 const statusTag = (status?: number): 'success' | 'info' | 'warning' => status === 0 ? 'info' : status === 2 ? 'warning' : 'success';
@@ -582,4 +594,81 @@ onMounted(load);
   stroke-linecap: round; stroke-linejoin: round;
 }
 .view-switch__svg circle { fill: currentColor; stroke: none; }
+
+/* 上传入口：常可点，渐变胶囊 + 图标，悬停微浮起；渐变走主题变量，暗色自动适配 */
+.upload-btn {
+  height: 34px; padding: 0 18px; border-radius: 9px;
+  --el-button-border-color: transparent;
+  --el-button-hover-border-color: transparent;
+  --el-button-active-border-color: transparent;
+  background-image: linear-gradient(135deg, var(--admin-accent), color-mix(in srgb, var(--admin-accent) 55%, var(--el-color-primary)));
+  /* 字色取卡片面色：亮主题=白字配靛蓝，暗主题=深字配浅靛蓝，两态对比均达标 */
+  color: var(--admin-card);
+  font-weight: 600; letter-spacing: 0.2px;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--admin-accent) 28%, transparent);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+.upload-btn:hover, .upload-btn:focus {
+  filter: brightness(1.08);
+  color: var(--admin-card);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--admin-accent) 36%, transparent);
+}
+.upload-btn:active { transform: translateY(0); filter: brightness(0.96); }
+</style>
+
+<!-- 上传弹框 append-to-body 脱离组件树，scoped 不生效，用 .upload-dialog 限定非 scoped 块 -->
+<style>
+.upload-dialog .el-dialog__body { padding-bottom: 20px; }
+.upload-dialog .upload-lead {
+  margin: 0 0 14px;
+  font-size: 12.5px; line-height: 1.6; color: var(--admin-text-muted);
+}
+/* 顶置 label + 双列行：场景/平台并排，弹框更紧凑 */
+.upload-dialog .upload-form .el-form-item__label {
+  padding-bottom: 6px; font-size: 13px; color: var(--admin-text-muted);
+}
+.upload-dialog .upload-row {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px;
+}
+.upload-dialog .upload-form .el-select { max-width: none; }
+/* 上传区撑满内容区：拖拽框底色/边框走主题变量，悬停 accent 提示可交互 */
+.upload-dialog .form-uploader { max-width: none; margin-top: 0; }
+.upload-dialog .form-uploader .el-upload-dragger {
+  padding: 22px 16px;
+  background: var(--admin-subtle);
+  border: 1px dashed var(--admin-border);
+  border-radius: 10px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.upload-dialog .form-uploader .el-upload-dragger:hover {
+  border-color: var(--admin-accent);
+  background: color-mix(in srgb, var(--admin-accent) 6%, var(--admin-subtle));
+}
+.upload-dialog .form-uploader .el-upload__text,
+.upload-dialog .form-uploader .el-upload__tip { color: var(--admin-text-muted); }
+/* 提交按钮与入口同款渐变，整行宽降低寻找成本 */
+.upload-dialog .form-uploader > div:last-child { margin-top: 12px !important; }
+.upload-dialog .form-uploader .el-button {
+  width: 100%; height: 36px; border: none; border-radius: 9px;
+  --el-button-border-color: transparent;
+  --el-button-hover-border-color: transparent;
+  background-image: linear-gradient(135deg, var(--admin-accent), color-mix(in srgb, var(--admin-accent) 55%, var(--el-color-primary)));
+  color: var(--admin-card); font-size: 13px; font-weight: 600;
+}
+.upload-dialog .form-uploader .el-button:hover,
+.upload-dialog .form-uploader .el-button:focus {
+  filter: brightness(1.08); color: var(--admin-card);
+}
+/* 场景未选占位：与拖拽框同形，引导先选场景 */
+.upload-dialog .upload-gate {
+  width: 100%; padding: 26px 16px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  border: 1px dashed var(--admin-border); border-radius: 10px;
+  background: var(--admin-subtle);
+  color: var(--admin-text-muted); font-size: 12.5px;
+}
+@media (max-width: 640px) {
+  .upload-dialog .upload-row { grid-template-columns: 1fr; }
+}
 </style>
