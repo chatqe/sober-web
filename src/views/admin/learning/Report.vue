@@ -49,6 +49,7 @@
           <polyline v-for="(seg, i) in totalSegments" :key="'t' + i" :points="seg" class="line-total" />
         </svg>
         <p class="trend-axis"><span>{{ trend[0]?.studyDate }}</span><span>{{ trend[trend.length - 1]?.studyDate }}</span></p>
+        <LearningReview v-if="reviewAccountId" :account-id="reviewAccountId" />
       </template>
     </section>
   </div>
@@ -61,6 +62,7 @@ import type { LearningAccountVO, LearningReportVO } from '@/api/modules/learning
 import { formatStudyTime } from '@/composables/useLearningContext'
 import { trendSegments } from './reportUtils'
 import LearningHeatmap from './LearningHeatmap.vue'
+import LearningReview from './LearningReview.vue'
 
 const accounts = ref<LearningAccountVO[]>([])
 const accountId = ref<string>()
@@ -86,6 +88,8 @@ function toPoints(field: 'finished' | 'total'): string[] {
 }
 const finishedSegments = computed(() => toPoints('finished'))
 const totalSegments = computed(() => toPoints('total'))
+// 账号列表失败时 getReport 缺省走激活账号，复习区跟随 report.accountId 兜底
+const reviewAccountId = computed(() => accountId.value ?? report.value?.accountId)
 
 async function load() {
   loading.value = true; error.value = ''
