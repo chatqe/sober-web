@@ -91,6 +91,7 @@ async function load(refresh: boolean) {
     review.value = await learningAdminApi.getReview({ accountId: props.accountId, refresh: refresh ? 'true' : 'false' })
     page.value = 1
   } catch (e) {
+    // getReview silent:true，本组件是唯一提示源：冷却走 warning（设计 §5.2），其余走错误态 alert
     const message = e instanceof Error ? e.message : '复习数据读取失败，请稍后重试'
     if (refresh && message.includes('冷却')) ElMessage.warning(message)
     else error.value = message

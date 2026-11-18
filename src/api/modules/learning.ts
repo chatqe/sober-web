@@ -42,5 +42,6 @@ export const learningAdminApi = {
   saveEssay: (id: string, data: LearningEssaySaveRequestDTO) => admin.learningAdminSaveEssay(id, data, ADMIN),
   deleteEssay: async (id: string): Promise<void> => { await admin.learningAdminDeleteEssay(id, ADMIN) },
   getReport: (params: LearningAdminReportOverviewParams) => admin.learningAdminReportOverview(params, ADMIN),
-  getReview: (params: LearningAdminReviewOverviewParams) => admin.learningAdminReviewOverview(params, { ...ADMIN, timeout: 240000 }),
+  // silent：提示归属组件（冷却 warning / 错误态 alert），拦截器不弹错防双弹，同 login 惯例
+  getReview: (params: LearningAdminReviewOverviewParams) => admin.learningAdminReviewOverview(params, { ...ADMIN, timeout: 240000, silent: true }),
 }
