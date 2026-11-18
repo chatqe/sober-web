@@ -1,37 +1,10 @@
 <template>
   <div class="page-container">
-    <div class="settings-layout">
-      <aside class="settings-nav">
-        <div class="nav-header">
-          <span class="nav-header-icon"><el-icon size="16"><Setting /></el-icon></span>
-          <div class="nav-header-text">
-            <span class="nav-title">网站设置</span>
-            <span class="nav-sub">站点身份 · 素材库</span>
-          </div>
-        </div>
-        <nav class="nav-list">
-          <div
-            v-for="item in navItems"
-            :key="item.key"
-            class="nav-item"
-            :class="{ active: activeSection === item.key }"
-            @click="activeSection = item.key"
-          >
-            <el-icon class="nav-icon"><component :is="item.icon" /></el-icon>
-            <span class="nav-label">{{ item.label }}</span>
-            <span v-if="navCounts[item.key] !== undefined" class="nav-count">{{ navCounts[item.key] }}</span>
-          </div>
-        </nav>
-        <div class="nav-foot">
-          <el-icon size="12"><InfoFilled /></el-icon>
-          <span>开关与背景来源即改即存</span>
-        </div>
-      </aside>
-
+    <div class="settings-shell">
       <main class="settings-content">
-        <Transition name="section-swap" mode="out-in">
-          <!-- 基础信息 -->
-          <div v-if="activeSection === 'basic'" key="basic" class="setting-section">
+        <Transition :name="viewTransition" mode="out-in">
+          <!-- 视图一：基础信息 -->
+          <div v-if="view === 'basic'" key="basic" class="setting-section">
             <div class="section-header">
               <span class="section-icon"><el-icon size="16"><Setting /></el-icon></span>
               <div class="section-title-wrap">
@@ -74,7 +47,11 @@
                           fit="cover"
                           :preview-src-list="[webInfo.backgroundImage]"
                           preview-teleported
-                        />
+                        >
+                          <template #error>
+                            <span class="media-empty" title="图片加载失败"><el-icon size="18"><Picture /></el-icon></span>
+                          </template>
+                        </el-image>
                         <span v-else class="media-empty"><el-icon size="18"><Picture /></el-icon></span>
                       </div>
                       <div class="media-side">
@@ -94,7 +71,11 @@
                           fit="cover"
                           :preview-src-list="[webInfo.avatar]"
                           preview-teleported
-                        />
+                        >
+                          <template #error>
+                            <span class="media-empty" title="图片加载失败"><el-icon size="18"><Avatar /></el-icon></span>
+                          </template>
+                        </el-image>
                         <span v-else class="media-empty"><el-icon size="18"><Avatar /></el-icon></span>
                       </div>
                       <div class="media-side">
@@ -144,6 +125,21 @@
                   </div>
                 </el-form-item>
               </el-form>
+              <!-- 互动素材库钻取入口：四个素材池合并管理，页内切换 -->
+              <button type="button" class="mat-entry" @click="goMaterials()">
+                <span class="mat-entry-icon"><el-icon size="18"><Files /></el-icon></span>
+                <span class="mat-entry-text">
+                  <span class="mat-entry-title">互动素材库</span>
+                  <span class="mat-entry-desc">公告与随机昵称 / 头像 / 封面池，合并统一管理</span>
+                </span>
+                <span class="mat-entry-stats">
+                  <span v-for="s in matStats" :key="s.key" class="mat-stat">
+                    <el-icon size="13"><component :is="s.icon" /></el-icon>
+                    {{ s.label }}<b>{{ s.count }}</b>
+                  </span>
+                </span>
+                <span class="mat-entry-cta">管理素材<el-icon size="14"><ArrowRight /></el-icon></span>
+              </button>
               <div class="pro-form-actions section-actions">
                 <span class="action-hint">名称 / 页脚 / 图片 / 欢迎语修改后需保存生效</span>
                 <el-button type="danger" plain @click="resetForm">重置所有修改</el-button>
@@ -152,17 +148,33 @@
             </div>
           </div>
 
-          <!-- 公告 -->
-          <div v-else-if="activeSection === 'notice'" key="notice" class="setting-section">
-            <div class="section-header">
-              <span class="section-icon"><el-icon size="16"><Bell /></el-icon></span>
+          <!-- 视图二：互动素材库（公告/名称/头像/封面四池合一，页签切换） -->
+          <div v-else key="materials" class="setting-section">
+            <div class="section-header mat-header">
+              <el-button link class="mat-back" @click="goBasic">
+                <el-icon size="14"><ArrowLeft /></el-icon>基础信息
+              </el-button>
+              <span class="mat-header-divider" aria-hidden="true" />
+              <span class="section-icon"><el-icon size="16"><Files /></el-icon></span>
               <div class="section-title-wrap">
-                <span class="section-title">站点公告</span>
-                <span class="section-desc">前台滚动展示的公告条目</span>
+                <span class="section-title">互动素材库</span>
+                <span class="section-desc">各库独立保存，互不影响</span>
               </div>
-              <span class="section-count">{{ notices.length }} 条</span>
+              <span class="section-count">共 {{ matTotal }} 条</span>
             </div>
-            <div class="section-body">
+            <div class="section-body mat-body">
+              <el-tabs v-model="matTab" class="mat-tabs">
+                <el-tab-pane v-for="t in matTabs" :key="t.key" :name="t.key" lazy>
+                  <template #label>
+                    <span class="mat-tab-label">
+                      <el-icon size="14"><component :is="t.icon" /></el-icon>
+                      {{ t.label }}
+                      <span class="mat-tab-count">{{ navCounts[t.key] }}</span>
+                    </span>
+                  </template>
+                  <p class="pane-desc">{{ t.desc }}</p>
+                  <!-- 公告池 -->
+                  <template v-if="t.key === 'notice'">
               <div class="tag-cloud">
                 <el-tag
                   v-for="(notice, i) in notices"
@@ -194,20 +206,9 @@
                 <span class="action-hint">增删条目后需保存生效</span>
                 <el-button type="primary" plain @click="saveNotice()">保存公告</el-button>
               </div>
-            </div>
-          </div>
-
-          <!-- 随机名称 -->
-          <div v-else-if="activeSection === 'name'" key="name" class="setting-section">
-            <div class="section-header">
-              <span class="section-icon"><el-icon size="16"><User /></el-icon></span>
-              <div class="section-title-wrap">
-                <span class="section-title">随机名称库</span>
-                <span class="section-desc">匿名互动时随机分配的昵称</span>
-              </div>
-              <span class="section-count">{{ randomName.length }} 个</span>
-            </div>
-            <div class="section-body">
+                  </template>
+                  <!-- 名称池 -->
+                  <template v-else-if="t.key === 'name'">
               <div class="tag-cloud">
                 <el-tag
                   v-for="(name, i) in randomName"
@@ -240,20 +241,9 @@
                 <span class="action-hint">增删条目后需保存生效</span>
                 <el-button type="primary" plain @click="saveRandomName()">保存名称库</el-button>
               </div>
-            </div>
-          </div>
-
-          <!-- 随机头像 -->
-          <div v-else-if="activeSection === 'avatar'" key="avatar" class="setting-section">
-            <div class="section-header">
-              <span class="section-icon"><el-icon size="16"><Avatar /></el-icon></span>
-              <div class="section-title-wrap">
-                <span class="section-title">随机头像库</span>
-                <span class="section-desc">匿名互动时随机分配的头像，点击可预览</span>
-              </div>
-              <span class="section-count">{{ randomAvatar.length }} 张</span>
-            </div>
-            <div class="section-body">
+                  </template>
+                  <!-- 头像池 -->
+                  <template v-else-if="t.key === 'avatar'">
               <div class="lib-grid lib-grid--avatar">
                 <div v-for="(avatar, i) in randomAvatar" :key="i" class="lib-card">
                   <el-image
@@ -303,20 +293,9 @@
                 <span class="action-hint">增删图片后需保存生效</span>
                 <el-button type="primary" plain @click="saveRandomAvatar()">保存头像库</el-button>
               </div>
-            </div>
-          </div>
-
-          <!-- 随机封面 -->
-          <div v-else key="cover" class="setting-section">
-            <div class="section-header">
-              <span class="section-icon"><el-icon size="16"><Picture /></el-icon></span>
-              <div class="section-title-wrap">
-                <span class="section-title">随机封面库</span>
-                <span class="section-desc">无封面文章的兜底配图，点击可预览</span>
-              </div>
-              <span class="section-count">{{ randomCover.length }} 张</span>
-            </div>
-            <div class="section-body">
+                  </template>
+                  <!-- 封面池 -->
+                  <template v-else-if="t.key === 'cover'">
               <div class="lib-grid lib-grid--cover">
                 <div v-for="(cover, i) in randomCover" :key="i" class="lib-card">
                   <el-image
@@ -366,6 +345,9 @@
                 <span class="action-hint">增删图片后需保存生效</span>
                 <el-button type="primary" plain @click="saveRandomCover()">保存封面库</el-button>
               </div>
+                  </template>
+                </el-tab-pane>
+              </el-tabs>
             </div>
           </div>
         </Transition>
@@ -385,10 +367,10 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, nextTick, inject } from 'vue';
+import { ref, reactive, computed, onMounted, nextTick, inject, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
-  Setting, Bell, User, Avatar, Picture, Plus, Close, Upload, EditPen, Lock, FolderOpened, InfoFilled
+  Setting, Bell, User, Avatar, Picture, Plus, Close, Upload, EditPen, Lock, FolderOpened, Files, ArrowLeft, ArrowRight
 } from '@element-plus/icons-vue';
 import { webInfoApi } from '@/api/index.js';
 import ImagePickerDialog from '../../../components/media/ImagePickerDialog.vue';
@@ -396,15 +378,16 @@ import ImagePickerDialog from '../../../components/media/ImagePickerDialog.vue';
 const $constant = inject('$constant');
 const $common = inject('$common');
 
-// 导航配置
-const navItems = [
-  { key: 'basic', label: '基础信息', icon: Setting },
-  { key: 'notice', label: '站点公告', icon: Bell },
-  { key: 'name', label: '随机名称', icon: User },
-  { key: 'avatar', label: '随机头像', icon: Avatar },
-  { key: 'cover', label: '随机封面', icon: Picture },
+// 视图状态：基础信息 ⇄ 互动素材库（页内钻取，不新增路由）
+const view = ref('basic');
+const viewTransition = ref('view-forward');
+const matTab = ref('notice');
+const matTabs = [
+  { key: 'notice', label: '站点公告', icon: Bell, desc: '前台滚动展示的公告条目' },
+  { key: 'name', label: '随机名称', icon: User, desc: '匿名互动时随机分配的昵称' },
+  { key: 'avatar', label: '随机头像', icon: Avatar, desc: '匿名互动时随机分配的头像，点击可预览' },
+  { key: 'cover', label: '随机封面', icon: Picture, desc: '无封面文章的兜底配图，点击可预览' },
 ];
-const activeSection = ref('basic');
 
 // 响应式数据
 const disabled = ref(true);
@@ -449,13 +432,45 @@ const saveRandomNameInput = ref(null);
 const saveRandomAvatarInput = ref(null);
 const saveRandomCoverInput = ref(null);
 
-// 导航角标：素材库条目数实时可见
+// 素材池计数：入口胶囊与页签角标共用
 const navCounts = computed(() => ({
   notice: notices.value.length,
   name: randomName.value.length,
   avatar: randomAvatar.value.length,
   cover: randomCover.value.length,
 }));
+const matStats = computed(() => matTabs.map((t) => ({ ...t, count: navCounts.value[t.key] })));
+const matTotal = computed(() => Object.values(navCounts.value).reduce((sum, n) => sum + n, 0));
+
+// URL 携带视图状态（刷新/收藏可还原）；replaceState 不触发路由 fullPath 变化，避免布局层 viewKey 重建页面
+// sessionStorage 兜底：页签/路由以 router fullPath 还原时 query 可能丢失，会话内仍恢复子视图
+const VIEW_STORE_KEY = 'webedit:view#state';
+const syncViewUrl = () => {
+  const url = new URL(window.location.href);
+  if (view.value === 'materials') {
+    url.searchParams.set('view', 'materials');
+    url.searchParams.set('tab', matTab.value);
+  } else {
+    url.searchParams.delete('view');
+    url.searchParams.delete('tab');
+  }
+  window.history.replaceState(null, '', url);
+  sessionStorage.setItem(VIEW_STORE_KEY, JSON.stringify({ view: view.value, tab: matTab.value }));
+};
+const goMaterials = (tab) => {
+  if (tab) matTab.value = tab;
+  viewTransition.value = 'view-forward';
+  view.value = 'materials';
+  syncViewUrl();
+};
+const goBasic = () => {
+  viewTransition.value = 'view-back';
+  view.value = 'basic';
+  syncViewUrl();
+};
+watch(matTab, () => {
+  if (view.value === 'materials') syncViewUrl();
+});
 const waifuChars = computed(() => (webInfo.waifuJson || '').length);
 const bgSourceOptions = [
   { label: '内置壁纸集', value: 'builtin' },
@@ -465,6 +480,19 @@ const bgSourceOptions = [
 ];
 
 onMounted(() => {
+  const q = new URLSearchParams(window.location.search);
+  let saved = null;
+  try {
+    saved = JSON.parse(sessionStorage.getItem(VIEW_STORE_KEY) || 'null');
+  } catch {
+    saved = null;
+  }
+  const wantMaterials = q.get('view') === 'materials' || (q.get('view') === null && saved?.view === 'materials');
+  if (wantMaterials) {
+    view.value = 'materials';
+    const tab = q.get('view') === 'materials' ? q.get('tab') : saved?.tab;
+    if (matTabs.some((t) => t.key === tab)) matTab.value = tab;
+  }
   getWebInfo();
 });
 
@@ -664,128 +692,12 @@ const updateWebInfo = async (value) => {
   height: 100%;
 }
 
-/* 左右布局 */
-.settings-layout {
-  display: flex;
-  gap: 20px;
-  align-items: flex-start;
-}
-
-/* 左侧导航 */
-.settings-nav {
-  width: 208px;
-  flex-shrink: 0;
-  background: var(--admin-card);
-  border-radius: 14px;
-  border: 1px solid var(--admin-border);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
-  overflow: hidden;
-  position: sticky;
-  top: 0;
-}
-.nav-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 16px;
-  border-bottom: 1px solid var(--admin-border);
-  background: var(--admin-subtle);
-}
-.nav-header-icon {
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 9px;
-  color: var(--admin-accent);
-  background: color-mix(in srgb, var(--admin-accent) 12%, var(--admin-card));
-}
-.nav-header-text {
+/* 单栏外壳：视图钻取在页内完成 */
+.settings-shell {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 16px;
   min-width: 0;
-}
-.nav-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--admin-text);
-}
-.nav-sub {
-  font-size: 11.5px;
-  color: var(--admin-text-muted);
-}
-.nav-list {
-  padding: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.nav-item {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 9px;
-  cursor: pointer;
-  font-size: 13.5px;
-  color: var(--admin-text-regular);
-  transition: background 0.15s ease, color 0.15s ease;
-}
-.nav-item:hover {
-  background: var(--admin-active-bg);
-  color: var(--admin-text);
-}
-.nav-item.active {
-  background: var(--admin-active-grad);
-  color: var(--admin-accent);
-  font-weight: 600;
-}
-.nav-item.active::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 20%;
-  bottom: 20%;
-  width: 3px;
-  border-radius: 3px;
-  background: var(--admin-accent);
-}
-.nav-icon {
-  font-size: 15px;
-}
-.nav-label {
-  flex: 1;
-  min-width: 0;
-}
-.nav-count {
-  min-width: 20px;
-  height: 18px;
-  padding: 0 6px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--admin-text-secondary);
-  background: var(--admin-active-bg);
-}
-.nav-item.active .nav-count {
-  color: var(--admin-accent);
-  background: color-mix(in srgb, var(--admin-accent) 14%, var(--admin-card));
-}
-.nav-foot {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 16px;
-  border-top: 1px solid var(--admin-border);
-  font-size: 11.5px;
-  color: var(--admin-text-muted);
 }
 
 /* 右侧内容区 */
@@ -797,18 +709,25 @@ const updateWebInfo = async (value) => {
   gap: 16px;
 }
 
-/* 分区切换动效 */
-.section-swap-enter-active {
-  transition: opacity 0.18s ease, transform 0.18s ease;
+/* 视图钻取动效：前进左滑、返回右滑 */
+.view-forward-enter-active,
+.view-back-enter-active {
+  transition: opacity 0.2s ease, transform 0.2s ease;
 }
-.section-swap-leave-active {
+.view-forward-leave-active,
+.view-back-leave-active {
   transition: opacity 0.12s ease;
 }
-.section-swap-enter-from {
+.view-forward-enter-from {
   opacity: 0;
-  transform: translateY(6px);
+  transform: translateX(18px);
 }
-.section-swap-leave-to {
+.view-back-enter-from {
+  opacity: 0;
+  transform: translateX(-18px);
+}
+.view-forward-leave-to,
+.view-back-leave-to {
   opacity: 0;
 }
 
@@ -864,6 +783,164 @@ const updateWebInfo = async (value) => {
 }
 .section-body {
   padding: 20px;
+}
+
+/* 素材库钻取入口：整卡可点，计数胶囊前置可见 */
+.mat-entry {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  margin-top: 18px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--admin-accent) 26%, var(--admin-border));
+  border-radius: 12px;
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--admin-accent) 9%, var(--admin-card)),
+    color-mix(in srgb, var(--admin-accent) 3%, var(--admin-card)) 55%,
+    var(--admin-card)
+  );
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+.mat-entry:hover {
+  border-color: color-mix(in srgb, var(--admin-accent) 55%, var(--admin-border));
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--admin-accent) 14%, transparent);
+  transform: translateY(-1px);
+}
+.mat-entry-icon {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  color: var(--admin-accent);
+  background: color-mix(in srgb, var(--admin-accent) 14%, var(--admin-card));
+}
+.mat-entry-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.mat-entry-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--admin-text);
+}
+.mat-entry-desc {
+  font-size: 12px;
+  color: var(--admin-text-muted);
+}
+.mat-entry-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+.mat-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--admin-border);
+  background: var(--admin-subtle);
+  font-size: 11.5px;
+  color: var(--admin-text-secondary);
+}
+.mat-stat b {
+  font-weight: 600;
+  color: var(--admin-accent);
+}
+.mat-entry-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--admin-accent);
+}
+.mat-entry-cta .el-icon {
+  transition: transform 0.15s ease;
+}
+.mat-entry:hover .mat-entry-cta .el-icon {
+  transform: translateX(2px);
+}
+
+/* 素材库视图头：返回钻取 + 总量 */
+.mat-header {
+  gap: 10px;
+}
+.mat-back {
+  padding: 4px 6px;
+  font-size: 13px;
+  color: var(--admin-text-secondary);
+}
+.mat-back:hover {
+  color: var(--admin-accent);
+}
+.mat-header-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--admin-border);
+}
+.mat-body {
+  padding: 12px 20px 20px;
+}
+.mat-tabs :deep(.el-tabs__header) {
+  margin-bottom: 14px;
+}
+.mat-tabs :deep(.el-tabs__nav-wrap::after) {
+  height: 1px;
+  background-color: var(--admin-border);
+}
+.mat-tabs :deep(.el-tabs__item) {
+  height: 40px;
+  font-size: 13.5px;
+  color: var(--admin-text-secondary);
+}
+.mat-tabs :deep(.el-tabs__item:hover) {
+  color: var(--admin-text);
+}
+.mat-tabs :deep(.el-tabs__item.is-active) {
+  color: var(--admin-accent);
+  font-weight: 600;
+}
+.mat-tabs :deep(.el-tabs__active-bar) {
+  background-color: var(--admin-accent);
+}
+.mat-tab-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.mat-tab-count {
+  min-width: 18px;
+  height: 16px;
+  padding: 0 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--admin-text-secondary);
+  background: var(--admin-active-bg);
+}
+.mat-tabs :deep(.el-tabs__item.is-active) .mat-tab-count {
+  color: var(--admin-accent);
+  background: color-mix(in srgb, var(--admin-accent) 14%, var(--admin-card));
+}
+.pane-desc {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: var(--admin-text-muted);
 }
 
 /* 表单网格 */
@@ -955,8 +1032,12 @@ const updateWebInfo = async (value) => {
   cursor: zoom-in;
 }
 .media-empty {
-  color: var(--admin-text-muted);
+  width: 100%;
+  height: 100%;
   display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--admin-text-muted);
 }
 .media-side {
   flex: 1;
@@ -1236,30 +1317,21 @@ const updateWebInfo = async (value) => {
   color: var(--admin-text-muted);
 }
 
-/* 窄屏：导航横排、表单单列 */
+/* 窄屏：表单单列、入口胶囊换行 */
 @media (max-width: 900px) {
-  .settings-layout {
-    flex-direction: column;
-  }
-  .settings-nav {
-    width: 100%;
-    position: static;
-  }
-  .nav-list {
-    flex-direction: row;
-    overflow-x: auto;
-  }
-  .nav-item {
-    flex-shrink: 0;
-  }
-  .nav-item.active::before {
-    display: none;
-  }
-  .nav-foot {
-    display: none;
-  }
   .form-grid {
     grid-template-columns: 1fr;
+  }
+  .mat-entry {
+    flex-wrap: wrap;
+  }
+  .mat-entry-stats {
+    order: 3;
+    width: 100%;
+    margin-left: 0;
+  }
+  .mat-entry-cta {
+    margin-left: auto;
   }
 }
 </style>
