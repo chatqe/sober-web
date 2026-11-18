@@ -34,6 +34,7 @@ const ROUTE_TITLE_MAP: Record<string, string> = {
   '/admin/learning/accounts': '墨墨账号',
   '/admin/learning/sync': '词表同步',
   '/admin/learning/essays': '范文管理',
+  '/admin/learning/report': '学习报表',
 }
 
 export const useAdminTabsStore = defineStore('adminTabs', () => {

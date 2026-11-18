@@ -225,6 +225,10 @@ const routes: AppRouteRecordRaw[] = [
                 path: 'learning/essays',
                 name: 'learningEssaysAdmin',
                 component: () => import('../views/admin/learning/Essays.vue')
+            }, {
+                path: 'learning/report',
+                name: 'learningReportAdmin',
+                component: () => import('../views/admin/learning/Report.vue')
             }
         ]
     },

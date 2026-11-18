@@ -35,6 +35,7 @@ const LEARNING_ROUTES = [
   '/admin/learning/accounts',
   '/admin/learning/sync',
   '/admin/learning/essays',
+  '/admin/learning/report',
 ]
 
 describe('后台角色边界', () => {
