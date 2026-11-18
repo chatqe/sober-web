@@ -5,6 +5,7 @@ import type { LearningEssaySaveRequestDTO } from '@/types/modules/learningEssayS
 import type { LearningWebListEssaysParams } from '@/types/modules/learningWebListEssaysParams'
 import type { LearningAdminListEssaysParams } from '@/types/modules/learningAdminListEssaysParams'
 import type { LearningAdminReportOverviewParams } from '@/types/modules/learningAdminReportOverviewParams'
+import type { LearningAdminReviewOverviewParams } from '@/types/modules/learningAdminReviewOverviewParams'
 
 export type { LearningAccountVO } from '@/types/modules/learningAccountVO'
 export type { LearningContextVO } from '@/types/modules/learningContextVO'
@@ -13,6 +14,8 @@ export type { LearningWordVO } from '@/types/modules/learningWordVO'
 export type { LearningEssayVO } from '@/types/modules/learningEssayVO'
 export type { LearningEssayDetailVO } from '@/types/modules/learningEssayDetailVO'
 export type { LearningReportVO } from '@/types/modules/learningReportVO'
+export type { LearningReviewVO } from '@/types/modules/learningReviewVO'
+export type { LearningReviewWordVO } from '@/types/modules/learningReviewWordVO'
 
 const web = getLearningWeb()
 const admin = getLearningAdmin()
@@ -39,4 +42,5 @@ export const learningAdminApi = {
   saveEssay: (id: string, data: LearningEssaySaveRequestDTO) => admin.learningAdminSaveEssay(id, data, ADMIN),
   deleteEssay: async (id: string): Promise<void> => { await admin.learningAdminDeleteEssay(id, ADMIN) },
   getReport: (params: LearningAdminReportOverviewParams) => admin.learningAdminReportOverview(params, ADMIN),
+  getReview: (params: LearningAdminReviewOverviewParams) => admin.learningAdminReviewOverview(params, { ...ADMIN, timeout: 240000 }),
 }

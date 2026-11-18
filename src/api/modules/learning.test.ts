@@ -55,6 +55,7 @@ const cases = [
   ['admin', 'put', `/admin/learning/essays/${largeId}`, () => learningAdminApi.saveEssay(largeId, { title: '范文', content: 'Story' }), { title: '范文', content: 'Story' }],
   ['admin', 'delete', `/admin/learning/essays/${largeId}`, () => learningAdminApi.deleteEssay(largeId), undefined],
   ['admin', 'get', '/admin/learning/report/overview', () => learningAdminApi.getReport({ accountId: largeId, days: '90' }), undefined],
+  ['admin', 'get', '/admin/learning/review/overview', () => learningAdminApi.getReview({ accountId: largeId, refresh: 'true' }), undefined],
 ] as const
 
 describe('学习接口生成客户端与会话拦截器集成', () => {
@@ -69,6 +70,7 @@ describe('学习接口生成客户端与会话拦截器集成', () => {
     if (body) expect(JSON.parse(request.data)).toEqual(body)
     if (url.endsWith('/essays')) expect(request.params).toMatchObject({ accountId: largeId, pageNum: '2', pageSize: '10' })
     if (url.endsWith('/report/overview')) expect(request.params).toEqual({ accountId: largeId, days: '90' })
+    if (url.endsWith('/review/overview')) expect(request.params).toEqual({ accountId: largeId, refresh: 'true' })
   })
 
   it('只解包一次 R 信封', async () => {
