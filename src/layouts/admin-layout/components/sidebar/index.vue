@@ -85,6 +85,7 @@ const menuItems = computed(() =>
       { index: '/admin/learning/accounts', title: '墨墨账号' },
       { index: '/admin/learning/sync', title: '词表同步' },
       { index: '/admin/learning/essays', title: '范文管理' },
+      { index: '/admin/learning/report', title: '学习报表' },
     ]},
     { icon: Notebook,      index: '/admin/category/list',    title: '分类管理', isAdmin: true  },
     { icon: CollectionTag, index: '/admin/tag/list',         title: '标签管理', isAdmin: true  },

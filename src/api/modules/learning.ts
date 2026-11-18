@@ -4,6 +4,7 @@ import type { LearningAccountRequestDTO } from '@/types/modules/learningAccountR
 import type { LearningEssaySaveRequestDTO } from '@/types/modules/learningEssaySaveRequestDTO'
 import type { LearningWebListEssaysParams } from '@/types/modules/learningWebListEssaysParams'
 import type { LearningAdminListEssaysParams } from '@/types/modules/learningAdminListEssaysParams'
+import type { LearningAdminReportOverviewParams } from '@/types/modules/learningAdminReportOverviewParams'
 
 export type { LearningAccountVO } from '@/types/modules/learningAccountVO'
 export type { LearningContextVO } from '@/types/modules/learningContextVO'
@@ -11,6 +12,7 @@ export type { LearningSnapshotVO } from '@/types/modules/learningSnapshotVO'
 export type { LearningWordVO } from '@/types/modules/learningWordVO'
 export type { LearningEssayVO } from '@/types/modules/learningEssayVO'
 export type { LearningEssayDetailVO } from '@/types/modules/learningEssayDetailVO'
+export type { LearningReportVO } from '@/types/modules/learningReportVO'
 
 const web = getLearningWeb()
 const admin = getLearningAdmin()
@@ -36,4 +38,5 @@ export const learningAdminApi = {
   getEssay: (id: string) => admin.learningAdminEssayDetail(id, ADMIN),
   saveEssay: (id: string, data: LearningEssaySaveRequestDTO) => admin.learningAdminSaveEssay(id, data, ADMIN),
   deleteEssay: async (id: string): Promise<void> => { await admin.learningAdminDeleteEssay(id, ADMIN) },
+  getReport: (params: LearningAdminReportOverviewParams) => admin.learningAdminReportOverview(params, ADMIN),
 }
