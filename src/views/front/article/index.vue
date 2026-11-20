@@ -14,14 +14,15 @@
         <!-- 封面（含模糊背景光晕层） -->
         <div class="ad-cover-wrap">
           <div class="ad-cover-backdrop" :style="{ backgroundImage: 'url(' + coverSrc + ')' }" aria-hidden="true"></div>
-          <el-image class="ad-cover"
-                    lazy
-                    :src="coverSrc"
-                    fit="cover">
+          <SmartImage class="ad-cover"
+                      :src="coverSrc"
+                      prefer="hero"
+                      eager
+                      sizes="(max-width: 900px) 100vw, 900px">
             <template #error>
               <div class="ad-cover-fallback"></div>
             </template>
-          </el-image>
+          </SmartImage>
         </div>
 
         <!-- 元信息行 -->
@@ -133,10 +134,10 @@
           <div class="ad-card-head"><el-icon><Reading /></el-icon> 延伸阅读</div>
           <div class="ad-related">
             <div class="ad-related-item" v-for="r in relatedArticles" :key="r.id" @click="goToArticle(r)">
-              <el-image class="ad-related-cover" fit="cover" lazy
-                        :src="!$common.isEmpty(r.articleCover)?r.articleCover:$constant.random_image+r.id">
+              <SmartImage class="ad-related-cover" prefer="thumb" sizes="84px"
+                          :src="!$common.isEmpty(r.articleCover)?r.articleCover:$constant.random_image+r.id">
                 <template #error><div class="ad-related-fallback"></div></template>
-              </el-image>
+              </SmartImage>
               <div class="ad-related-info">
                 <div class="ad-related-title">{{ r.articleTitle }}</div>
                 <div class="ad-related-meta">{{ r.category?.name }} · {{ (r.createTime || '').slice(0, 10) }}</div>
@@ -228,6 +229,8 @@ import { articleApi } from '@/api/index.js'
 const comment = defineAsyncComponent(() => import('../../../components/business/comment/CommentList.vue'))
 const proButton = defineAsyncComponent(() => import('../../../components/base/ProButton.vue'))
 const videoPlayer = defineAsyncComponent(() => import('../../../components/media/VideoPlayer.vue'))
+import SmartImage from '@/components/media/SmartImage.vue'
+import { prefetchCoverVariants } from '@/utils/image/coverVariantCache'
 
 // 导入类型
 import type { CommonUtils, AppConstants } from '@/types'
@@ -304,6 +307,9 @@ const pageUrl = computed(() =>
 const relatedArticles = computed(() =>
   categoryArticles.value.filter((a) => a.id !== id.value).slice(0, 5)
 )
+
+// 延伸阅读封面批量反查变体（头图由 SmartImage 自行预取）
+watch(relatedArticles, list => prefetchCoverVariants(list.map(r => r.articleCover)))
 
 // 上一篇 / 下一篇：在同分类列表中的相邻文章
 const currentIndex = computed(() => categoryArticles.value.findIndex((a) => a.id === id.value))
@@ -713,7 +719,8 @@ const pwdCloseBtn = () => {
 
 .ad-cover-fallback {
   width: 100%;
-  height: 100%;
+  height: 340px;
+  border-radius: 14px;
   background: linear-gradient(135deg, var(--themeBackground), var(--theme, #409eff));
 }
 
@@ -1118,8 +1125,10 @@ const pwdCloseBtn = () => {
 }
 
 .ad-related-fallback {
-  width: 100%;
-  height: 100%;
+  width: 84px;
+  height: 56px;
+  border-radius: 8px;
+  flex-shrink: 0;
   background: rgba(128, 128, 128, 0.22);
 }
 

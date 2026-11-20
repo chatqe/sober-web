@@ -54,6 +54,15 @@ export interface FileDetail extends FileItem {
   variants?: FileVariants;
 }
 
+/** 前台封面变体条目：登记宽高防 CLS + 派生图三档；未登记/外链 URL 后端不下发 */
+export interface FileCoverVariant {
+  width?: number;
+  height?: number;
+  /** transform-按需变换 / none-仅原图 */
+  variantMode?: string;
+  variants?: FileVariants;
+}
+
 /** 分页响应：{list,total,page,pageSize} */
 export interface FilePage<T> {
   list: T[];

@@ -12,6 +12,7 @@ import { ElMessage } from 'element-plus'
 import { getArticleList } from '@/api/modules/article'
 import { listCategories } from '@/api/modules/category'
 import { listPublicTag } from '@/api/modules/tag'
+import { prefetchCoverVariants } from '@/utils/image/coverVariantCache'
 import type { CategoryWebVO } from '@/types/modules/categoryWebVO'
 import type { TagWebVO } from '@/types/modules/tagWebVO'
 
@@ -55,6 +56,8 @@ export function useArticleOverview() {
       total.value = page?.total ?? articles.value.length
       categories.value = categoryList ?? []
       tags.value = tagList ?? []
+      // 批量反查封面变体（srcset + 宽高防 CLS）；不阻塞加载，失败回退原图
+      prefetchCoverVariants(articles.value.map(a => a.articleCover))
     } catch (error: any) {
       ElMessage.error(error?.message || '数据加载失败')
     } finally {

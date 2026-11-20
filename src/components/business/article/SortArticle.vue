@@ -6,10 +6,9 @@
          @click="router.push({path: '/article', query: {id: article.id}})">
       <!-- 封面 -->
       <div class="recent-post-item-image">
-        <el-image class="my-el-image"
-                  lazy
-                  :src="!$common.isEmpty(article.articleCover)?article.articleCover:$constant.random_image+new Date()+Math.floor(Math.random()*10)"
-                  fit="cover">
+        <SmartImage class="my-el-image"
+                    :src="!$common.isEmpty(article.articleCover)?article.articleCover:$constant.random_image+new Date()+Math.floor(Math.random()*10)"
+                    sizes="(max-width: 600px) 100vw, (max-width: 900px) 50vw, 33vw">
           <template #error>
             <div class="image-slot myCenter" style="background-color: var(--lightGreen)">
               <div class="error-text">
@@ -17,7 +16,7 @@
               </div>
             </div>
           </template>
-        </el-image>
+        </SmartImage>
       </div>
       <!-- 内容 -->
       <div class="recent-post-item-post card-bg">
@@ -136,8 +135,10 @@
 </template>
 
 <script setup>
-import { inject } from 'vue';
+import { inject, watch } from 'vue';
 import router from '@/router';
+import SmartImage from '@/components/media/SmartImage.vue';
+import { prefetchCoverVariants } from '@/utils/image/coverVariantCache';
 
 // 定义props
 const props = defineProps({
@@ -145,6 +146,9 @@ const props = defineProps({
     type: Array
   }
 });
+
+// 列表数据到达后批量反查封面变体（缓存去重，不阻塞渲染）
+watch(() => props.articleList, list => prefetchCoverVariants((list || []).map(a => a.articleCover)), { immediate: true });
 
 // 获取公共属性
 const $common = inject('$common');
@@ -177,11 +181,11 @@ const $constant = inject('$constant');
     height: 170px;
   }
 
-  .recent-post-item-image ::v-deep(.el-image__inner) {
+  .recent-post-item-image :deep(img.smart-image) {
     transition: all 1s;
   }
 
-  .recent-post-item-image ::v-deep(.el-image__inner):hover {
+  .recent-post-item-image :deep(img.smart-image):hover {
     transform: scale(1.2);
   }
 
@@ -235,7 +239,13 @@ const $constant = inject('$constant');
     color: var(--white);
   }
 
-  .error-text {
+  /* 加载失败兜底：插槽直接替掉 img，需自撑满封面容器 */
+.recent-post-item-image .image-slot {
+  width: 100%;
+  height: 100%;
+}
+
+.error-text {
     font-size: 20px;
     line-height: 1.8;
     letter-spacing: 4px;

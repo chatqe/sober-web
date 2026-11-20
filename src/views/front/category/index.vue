@@ -23,7 +23,7 @@
       <div v-for="article in filteredArticles" :key="article.id"
            class="post-card" @click="goArticle(article)">
         <div class="card-cover" v-if="article.articleCover">
-          <el-image :src="article.articleCover" fit="cover" lazy />
+          <SmartImage :src="article.articleCover" sizes="(max-width: 720px) 100vw, (max-width: 1000px) 50vw, 25vw"/>
         </div>
         <div class="card-body">
           <div class="card-title">{{ article.articleTitle }}</div>
@@ -48,6 +48,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Top, View } from '@element-plus/icons-vue'
 import { useArticleOverview, toSlashDate, type OverviewArticle } from '@/composables/useArticleOverview'
+import SmartImage from '@/components/media/SmartImage.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -185,13 +186,13 @@ onMounted(load)
   overflow: hidden;
 }
 
-.card-cover .el-image {
+.card-cover img.smart-image {
   width: 100%;
   height: 100%;
   transition: transform 0.4s ease;
 }
 
-.post-card:hover .card-cover .el-image {
+.post-card:hover .card-cover img.smart-image {
   transform: scale(1.05);
 }
 

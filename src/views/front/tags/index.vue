@@ -30,8 +30,8 @@
         <article v-for="article in pagedArticles" :key="article.id"
                  class="post-card" :class="{ 'has-cover': !!article.articleCover }"
                  @click="goArticle(article)">
-          <img class="post-cover" v-if="article.articleCover" :src="article.articleCover"
-               loading="lazy" decoding="async" alt=""/>
+          <SmartImage class="post-cover" v-if="article.articleCover" :src="article.articleCover"
+                      sizes="480px" alt=""/>
           <div class="post-content">
             <time class="post-date">{{ formatEnDate(article.createTime) }}</time>
             <div class="post-title-row"><h2>{{ article.articleTitle }}</h2></div>
@@ -84,6 +84,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowRight, ChatDotRound, PriceTag, View } from '@element-plus/icons-vue'
 import { formatEnDate, useArticleOverview, type OverviewArticle } from '@/composables/useArticleOverview'
+import SmartImage from '@/components/media/SmartImage.vue'
 
 const router = useRouter()
 const route = useRoute()

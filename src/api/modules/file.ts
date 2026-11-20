@@ -1,7 +1,7 @@
 /**
  * 文件模块 API（媒体库 / 回收站 / 治理 / 引用）
  *
- * 全部走管理端会话；接口返回 {list,total,page,pageSize} 或逐条结果对象。
+ * 管理端为主，含 C 端选图与公开封面变体端点；接口返回 {list,total,page,pageSize} 或逐条结果对象。
  *
  * @author Joy
  * @since 2026-10-26
@@ -13,6 +13,7 @@ import type {
   FileBatchResult,
   FileCoverBackfillParams,
   FileCoverBackfillResult,
+  FileCoverVariant,
   FileDeleteParams,
   FileDetail,
   FileItem,
@@ -58,6 +59,12 @@ export const updateFile = async (params: FileUpdateParams): Promise<FileItem> =>
 /** 我的图片分页：C 端选图容器使用，拥有者由后端按会话强制过滤 */
 export const listMyFiles = async (params: FileListParams = {}): Promise<FilePage<FileItem>> => {
     const res = await request.post<FilePage<FileItem>>('/file/my/list', params, { authScope: 'web' });
+    return res.data;
+};
+
+/** 批量反查前台封面变体：公开端点，未登记/外链/回收站 URL 不返回（前端回退原图） */
+export const fetchCoverVariants = async (urls: string[]): Promise<Record<string, FileCoverVariant>> => {
+    const res = await request.post<Record<string, FileCoverVariant>>('/file/coverVariants', { urls });
     return res.data;
 };
 

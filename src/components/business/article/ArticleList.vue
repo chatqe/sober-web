@@ -20,10 +20,9 @@
          @click="router.push({path: '/article', query: {id: article.id}})">
       <!-- 封面 -->
       <div class="recent-post-item-image" :class="{ leftImage: index % 2 !== 0, rightImage: index % 2 === 0 }">
-        <el-image class="my-el-image"
-                  lazy
-                  :src="!$common.isEmpty(article.articleCover)?article.articleCover:$constant.random_image+new Date()+Math.floor(Math.random()*10)"
-                  fit="cover">
+        <SmartImage class="my-el-image"
+                    :src="!$common.isEmpty(article.articleCover)?article.articleCover:$constant.random_image+new Date()+Math.floor(Math.random()*10)"
+                    sizes="(max-width: 700px) 100vw, 390px">
           <template #error>
             <div class="image-slot myCenter" style="background-color: var(--lightGreen)">
               <div class="error-text">
@@ -31,7 +30,7 @@
               </div>
             </div>
           </template>
-        </el-image>
+        </SmartImage>
       </div>
       <!-- 内容 -->
       <div class="recent-post-item-post" :class="{ leftImage: index % 2 === 0, rightImage: index % 2 !== 0 }">
@@ -151,9 +150,11 @@
 </template>
 
 <script setup lang="ts">
-import {inject} from 'vue'
+import {inject, watch} from 'vue'
 import router from '@/router'
 import {useUserStore, useWebInfoStore} from '@/stores'
+import SmartImage from '@/components/media/SmartImage.vue'
+import {prefetchCoverVariants} from '@/utils/image/coverVariantCache'
 import type { CommonUtils, AppConstants, Article } from '@/types'
 
 // 获取注入的全局属性
@@ -173,6 +174,9 @@ const props = defineProps({
     default: () => []
   }
 })
+
+// 列表数据到达后批量反查封面变体（缓存去重，不阻塞渲染）
+watch(() => props.articleList, list => prefetchCoverVariants(list.map(a => a.articleCover)), { immediate: true })
 </script>
 
 <style scoped>
@@ -209,11 +213,11 @@ const props = defineProps({
   height: 100%;
 }
 
-.recent-post-item-image ::v-deep(.el-image__inner) {
+.recent-post-item-image :deep(img.smart-image) {
   transition: all 1s;
 }
 
-.recent-post-item-image ::v-deep(.el-image__inner):hover {
+.recent-post-item-image :deep(img.smart-image):hover {
   transform: scale(1.2);
 }
 
@@ -287,6 +291,12 @@ const props = defineProps({
 .sort-label span:hover {
   background-color: var(--themeBackground);
   color: var(--white);
+}
+
+/* 加载失败兜底：插槽直接替掉 img，需自撑满封面容器 */
+.recent-post-item-image .image-slot {
+  width: 100%;
+  height: 100%;
 }
 
 .error-text {

@@ -12,8 +12,8 @@
                    :to="{ path: '/category', query: { c: String(cate.id) } }"
                    :aria-label="`查看分类：${cate.name}`">
         <div class="card-media">
-          <img v-if="coverOf(String(cate.id))" :src="coverOf(String(cate.id))"
-               :alt="cate.name" loading="lazy" decoding="async"/>
+          <SmartImage v-if="coverOf(String(cate.id))" :src="coverOf(String(cate.id)) || ''"
+                      :alt="cate.name" sizes="(max-width: 720px) 100vw, 400px"/>
         </div>
         <div class="card-overlay">
           <h2>{{ cate.name }}</h2>
@@ -37,6 +37,7 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
 import { useArticleOverview } from '@/composables/useArticleOverview'
+import SmartImage from '@/components/media/SmartImage.vue'
 
 const { loading, articles, categories, categoryCounts, load } = useArticleOverview()
 

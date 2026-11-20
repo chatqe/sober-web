@@ -67,8 +67,7 @@
              @click="router.push({path: '/article', query: {id: article.id}})">
           <div class="aside-post-detail">
             <div class="aside-post-image">
-              <el-image lazy class="my-el-image" :src="article.articleCover" fit="cover"
-              >
+              <SmartImage class="my-el-image" :src="article.articleCover" prefer="thumb" sizes="120px">
                 <template #error>
                   <div class="image-slot">
                     <div class="error-aside-image">
@@ -76,7 +75,7 @@
                     </div>
                   </div>
                 </template>
-              </el-image>
+              </SmartImage>
             </div>
             <div class="aside-post-title">
               {{ article.articleTitle }}
@@ -144,6 +143,8 @@ import {portalApi, type PortalOverview} from '@/api/modules/portal'
 import {listTagCloud} from '@/api/modules/tag'
 import Danmaku from "../danmaku/Danmaku.vue"
 import TagCloud from 'TagCloud'
+import SmartImage from '@/components/media/SmartImage.vue'
+import { prefetchCoverVariants } from '@/utils/image/coverVariantCache'
 import type { ArticleDetail } from '@/api/types'
 
 // 定义注入的类型
@@ -293,6 +294,8 @@ const getRecommendArticles = async (): Promise<void> => {
     const res = await articleApi.getArticleList(pagination.value)
     if (!$common.isEmpty(res)) {
       recommendArticles.value = res.list
+      // 批量反查封面变体；小图取 thumb 档，未登记回退原图
+      prefetchCoverVariants(res.list.map((a: ArticleDetail) => a.articleCover))
     }
   } catch (error: any) {
     ElMessage({
@@ -424,6 +427,12 @@ const onTagCloudClick = (e: MouseEvent): void => {
   border-radius: 0.4rem;
   margin-right: 8px;
   overflow: hidden;
+}
+
+/* 加载失败兜底：插槽直接替掉 img，需自撑满封面容器 */
+.aside-post-image .image-slot {
+  width: 100%;
+  height: 100%;
 }
 
 .error-aside-image {

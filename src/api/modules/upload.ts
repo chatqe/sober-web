@@ -139,18 +139,13 @@ export const proxyUpload = async (
 };
 
 /**
- * 文件登记入参：在生成层 FileCreateReqVO 之上补充前端仍在下发的业务字段。
+ * 文件登记入参：直接使用生成层 FileCreateReqVO。
  *
- * 后端 FileCreateReqVO 并没有 scene/fileHash（Spring Boot 默认忽略未知属性，不会报错），
- * 保留下发是因为 C 端登记走 /file/register（该端点目前后端并不存在，属待清理的存量差异）。
- * 在此显式声明而不是静默删字段，是为了让这个差异在类型上可见、可搜。
+ * 后端 /file/register 已存在（后台与 C 端共用，拥有者取自会话），
+ * 且 FileBaseVO 已含 scene/fileHash/width/height，无需再额外扩展字段。
+ * 保留别名只为语义清晰：登记与上传凭证入参是两回事。
  */
-export type FileRegisterPayload = FileCreateReqVO & {
-  /** 业务场景（avatar/comment/moment/article-cover/system...） */
-  scene?: string;
-  /** 文件内容 SHA-256，命中秒传时由前端带上 */
-  fileHash?: string;
-};
+export type FileRegisterPayload = FileCreateReqVO;
 
 /** 业务场景(scene)由调用方直接给定，与后端 FileSceneEnum 取值一致；不再做前缀→场景映射，避免失配落 unknown。 */
 
