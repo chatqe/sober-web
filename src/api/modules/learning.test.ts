@@ -3,8 +3,8 @@ import { createPinia, setActivePinia } from 'pinia'
 import { useAuthStore } from '@/stores/modules/auth'
 import type { InternalAxiosRequestConfig } from 'axios'
 
-const { transport } = vi.hoisted(() => ({ transport: vi.fn() }))
-vi.mock('element-plus', () => ({ ElMessage: { error: vi.fn(), warning: vi.fn() } }))
+const { transport, errorToast } = vi.hoisted(() => ({ transport: vi.fn(), errorToast: vi.fn() }))
+vi.mock('element-plus', () => ({ ElMessage: { error: errorToast, warning: vi.fn() } }))
 vi.mock('axios', async importOriginal => {
   const actual = await importOriginal<typeof import('axios')>()
   return { ...actual, default: Object.assign(actual.default, {
@@ -18,6 +18,7 @@ const largeId = '9007199254741099'
 let requests: InternalAxiosRequestConfig[]
 let responseData: unknown
 let responseCode: number
+let responseMsg: string
 
 beforeEach(() => {
   localStorage.clear()
@@ -32,9 +33,11 @@ beforeEach(() => {
   requests = []
   responseData = { id: largeId }
   responseCode = 200
+  responseMsg = '墨墨同步失败'
+  errorToast.mockClear()
   transport.mockImplementation(async config => {
     requests.push(config)
-    return { data: { code: responseCode, data: responseData, msg: '墨墨同步失败' }, status: 200, statusText: 'OK', headers: {}, config }
+    return { data: { code: responseCode, data: responseData, msg: responseMsg }, status: 200, statusText: 'OK', headers: {}, config }
   })
 })
 
@@ -55,6 +58,7 @@ const cases = [
   ['admin', 'put', `/admin/learning/essays/${largeId}`, () => learningAdminApi.saveEssay(largeId, { title: '范文', content: 'Story' }), { title: '范文', content: 'Story' }],
   ['admin', 'delete', `/admin/learning/essays/${largeId}`, () => learningAdminApi.deleteEssay(largeId), undefined],
   ['admin', 'get', '/admin/learning/report/overview', () => learningAdminApi.getReport({ accountId: largeId, days: '90' }), undefined],
+  ['admin', 'get', '/admin/learning/review/overview', () => learningAdminApi.getReview({ accountId: largeId, refresh: 'true' }), undefined],
 ] as const
 
 describe('学习接口生成客户端与会话拦截器集成', () => {
@@ -69,6 +73,7 @@ describe('学习接口生成客户端与会话拦截器集成', () => {
     if (body) expect(JSON.parse(request.data)).toEqual(body)
     if (url.endsWith('/essays')) expect(request.params).toMatchObject({ accountId: largeId, pageNum: '2', pageSize: '10' })
     if (url.endsWith('/report/overview')) expect(request.params).toEqual({ accountId: largeId, days: '90' })
+    if (url.endsWith('/review/overview')) expect(request.params).toEqual({ accountId: largeId, refresh: 'true' })
   })
 
   it('只解包一次 R 信封', async () => {
@@ -81,5 +86,14 @@ describe('学习接口生成客户端与会话拦截器集成', () => {
     await expect(learningAdminApi.syncAccount(largeId)).rejects.toMatchObject({ status: 502 })
     expect(useAuthStore().admin.token).toBe('a'.repeat(64))
     expect(useAuthStore().web.token).toBe('w'.repeat(64))
+  })
+
+  it('复习刷新 silent：拦截器不弹错，冷却 warning 由组件唯一发出（防双弹）', async () => {
+    responseCode = 500
+    responseMsg = '此账号复习数据正在刷新或处于60秒冷却期，请稍后重试'
+    await expect(learningAdminApi.getReview({ accountId: largeId, refresh: 'true' }))
+      .rejects.toMatchObject({ status: 500 })
+    expect(requests[0].silent).toBe(true)
+    expect(errorToast).not.toHaveBeenCalled()
   })
 })
