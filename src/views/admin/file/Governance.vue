@@ -22,8 +22,11 @@
       <div class="toolbar">
         <el-input v-model="scanQuery.prefix" placeholder="key 前缀，如 avatar/；留空表示整个 bucket" class="prefix" />
         <el-input-number v-model="scanQuery.limit" :min="1" :max="5000" :step="100" />
-        <el-button type="primary" :loading="scanning" @click="handleScan">扫描</el-button>
+        <el-button type="primary" :loading="scanning" :disabled="scanUnsupported" @click="handleScan">扫描</el-button>
       </div>
+
+      <el-alert v-if="scanUnsupported" type="warning" :closable="false" show-icon class="summary"
+                :title="scanResult?.unsupportedReason || '当前存储不支持孤儿扫描/补登记'" />
 
       <el-alert v-if="scanResult" type="info" :closable="false" show-icon class="summary"
                 :title="`存储=${scanResult.storeType} 扫描=${scanResult.scanned} 已登记=${scanResult.registered} 未登记=${scanResult.orphanCount}${scanResult.truncated ? '（结果被 limit 截断）' : ''}`" />
@@ -45,7 +48,7 @@
         <span class="hint">已选 {{ selectedKeys.length }} 个 key</span>
         <el-switch v-model="backfillDryRun" />
         <span class="hint">{{ backfillDryRun ? '仅预演，不写库' : '真实写入' }}</span>
-        <el-button type="primary" :disabled="!selectedKeys.length" :loading="backfilling" @click="handleBackfill">
+        <el-button type="primary" :disabled="!selectedKeys.length || scanUnsupported" :loading="backfilling" @click="handleBackfill">
           补登记
         </el-button>
       </div>
@@ -62,6 +65,38 @@
         <el-table-column prop="reason" label="原因" min-width="140" show-overflow-tooltip />
         <el-table-column label="场景" width="110" align="center">
           <template #default="{ row }">{{ row.scene ? sceneLabel(row.scene) : '-' }}</template>
+        </el-table-column>
+      </el-table>
+    </el-card>
+
+    <el-card shadow="never" class="panel">
+      <template #header>
+        <div class="panel-header">
+          <span>封面引用回填</span>
+          <span class="hint">为存量文章补齐缺失的封面引用（已绑定幂等跳过）；未登记/外链封面只报告不处理</span>
+        </div>
+      </template>
+
+      <div class="toolbar">
+        <el-switch v-model="coverDryRun" />
+        <span class="hint">{{ coverDryRun ? '仅预演，不写库' : '真实回填引用' }}</span>
+        <el-button type="primary" :loading="coverBackfilling" @click="handleCoverBackfill">回填封面引用</el-button>
+      </div>
+
+      <el-alert v-if="coverResult" type="info" :closable="false" show-icon class="summary"
+                :title="`${coverResult.dryRun ? '预演' : '已执行'}：扫描 ${coverResult.scanned} 篇，新绑定 ${coverResult.bound}，已存在 ${coverResult.alreadyBound}，未登记 ${coverResult.unresolved}`" />
+
+      <el-table v-if="coverResult" :data="coverResult.list" border size="small" max-height="300"
+                empty-text="没有带封面的文章">
+        <el-table-column prop="articleId" label="文章ID" width="90" align="center" />
+        <el-table-column prop="cover" label="封面" min-width="240" show-overflow-tooltip />
+        <el-table-column label="文件ID" width="90" align="center">
+          <template #default="{ row }">{{ row.fileId ?? '-' }}</template>
+        </el-table-column>
+        <el-table-column label="动作" width="100" align="center">
+          <template #default="{ row }">
+            <el-tag :type="coverActionTag(row.action)" size="small">{{ coverBackfillActionLabel(row.action) }}</el-tag>
+          </template>
         </el-table-column>
       </el-table>
     </el-card>
@@ -141,7 +176,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Tools } from '@element-plus/icons-vue';
@@ -150,11 +185,12 @@ import { fileApi } from '@/api/index';
 import { FILE_SCENES } from '@/api/types';
 import type {
   FileBatchResult,
+  FileCoverBackfillResult,
   FileItem,
   FileOrphanBackfillResult,
   FileOrphanScanResult
 } from '@/api/types';
-import { formatBytes, formatTime, sceneLabel } from '@/utils/file/fileFormat';
+import { formatBytes, formatTime, sceneLabel, coverBackfillActionLabel } from '@/utils/file/fileFormat';
 
 const router = useRouter();
 
@@ -165,6 +201,8 @@ const batching = ref(false);
 
 const scanQuery = reactive({ prefix: '', limit: 1000 });
 const scanResult = ref<FileOrphanScanResult | null>(null);
+/** 后端明确降级（cfbed/本地无对象列表接口）时禁用扫描/补登记 */
+const scanUnsupported = computed(() => scanResult.value?.supported === false);
 const selectedKeys = ref<string[]>([]);
 const backfillDryRun = ref(true);
 const backfillResult = ref<FileOrphanBackfillResult | null>(null);
@@ -177,6 +215,14 @@ const batchDryRun = ref(true);
 const batchForce = ref(false);
 const batchResult = ref<FileBatchResult | null>(null);
 
+const coverBackfilling = ref(false);
+const coverDryRun = ref(true);
+const coverResult = ref<FileCoverBackfillResult | null>(null);
+
+/** 回填动作标签色：新绑定绿、待绑定黄、未登记灰、已存在蓝 */
+const coverActionTag = (action: string): 'success' | 'warning' | 'info' | 'primary' =>
+  action === 'bound' ? 'success' : action === 'would-bind' ? 'warning' : action === 'unresolved' ? 'info' : 'primary';
+
 /** 七牛 putTime 以 100ns 为单位，本地存储可能为空 */
 const formatPutTime = (value?: number): string =>
   value ? new Date(value / 10000).toLocaleString() : '-';
@@ -187,7 +233,11 @@ const handleScan = async (): Promise<void> => {
     scanResult.value = await fileApi.scanFileOrphans({ ...scanQuery, dryRun: true });
     backfillResult.value = null;
     selectedKeys.value = [];
-    if (!scanResult.value.list?.length) ElMessage.info('该前缀下没有可扫描对象');
+    if (scanResult.value.supported === false) {
+      ElMessage.warning(scanResult.value.unsupportedReason || '当前存储不支持孤儿扫描');
+    } else if (!scanResult.value.list?.length) {
+      ElMessage.info('该前缀下没有可扫描对象');
+    }
   } catch {
     // 拦截器统一提示
   } finally {
@@ -275,6 +325,29 @@ const handleBatch = async (): Promise<void> => {
     // 拦截器统一提示
   } finally {
     batching.value = false;
+  }
+};
+
+const handleCoverBackfill = async (): Promise<void> => {
+  if (!coverDryRun.value) {
+    try {
+      await ElMessageBox.confirm('将为存量文章补齐缺失的封面引用（已绑定的幂等跳过），是否继续？', '封面引用回填', {
+        confirmButtonText: '回填', cancelButtonText: '取消', type: 'warning'
+      });
+    } catch {
+      return;
+    }
+  }
+  coverBackfilling.value = true;
+  try {
+    coverResult.value = await fileApi.backfillArticleCovers({ dryRun: coverDryRun.value });
+    ElMessage.success(coverDryRun.value ? '预演完成，未写入数据' : '封面引用回填完成');
+    // 真实回填会改变 ref_count，未引用清单需同步刷新
+    if (!coverDryRun.value) await loadUnreferenced();
+  } catch {
+    // 拦截器统一提示
+  } finally {
+    coverBackfilling.value = false;
   }
 };
 

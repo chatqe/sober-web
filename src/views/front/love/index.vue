@@ -404,7 +404,7 @@
                  destroy-on-close
                  center>
         <div>
-          <uploadPicture scope="web" :prefix="'love/' + pictureType" @addPicture="addPicture" :maxSize="2"
+          <uploadPicture scope="web" :prefix="'love-album'" @addPicture="addPicture" :maxSize="2"
                          :maxNumber="1"></uploadPicture>
         </div>
       </el-dialog>

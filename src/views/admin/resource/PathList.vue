@@ -67,7 +67,7 @@
                :close-on-click-modal="false"
                destroy-on-close
                class="pro-dialog">
-      <uploadPicture scope="admin" class="form-uploader" :prefix="resourcePath.type + 'Cover'" @addPicture="addPicture" :maxSize="2"
+      <uploadPicture scope="admin" class="form-uploader" :prefix="'resource-cover'" @addPicture="addPicture" :maxSize="2"
                      :maxNumber="1" />
     </el-dialog>
 
@@ -78,7 +78,7 @@
                :close-on-click-modal="false"
                destroy-on-close
                class="pro-dialog">
-      <uploadPicture scope="admin" class="form-uploader" :prefix="resourcePath.type + 'Url'" @addPicture="addFile" :maxSize="10"
+      <uploadPicture scope="admin" class="form-uploader" :prefix="'resource-cover'" :scene-by-type="true" @addPicture="addFile" :maxSize="10"
                      :maxNumber="1" :listType="'text'" :accept="'image/*, video/*, audio/*'" />
     </el-dialog>
 

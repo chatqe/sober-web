@@ -7,9 +7,12 @@
  * @since 2026-10-26
  */
 import request from '@/utils/request';
+import type { SessionScope } from '@/auth/types';
 import type {
   FileBatchParams,
   FileBatchResult,
+  FileCoverBackfillParams,
+  FileCoverBackfillResult,
   FileDeleteParams,
   FileDetail,
   FileItem,
@@ -83,6 +86,13 @@ export const backfillFileOrphans = async (params: FileOrphanBackfillParams): Pro
     return res.data;
 };
 
+/** 存量文章封面引用回填：只补缺失引用，默认 dryRun 只预演 */
+export const backfillArticleCovers = async (params: FileCoverBackfillParams = {}): Promise<FileCoverBackfillResult> => {
+    const res = await request.post<FileCoverBackfillResult>('/file/backfill/article-cover',
+        { dryRun: params.dryRun !== false }, ADMIN);
+    return res.data;
+};
+
 /** 未引用清单 */
 export const listUnreferencedFiles = async (params: FileUnreferencedParams = {}): Promise<FileUnreferencedResult> => {
     const res = await request.post<FileUnreferencedResult>('/file/unreferenced/list', params, ADMIN);
@@ -96,20 +106,20 @@ export const batchFiles = async (params: FileBatchParams): Promise<FileBatchResu
     return res.data;
 };
 
-/** 查询文件引用 */
-export const listFileRefs = async (params: FileRefListParams): Promise<FilePage<FileRefItem>> => {
-    const res = await request.post<FilePage<FileRefItem>>('/file/ref/list', params, ADMIN);
+/** 查询文件引用（后端 byFileId 为 EITHER，默认 admin，C 端可传 web） */
+export const listFileRefs = async (params: FileRefListParams, scope: SessionScope = 'admin'): Promise<FilePage<FileRefItem>> => {
+    const res = await request.post<FilePage<FileRefItem>>('/file/ref/list', params, { authScope: scope });
     return res.data;
 };
 
-/** 绑定引用（幂等） */
-export const bindFileRef = async (params: FileRefBindParams): Promise<FileRefItem> => {
-    const res = await request.post<FileRefItem>('/file/ref/bind', params, ADMIN);
+/** 绑定引用（幂等；后端 EITHER，默认 admin，C 端可传 web） */
+export const bindFileRef = async (params: FileRefBindParams, scope: SessionScope = 'admin'): Promise<FileRefItem> => {
+    const res = await request.post<FileRefItem>('/file/ref/bind', params, { authScope: scope });
     return res.data;
 };
 
-/** 解绑引用（幂等） */
-export const unbindFileRef = async (params: Omit<FileRefBindParams, 'sort' | 'status'>): Promise<boolean> => {
-    const res = await request.post<boolean>('/file/ref/unbind', params, ADMIN);
+/** 解绑引用（幂等；后端 EITHER，默认 admin，C 端可传 web） */
+export const unbindFileRef = async (params: Omit<FileRefBindParams, 'sort' | 'status'>, scope: SessionScope = 'admin'): Promise<boolean> => {
+    const res = await request.post<boolean>('/file/ref/unbind', params, { authScope: scope });
     return res.data;
 };

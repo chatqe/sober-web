@@ -54,6 +54,7 @@ import { ElMessage } from 'element-plus';
 import type { UploadRequestOptions } from 'element-plus';
 import { isCancel } from 'axios';
 import { uploadApi } from '@/api/index.js';
+import { resolveUploadName } from '@/utils/file/uploadName';
 import { useAuthStore } from '@/stores/modules/auth';
 import type { SessionScope } from '@/auth/types';
 import type { MediaUploadResult } from '@/api/modules/upload';
@@ -81,6 +82,10 @@ interface UploadProps {
   accept: string;
   maxSize: number;
   maxNumber: number;
+  /** 按文件 MIME 将 scene 分流到 media-video/media-audio，其余回退 prefix（默认关） */
+  sceneByType?: boolean;
+  /** 上传命名（可选）：仅作展示名，且仅单文件上传生效；批量保留各自原名 */
+  fileName?: string;
 }
 
 // 定义props
@@ -90,7 +95,9 @@ const props = withDefaults(defineProps<UploadProps>(), {
   storeType: () => localStorage.getItem("defaultStoreType") || "",
   accept: "image/*",
   maxSize: 5,
-  maxNumber: 5
+  maxNumber: 5,
+  sceneByType: false,
+  fileName: ''
 });
 
 // 定义emits
@@ -112,10 +119,20 @@ function submitUpload(): void {
   uploadRef.value.submit();
 }
 
+// 依据文件 MIME 决定 scene：开启 sceneByType 时视频/音频分别归 media-video/media-audio，其余用 prefix
+function sceneOf(file: File): string {
+  if (!props.sceneByType) return props.prefix;
+  const type = file.type || '';
+  if (type.startsWith('video/')) return 'media-video';
+  if (type.startsWith('audio/')) return 'media-audio';
+  return props.prefix;
+}
+
 // 自定义上传
 function customUpload(options: UploadRequestOptions): Promise<MediaUploadResult> {
-  return uploadApi.uploadMedia(options.file, props.scope, props.prefix, props.storeType,
+  return uploadApi.uploadMedia(options.file, props.scope, sceneOf(options.file), props.storeType,
     $constant.qiniuUrl, $constant.qiniuDownload, {
+      fileName: resolveUploadName(props.fileName, uploadRef.value?.uploadFiles?.length ?? 1),
       onProgress: options.onProgress,
       onCompressed: ({ originalSize, size }) => {
         if (disposed) return;

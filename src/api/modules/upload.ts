@@ -119,6 +119,26 @@ export const saveFile = async (file: FileRegisterPayload, scope: SessionScope): 
 };
 
 /**
+ * cfbed 后端代理上传：只把文件与场景元数据发到 /file/proxyUpload。
+ *
+ * 认证码（authCode）/ API Token 与 file_info 登记全部在服务端完成，
+ * 前端不请求七牛 uptoken、绝不直连图床主机。返回体为已登记的 FileRespVO，
+ * 访问地址由服务端回传的 cdnDomain + storagePath 拼成。
+ */
+export const proxyUpload = async (
+    data: FormData, scope: SessionScope, options: UploadOptions = {}
+): Promise<{ url: string }> => {
+    const auth = useAuthStore();
+    auth.readStorage(scope);
+    const res = await request.upload<FileRespVO>('/file/proxyUpload', data, { authScope: scope }, options);
+    const file = res.data;
+    const cdn = (file.cdnDomain || '').replace(/\/+$/, '');
+    const path = (file.storagePath || '').replace(/^\/+/, '');
+    const url = cdn ? `${cdn}/${path}` : (file.storagePath || '');
+    return { url };
+};
+
+/**
  * 文件登记入参：在生成层 FileCreateReqVO 之上补充前端仍在下发的业务字段。
  *
  * 后端 FileCreateReqVO 并没有 scene/fileHash（Spring Boot 默认忽略未知属性，不会报错），
@@ -132,30 +152,12 @@ export type FileRegisterPayload = FileCreateReqVO & {
   fileHash?: string;
 };
 
-/** 前端上传前缀 → 后端业务场景，避免把 articleCover/graffiti 直接当 scene 落库。 */
-const SCENE_BY_PREFIX: Record<string, string> = {
-    avatar: 'avatar',
-    userAvatar: 'avatar',
-    graffiti: 'comment',
-    comment: 'comment',
-    moment: 'moment',
-    cover: 'article-cover',
-    articleCover: 'article-cover',
-    articlePicture: 'article-content',
-    // 站点级素材：logo、背景图、随机头像
-    webAvatar: 'system',
-    webBackgroundImage: 'system',
-    randomAvatar: 'system',
-    // 随机封面库：单独成类，便于在媒体库按“随机封面”筛选
-    randomCover: 'random-cover'
-};
-
-const sceneOf = (prefix: string): string => SCENE_BY_PREFIX[prefix] ?? 'unknown';
+/** 业务场景(scene)由调用方直接给定，与后端 FileSceneEnum 取值一致；不再做前缀→场景映射，避免失配落 unknown。 */
 
 export interface MediaUploadResult { url: string; snapshot: SessionSnapshot; registered: boolean }
 
 /** 上传链始终绑定发起时的身份，异步步骤之间不允许切换账号。 */
-export async function uploadMedia(file: File, scope: SessionScope, prefix: string,
+export async function uploadMedia(file: File, scope: SessionScope, scene: string,
     storeType: string, qiniuUrl: string, qiniuDownload: string,
     options: UploadOptions = {}): Promise<MediaUploadResult> {
     const auth = useAuthStore();
@@ -179,13 +181,24 @@ export async function uploadMedia(file: File, scope: SessionScope, prefix: strin
     const payload = compressed.file;
 
     const mimeType = payload.type || 'application/octet-stream';
-    const scene = sceneOf(prefix);
     // 允许调用方自定义落库文件名（用于列表展示与搜索）；未给后缀时补回原扩展名，避免生成无扩展对象
     const customName = options.fileName?.trim();
     let displayName = payload.name;
     if (customName) {
         const originalExt = payload.name.includes('.') ? payload.name.split('.').pop() : '';
         displayName = originalExt && !customName.includes('.') ? `${customName}.${originalExt}` : customName;
+    }
+    // cfbed：后端代理上传，不发七牛 uptoken、不直连图床；scene 白名单/大小/摘要与 file_info 登记都由服务端把关
+    if (storeType === 'cfbed') {
+        const data = new FormData();
+        data.append('file', payload);
+        data.append('scene', scene);
+        data.append('originalName', displayName);
+        data.append('mimeType', mimeType);
+        data.append('fileSize', String(payload.size));
+        const { url } = await proxyUpload(data, scope, options);
+        check();
+        return { url, snapshot, registered: true };
     }
     const credential = await getUploadToken({
         scene,
@@ -211,7 +224,7 @@ export async function uploadMedia(file: File, scope: SessionScope, prefix: strin
         data.append('key', key);
         data.append('originalName', key.slice(nameAt));
         data.append('relativePath', key.slice(0, nameAt));
-        data.append('type', prefix);
+        data.append('type', scene);
         data.append('storeType', storeType);
         url = await uploadFile(data, scope, options);
     } else if (storeType === 'qiniu') {
@@ -251,5 +264,6 @@ export default {
     getUpToken,
     getUploadToken,
     uploadFile,
-    saveFile
+    saveFile,
+    proxyUpload
 };

@@ -95,6 +95,14 @@ export interface FileRefItem {
   sort?: number;
   status?: number;
   createTime?: string;
+  /** 主体名称（后端聚合）；无管理主体或主体不存在时缺省 */
+  bizTitle?: string;
+  /** 主体可用态：逻辑删除/不存在为 false；无管理主体类型缺省 */
+  bizAvailable?: boolean;
+  /** 评论宿主类型（CommentTypeEnum：1文章 2树洞 3表白墙），后端聚合 */
+  hostBizType?: number;
+  /** 评论宿主ID，后端聚合 */
+  hostBizId?: string;
 }
 
 /** 引用查询：fileId 维度或 bizType+bizId 维度 */
@@ -157,6 +165,9 @@ export interface FileOrphanScanItem {
 
 export interface FileOrphanScanResult {
   dryRun: boolean;
+  /** 当前存储是否支持孤儿扫描；cfbed/本地为 false（明确降级） */
+  supported?: boolean;
+  unsupportedReason?: string;
   storeType: string;
   prefix: string;
   scanned: number;
@@ -183,10 +194,36 @@ export interface FileOrphanBackfillItem {
 
 export interface FileOrphanBackfillResult {
   dryRun: boolean;
+  /** 当前存储是否支持补登记；cfbed/本地为 false（明确降级） */
+  supported?: boolean;
+  unsupportedReason?: string;
   total: number;
   registered: number;
   skipped: number;
   list: FileOrphanBackfillItem[];
+}
+
+/** 存量文章封面引用回填：默认 dryRun 只报告 */
+export interface FileCoverBackfillParams {
+  dryRun?: boolean;
+}
+
+export interface FileCoverBackfillItem {
+  articleId: string;
+  cover: string;
+  /** 反查到的登记文件 ID；unresolved 时缺失 */
+  fileId?: string;
+  /** bound / would-bind / already-bound / unresolved */
+  action: string;
+}
+
+export interface FileCoverBackfillResult {
+  dryRun: boolean;
+  scanned: number;
+  bound: number;
+  alreadyBound: number;
+  unresolved: number;
+  list: FileCoverBackfillItem[];
 }
 
 /** 未引用清单：ref_count=0 且创建超过 days 天 */
@@ -198,14 +235,26 @@ export interface FileUnreferencedResult extends FilePage<FileItem> {
   days: number;
 }
 
-/** 业务场景选项：与后端 FileSceneEnum 取值一致 */
+/** 业务场景选项：与后端 FileSceneEnum 取值一致（写入用规范 kebab code，末尾保留历史项供旧数据回显/筛选） */
 export const FILE_SCENES: ReadonlyArray<{ label: string; value: string }> = [
   { label: '用户头像', value: 'avatar' },
-  { label: '动态图片', value: 'moment' },
-  { label: '评论图片', value: 'comment' },
+  { label: '动态图片', value: 'moment-image' },
+  { label: '评论图片', value: 'comment-image' },
+  { label: '评论涂鸦', value: 'comment-graffiti' },
+  { label: '恋爱相册', value: 'love-album' },
   { label: '文章封面', value: 'article-cover' },
   { label: '文章正文', value: 'article-content' },
-  { label: '站点素材', value: 'system' },
+  { label: '站点 Logo', value: 'site-logo' },
+  { label: '站点背景', value: 'site-background' },
   { label: '随机封面', value: 'random-cover' },
+  { label: '随机头像', value: 'random-avatar' },
+  { label: '表情贴图', value: 'emoji' },
+  { label: '视频素材', value: 'media-video' },
+  { label: '音频素材', value: 'media-audio' },
+  { label: '资源路径', value: 'resource-cover' },
+  // ↓ 历史废弃项：仅用于旧数据的标签回显与筛选，新上传不再产生
+  { label: '站点素材(旧)', value: 'system' },
+  { label: '动态图片(旧)', value: 'moment' },
+  { label: '评论图片(旧)', value: 'comment' },
   { label: '未知场景', value: 'unknown' },
 ]

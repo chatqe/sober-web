@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({ post: vi.fn(), get: vi.fn() }));
 vi.mock('@/utils/request', () => ({ default: { post: mocks.post, get: mocks.get } }));
 
 import * as fileApi from './file';
-import { fileUrl, thumbUrl } from '@/utils/file/fileFormat';
+import { fileUrl, thumbUrl, deriveImage } from '@/utils/file/fileFormat';
 import { APP_CONSTANTS } from '@/utils/constant';
 
 describe('头像库文件访问地址', () => {
@@ -30,6 +30,36 @@ describe('头像库文件访问地址', () => {
     const file = { id: '1', storagePath: 'avatar/a.webp', thirdPartyName: 3, mimeType: 'image/webp' };
     expect(thumbUrl(file, 112)).toBe(`${fileUrl(file)}?imageView2/2/w/112/q/75`);
     expect(thumbUrl({ ...file, mimeType: 'image/gif' })).toBe(fileUrl(file));
+  });
+  it('优先消费后端已下发的 variants（不再前端重派生）', () => {
+    const file = { id: '1', storagePath: 'article-cover/202611/a.png',
+      cdnDomain: 'https://img.soberup.top/file/', thirdPartyName: 7, mimeType: 'image/png',
+      variants: { thumb: 'https://img.soberup.top/file/article-cover/202611/a.png?width=320&fallback=original' } };
+    expect(thumbUrl(file, 999)).toBe(file.variants!.thumb);
+  });
+  it('cfbed 行缩略图无 variants 时兜底用 ?width&fallback，不残留七牛 imageView2', () => {
+    const file = { id: '1', storagePath: 'avatar/202611/a.png',
+      cdnDomain: 'https://img.soberup.top/file/', thirdPartyName: 7, mimeType: 'image/png' };
+    const url = thumbUrl(file, 200);
+    expect(url).toBe(`${fileUrl(file)}?width=200&fallback=original`);
+    expect(url).not.toContain('imageView2');
+    expect(url).not.toContain('fit=');
+    expect(thumbUrl({ ...file, mimeType: 'image/gif' }, 200)).toBe(fileUrl(file));
+  });
+  it('登记原宽不大于请求宽时免派生回原图（cfbed 重编码只会膨胀）', () => {
+    const file = { id: '1', storagePath: 'avatar/202611/a.png',
+      cdnDomain: 'https://img.soberup.top/file/', thirdPartyName: 7, mimeType: 'image/png', width: 160 };
+    expect(thumbUrl(file, 480)).toBe(fileUrl(file));
+    expect(thumbUrl({ ...file, width: 480 }, 480)).toBe(fileUrl(file));
+    expect(thumbUrl({ ...file, width: 1600 }, 480)).toBe(`${fileUrl(file)}?width=480&fallback=original`);
+    const qiniu = { id: '2', storagePath: 'avatar/a.webp', thirdPartyName: 3, mimeType: 'image/webp', width: 100 };
+    expect(thumbUrl(qiniu, 112)).toBe(fileUrl(qiniu));
+  });
+  it('deriveImage 对 /file/ 图床地址用 ?width&fallback，历史七牛地址仍用 imageView2', () => {
+    const cfbedUrl = 'https://img.soberup.top/file/article-cover/202611/a.png';
+    expect(deriveImage(cfbedUrl, 240)).toBe(`${cfbedUrl}?width=240&fallback=original`);
+    const qiniuUrl = 'https://img.soberup.top/qingsi/avatar/a.png';
+    expect(deriveImage(qiniuUrl, 240)).toContain('imageView2/2/w/240');
   });
 });
 
@@ -123,6 +153,16 @@ describe('file 模块 API', () => {
       { keys: ['a.jpg'], dryRun: false }, ADMIN);
   });
 
+  it('封面引用回填默认预演，显式关闭后写入', async () => {
+    await fileApi.backfillArticleCovers();
+    expect(mocks.post).toHaveBeenLastCalledWith('/file/backfill/article-cover',
+      { dryRun: true }, ADMIN);
+
+    await fileApi.backfillArticleCovers({ dryRun: false });
+    expect(mocks.post).toHaveBeenLastCalledWith('/file/backfill/article-cover',
+      { dryRun: false }, ADMIN);
+  });
+
   it('未引用清单透传天数', async () => {
     await fileApi.listUnreferencedFiles({ current: 1, size: 10, days: 30, scene: 'moment' });
     expect(mocks.post).toHaveBeenLastCalledWith('/file/unreferenced/list',
@@ -156,6 +196,21 @@ describe('file 模块 API', () => {
     await fileApi.unbindFileRef({ fileId: '7', bizType: 2, bizId: '100' });
     expect(mocks.post).toHaveBeenLastCalledWith('/file/ref/unbind',
       { fileId: '7', bizType: 2, bizId: '100' }, ADMIN);
+  });
+
+  it('引用接口可选 scope 透传（后端 EITHER，C 端可传 web）', async () => {
+    const WEB = { authScope: 'web' };
+    await fileApi.listFileRefs({ fileId: '7', current: 1, size: 10 }, 'web');
+    expect(mocks.post).toHaveBeenLastCalledWith('/file/ref/list',
+      { fileId: '7', current: 1, size: 10 }, WEB);
+
+    await fileApi.bindFileRef({ fileId: '7', bizType: 2, bizId: '100', bizField: 'cover' }, 'web');
+    expect(mocks.post).toHaveBeenLastCalledWith('/file/ref/bind',
+      { fileId: '7', bizType: 2, bizId: '100', bizField: 'cover' }, WEB);
+
+    await fileApi.unbindFileRef({ fileId: '7', bizType: 2, bizId: '100' }, 'web');
+    expect(mocks.post).toHaveBeenLastCalledWith('/file/ref/unbind',
+      { fileId: '7', bizType: 2, bizId: '100' }, WEB);
   });
 
   it('请求失败向上抛出，交由调用方处理', async () => {

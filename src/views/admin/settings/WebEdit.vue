@@ -504,10 +504,10 @@ const saveBackgroundSource = () => {
 // 选图容器：记录当前回填目标，上传前缀与字段保持一致
 const picker = reactive({ visible: false, target: '', title: '', prefix: '' });
 const PICKER_CONF = {
-  backgroundImage: { title: '选择背景图片', prefix: 'webBackgroundImage' },
-  avatar: { title: '选择站点头像', prefix: 'webAvatar' },
-  randomAvatar: { title: '上传随机头像', prefix: 'randomAvatar' },
-  randomCover: { title: '上传随机封面', prefix: 'randomCover' },
+  backgroundImage: { title: '选择背景图片', prefix: 'site-background' },
+  avatar: { title: '选择站点头像', prefix: 'site-logo' },
+  randomAvatar: { title: '上传随机头像', prefix: 'random-avatar' },
+  randomCover: { title: '上传随机封面', prefix: 'random-cover' },
 };
 const openPicker = (target) => {
   const conf = PICKER_CONF[target];

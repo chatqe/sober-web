@@ -156,7 +156,7 @@ const props = withDefaults(defineProps<PickerProps>(), {
   source: 'library',
   scene: '',
   lockScene: false,
-  uploadPrefix: 'cover',
+  uploadPrefix: 'article-cover',
   accept: 'image/*',
   maxSize: 5,
 });
