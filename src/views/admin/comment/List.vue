@@ -1,22 +1,25 @@
 <template>
   <div class="page-container">
     <ProTable
+      :loading="loading"
       v-model:page="pagination.current"
       :page-size="pagination.size"
       :total="pagination.total"
       @page-change="handlePageChange"
     >
       <template #toolbar>
-        <!-- 评论管理对应后端 Comment 实体：仅文章评论(bizType=1)、动态评论(bizType=2)，不含 /message 留言 -->
         <el-select v-if="isAdmin" v-model="pagination.commentType" placeholder="评论类型" clearable class="filter-select">
           <el-option label="文章评论" value="1" />
-          <el-option label="动态评论" value="2" />
+          <el-option label="树洞留言" value="2" />
+          <el-option label="表白墙留言" value="3" />
+          <el-option label="动态评论" value="4" />
         </el-select>
         <el-input v-model="pagination.bizId" placeholder="来源ID(bizId)" class="filter-input" clearable />
         <el-button type="primary" @click="searchComments()">搜索</el-button>
         <el-button @click="clearSearch()">清除</el-button>
       </template>
-      <el-table :data="comments" border class="table" stripe header-cell-class-name="table-header">
+      <ContentState v-if="failed" retry text="评论加载失败" @retry="getComments" />
+      <el-table v-else :data="comments" border class="table" stripe header-cell-class-name="table-header">
         <el-table-column prop="id" label="ID" width="80" align="center" />
         <el-table-column label="评论者" width="130" align="left" show-overflow-tooltip>
           <template #default="{ row }">{{ row.authorName || row.username || '-' }}</template>
@@ -49,6 +52,7 @@
 import { ref, onMounted, inject, computed } from 'vue'
 import type { Ref } from 'vue'
 import { useAuthStore } from '@/stores'
+import ContentState from '@/components/base/ContentState.vue'
 
 import { ElMessage, ElMessageBox } from "element-plus";
 import { commentApi } from "@/api/index.js";
@@ -104,10 +108,15 @@ const pagination: Ref<Pagination> = ref({
   commentType: ""
 });
 const comments: Ref<Comment[]> = ref([]);
+const loading = ref(false);
+const failed = ref(false);
+let requestId = 0;
 
 const bizTypeLabel = (value?: number): string => {
   if (value === 1) return '文章评论'
-  if (value === 2) return '动态评论'
+  if (value === 2) return '树洞留言'
+  if (value === 3) return '表白墙留言'
+  if (value === 4) return '动态评论'
   return value == null ? '-' : String(value)
 }
 
@@ -132,6 +141,9 @@ const clearSearch = (): void => {
  * 获取评论列表
  */
 const getComments = async (): Promise<void> => {
+  const version = ++requestId;
+  loading.value = true;
+  failed.value = false;
   try {
     const params = {
       pageNum: pagination.value.current,
@@ -148,12 +160,14 @@ const getComments = async (): Promise<void> => {
       res = await commentApi.userCommentList(params);
     }
 
-    if (!($common.isEmpty(res))) {
+    if (version === requestId && !$common.isEmpty(res)) {
       comments.value = res.list ?? [];
       pagination.value.total = res.total ?? 0;
     }
   } catch {
-    // 错误提示由请求拦截器统一发出（见 CLAUDE.md request.ts Discipline）
+    if (version === requestId) failed.value = true;
+  } finally {
+    if (version === requestId) loading.value = false;
   }
 };
 

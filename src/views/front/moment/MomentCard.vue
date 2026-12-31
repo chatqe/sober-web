@@ -10,8 +10,9 @@
       <div class="moment-author">{{ moment.authorName || '匿名' }}</div>
 
       <!-- 文字内容 -->
-      <div v-if="(moment as any).contentSummary" class="moment-content" v-html="renderContent((moment as any).contentSummary)"></div>
-      <div v-else-if="(moment as any).content" class="moment-content" v-html="renderContent((moment as any).content)"></div>
+      <div v-if="moment.content || moment.contentSummary" class="moment-content">
+        <MomentText :content="moment.content || moment.contentSummary" />
+      </div>
 
       <!-- 图片网格 -->
       <div v-if="imageList.length" class="moment-images" :class="getGridClass(imageList.length)">
@@ -36,6 +37,7 @@
         <span class="moment-time">{{ formatTime(moment.createTime) }}</span>
         <div class="moment-meta-right">
           <el-popover
+            v-if="moment.interactive !== false || canManage"
             ref="popRef"
             placement="bottom-end"
             trigger="click"
@@ -46,29 +48,31 @@
               <button class="moment-more-btn" type="button" aria-label="互动操作">···</button>
             </template>
             <div class="action-bar">
-              <button class="ab-item" type="button" @click="onLikeFromPopover">
-                <svg class="ab-ico" viewBox="0 0 1024 1024" width="16" height="16" aria-hidden="true">
-                  <path
-                    d="M512 896l-64-58C224 644 96 528 96 384 96 268 188 176 304 176c66 0 128 30 168 82 40-52 102-82 168-82 116 0 208 92 208 208 0 144-128 260-352 454l-64 58z"
-                    :fill="moment.liked ? '#fa5151' : 'none'"
-                    :stroke="moment.liked ? '#fa5151' : '#fff'"
-                    stroke-width="56"
-                  />
-                </svg>
-                <span>{{ moment.liked ? '取消' : '赞' }}</span>
-              </button>
-              <span class="ab-divider"></span>
-              <button class="ab-item" type="button" @click="onCommentFromPopover">
-                <svg class="ab-ico" viewBox="0 0 1024 1024" width="16" height="16" aria-hidden="true">
-                  <path
-                    fill="#fff"
-                    d="M512 128C265 128 64 296 64 504c0 118 62 224 160 294-8 44-32 92-64 128 60-8 116-32 158-62 48 14 98 22 158 22 247 0 448-168 448-376S759 128 512 128z"
-                  />
-                </svg>
-                <span>评论</span>
-              </button>
-              <template v-if="canManage">
+              <template v-if="moment.interactive !== false">
+                <button class="ab-item" type="button" :disabled="liking" @click="onLikeFromPopover">
+                  <svg class="ab-ico" viewBox="0 0 1024 1024" width="16" height="16" aria-hidden="true">
+                    <path
+                      d="M512 896l-64-58C224 644 96 528 96 384 96 268 188 176 304 176c66 0 128 30 168 82 40-52 102-82 168-82 116 0 208 92 208 208 0 144-128 260-352 454l-64 58z"
+                      :fill="moment.liked ? '#fa5151' : 'none'"
+                      :stroke="moment.liked ? '#fa5151' : '#fff'"
+                      stroke-width="56"
+                    />
+                  </svg>
+                  <span>{{ moment.liked ? '取消' : '赞' }}</span>
+                </button>
                 <span class="ab-divider"></span>
+                <button class="ab-item" type="button" @click="onCommentFromPopover">
+                  <svg class="ab-ico" viewBox="0 0 1024 1024" width="16" height="16" aria-hidden="true">
+                    <path
+                      fill="#fff"
+                      d="M512 128C265 128 64 296 64 504c0 118 62 224 160 294-8 44-32 92-64 128 60-8 116-32 158-62 48 14 98 22 158 22 247 0 448-168 448-376S759 128 512 128z"
+                    />
+                  </svg>
+                  <span>评论</span>
+                </button>
+              </template>
+              <template v-if="canManage">
+                <span v-if="moment.interactive !== false" class="ab-divider"></span>
                 <button class="ab-item" type="button" @click="handleDelete">
                   <svg class="ab-ico" viewBox="0 0 1024 1024" width="16" height="16" aria-hidden="true">
                     <path
@@ -92,9 +96,9 @@
         </div>
       </div>
 
-      <!-- 互动区：直接展示点赞（爱心+用户名）与评论（作者：内容） -->
-      <div v-if="likeUsers.length || comments.length" class="moment-interaction">
-        <div v-if="likeUsers.length" class="likes-line">
+      <!-- 点赞与评论 -->
+      <div v-if="likeUsers.length" class="moment-interaction">
+        <div class="likes-line">
           <svg class="likes-heart" viewBox="0 0 1024 1024" width="15" height="15" aria-hidden="true">
             <path
               fill="none"
@@ -105,61 +109,21 @@
           </svg>
           <span class="likes-names">{{ likeUsers.map((u) => u.username || '匿名').join('，') }}</span>
         </div>
-        <div v-if="comments.length" class="comments-list">
-          <div v-for="c in comments" :key="c.id" class="comment-item">
-            <span class="comment-author">{{ c.username || '匿名' }}：</span>
-            <span class="comment-text">{{ c.content }}</span>
-          </div>
-        </div>
       </div>
-
-      <!-- 评论输入框容器（点击 ··· → 评论 后展开；失焦按内容决定弹窗或收起） -->
-      <transition name="slide-down">
-        <div v-if="showCommentInput" ref="commentBoxRef" class="comment-box">
-          <textarea
-            ref="textareaRef"
-            v-model="commentText"
-            class="comment-textarea"
-            placeholder="评论"
-            maxlength="200"
-            rows="2"
-            @keydown.ctrl.enter="submitComment"
-          ></textarea>
-          <div class="comment-toolbar">
-            <button class="ct-icon" type="button" title="表情" @click="noop">
-              <svg viewBox="0 0 1024 1024" width="20" height="20" aria-hidden="true">
-                <circle cx="512" cy="512" r="384" fill="none" stroke="#8a8a8a" stroke-width="48" />
-                <circle cx="400" cy="430" r="40" fill="#8a8a8a" />
-                <circle cx="624" cy="430" r="40" fill="#8a8a8a" />
-                <path d="M360 600a180 180 0 0 0 304 0" fill="none" stroke="#8a8a8a" stroke-width="48" stroke-linecap="round" />
-              </svg>
-            </button>
-            <button class="ct-icon" type="button" title="图片" @click="noop">
-              <svg viewBox="0 0 1024 1024" width="20" height="20" aria-hidden="true">
-                <rect x="128" y="192" width="768" height="640" rx="48" fill="none" stroke="#8a8a8a" stroke-width="48" />
-                <circle cx="360" cy="400" r="56" fill="#8a8a8a" />
-                <path d="M192 768l224-256 176 192 128-128 112 128" fill="none" stroke="#8a8a8a" stroke-width="48" stroke-linejoin="round" />
-              </svg>
-            </button>
-            <button
-              class="ct-send"
-              type="button"
-              :disabled="!commentText.trim()"
-              @click="submitComment"
-            >发送</button>
-          </div>
-        </div>
-      </transition>
+      <MomentThread v-if="moment.interactive !== false" ref="thread" :moment="moment"
+                    @login="emit('login')" @count="emit('update', { commentsCount: $event })" />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, inject, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore, useUserStore } from '@/stores'
 import type { MomentItem } from '@/api/modules/moment'
 import * as momentApi from '@/api/modules/moment'
+import MomentThread from './MomentThread.vue'
+import MomentText from './MomentText.vue'
 
 const props = defineProps<{
   moment: MomentItem
@@ -168,9 +132,9 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'deleted', id: string): void
   (e: 'login'): void
+  (e: 'update', patch: Partial<MomentItem>): void
 }>()
 
-const $common = inject('$common') as any
 const userStore = useUserStore()
 const authStore = useAuthStore()
 
@@ -182,27 +146,20 @@ const defaultAvatar = 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726
 
 // 图片列表
 const imageList = computed(() =>
-  ((props.moment as any).mediaList || [])
-    .filter((m: any) => m.mediaType === 1)
-    .sort((a: any, b: any) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+  (props.moment.mediaList ?? [])
+    .filter(m => m.mediaType === 1 && m.url)
+    .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
 )
 
-// 点赞用户 + 评论列表（直接展示）
 const likeUsers = ref<momentApi.MomentLikeUser[]>([])
-const comments = ref<any[]>([])
-const commentText = ref('')
-
-// 评论输入框容器（··· → 评论 展开）
-const showCommentInput = ref(false)
-const commentBoxRef = ref<HTMLElement>()
-const textareaRef = ref<HTMLTextAreaElement>()
+const thread = ref<InstanceType<typeof MomentThread>>()
+const liking = ref(false)
+let likesVersion = 0
+let itemVersion = 0
 
 // ··· 弹层引用与小心心特效队列
 const popRef = ref()
 const heartBursts = ref<number[]>([])
-
-// 失焦外部点击监听
-let outsideHandler: ((e: MouseEvent) => void) | null = null
 
 // 图片网格类名：1 张窄列、2/4 张两列、其余三列（微信九宫格规则）
 function getGridClass(count: number) {
@@ -214,7 +171,8 @@ function getGridClass(count: number) {
 // 时间格式化
 function formatTime(timeStr: string) {
   if (!timeStr) return ''
-  const date = new Date(timeStr.replace(/-/g, '/'))
+  const date = new Date(timeStr.replace(' ', 'T'))
+  if (!Number.isFinite(date.getTime())) return timeStr
   const now = new Date()
   const diff = now.getTime() - date.getTime()
   const mins = Math.floor(diff / 60000)
@@ -225,56 +183,37 @@ function formatTime(timeStr: string) {
   if (hours < 48) return '昨天'
   const days = Math.floor(hours / 24)
   if (days < 7) return `${days}天前`
-  return timeStr.split(' ')[0]
+  return timeStr.slice(0, 10)
 }
 
-// 内容渲染（换行 + 表情）
-function renderContent(content: string) {
-  let html = content.replace(/\n/g, '<br/>')
-  if ($common?.faceReg) html = $common.faceReg(html)
-  if ($common?.pictureReg) html = $common.pictureReg(html)
-  return html
-}
-
-// 点赞切换（点赞成功后触发小心心上升特效）
+// 使用更新事件同步父列表，防止连点同时发出相反请求。
 async function doLike() {
-  if (!isLoggedIn.value) {
-    emit('login')
-    return
-  }
+  if (liking.value) return
+  if (!isLoggedIn.value) return emit('login')
+  const current = props.moment
+  const version = itemVersion
+  const liked = !current.liked
+  liking.value = true
   try {
-    if (props.moment.liked) {
-      await momentApi.unlikeMoment(props.moment.id)
-      props.moment.liked = false
-      props.moment.likesCount = Math.max(0, (props.moment.likesCount || 0) - 1)
-      loadLikes()
-    } else {
-      await momentApi.likeMoment(props.moment.id)
-      props.moment.liked = true
-      props.moment.likesCount = (props.moment.likesCount || 0) + 1
-      loadLikes()
-      spawnHeartBurst()
-    }
-  } catch (e: any) {
-    ElMessage.error(e.message || '操作失败')
-  }
-}
-
-// 加载点赞用户列表
-async function loadLikes() {
-  try {
-    likeUsers.value = await momentApi.getLikeUsers(props.moment.id)
+    await (liked ? momentApi.likeMoment : momentApi.unlikeMoment)(current.id)
+    if (version !== itemVersion) return
+    emit('update', { liked, likesCount: Math.max(0, (current.likesCount || 0) + (liked ? 1 : -1)) })
+    if (liked) spawnHeartBurst()
+    void loadLikes()
   } catch {
-    likeUsers.value = []
+    // 请求层统一提示，保留原有状态。
+  } finally {
+    if (version === itemVersion) liking.value = false
   }
 }
 
-// 加载评论列表
-async function loadComments() {
+async function loadLikes() {
+  const version = ++likesVersion
   try {
-    comments.value = await momentApi.getComments(props.moment.id)
-  } catch (e: any) {
-    ElMessage.error(e.message || '加载评论失败')
+    const users = await momentApi.getLikeUsers(props.moment.id)
+    if (version === likesVersion) likeUsers.value = users
+  } catch {
+    // 加载失败时保留已展示的点赞用户。
   }
 }
 
@@ -296,64 +235,8 @@ function onCommentFromPopover() {
     emit('login')
     return
   }
-  openCommentInput()
+  thread.value?.open()
 }
-
-// 展开评论输入框并监听外部点击（失焦收起）
-function openCommentInput() {
-  if (showCommentInput.value) return
-  showCommentInput.value = true
-  if (comments.value.length === 0 && (props.moment.commentsCount || 0) > 0) {
-    loadComments()
-  }
-  nextTick(() => {
-    textareaRef.value?.focus?.()
-    outsideHandler = (e: MouseEvent) => {
-      const box = commentBoxRef.value as unknown as HTMLElement | undefined
-      if (box && !box.contains(e.target as Node)) {
-        onCommentBoxBlur()
-      }
-    }
-    document.addEventListener('mousedown', outsideHandler)
-  })
-}
-
-function detachOutside() {
-  if (outsideHandler) {
-    document.removeEventListener('mousedown', outsideHandler)
-    outsideHandler = null
-  }
-}
-
-// 收起评论输入框
-function closeCommentInput() {
-  detachOutside()
-  showCommentInput.value = false
-  commentText.value = ''
-}
-
-// 评论框失焦：有内容则弹窗询问是否发送，无内容直接收起
-async function onCommentBoxBlur() {
-  detachOutside()
-  if (!commentText.value.trim()) {
-    showCommentInput.value = false
-    return
-  }
-  try {
-    await ElMessageBox.confirm('当前评论尚未发送，是否发送？', '提示', {
-      confirmButtonText: '发送',
-      cancelButtonText: '放弃',
-      type: 'warning',
-    })
-    await submitComment()
-  } catch {
-    commentText.value = ''
-    showCommentInput.value = false
-  }
-}
-
-// 表情/图片占位（当前版本仅样式，不接入功能）
-function noop() {}
 
 // 小心心上升特效：追加一组并在动画结束后回收
 function spawnHeartBurst() {
@@ -364,33 +247,17 @@ function spawnHeartBurst() {
   }, 1000)
 }
 
-// 提交评论
-async function submitComment() {
-  if (!isLoggedIn.value) {
-    emit('login')
-    return
-  }
-  const text = commentText.value.trim()
-  if (!text) return
-  try {
-    await momentApi.postComment(props.moment.id, text)
-    props.moment.commentsCount++
-    await loadComments()
-    closeCommentInput()
-    ElMessage.success('评论成功')
-  } catch (e: any) {
-    ElMessage.error(e.message || '评论失败')
-  }
-}
-
-// 首次挂载：有点赞/评论则直接拉取展示
-onMounted(() => {
-  if ((props.moment.likesCount || 0) > 0) loadLikes()
-  if ((props.moment.commentsCount || 0) > 0) loadComments()
-})
+watch([() => props.moment, () => userStore.currentUser?.id], () => {
+  itemVersion++
+  likesVersion++
+  liking.value = false
+  likeUsers.value = []
+  if (props.moment.interactive !== false && props.moment.likesCount > 0) void loadLikes()
+}, { immediate: true })
 
 onBeforeUnmount(() => {
-  detachOutside()
+  itemVersion++
+  likesVersion++
 })
 
 // 删除动态
@@ -405,10 +272,8 @@ async function handleDelete() {
     await momentApi.deleteMoment(props.moment.id)
     emit('deleted', props.moment.id)
     ElMessage.success('删除成功')
-  } catch (e: any) {
-    if (e.name !== 'CanceledError') {
-      ElMessage.error(e.message || '删除失败')
-    }
+  } catch {
+    // 用户取消时无需弹错，接口异常由请求拦截器处理。
   }
 }
 </script>
@@ -419,7 +284,7 @@ async function handleDelete() {
   display: flex;
   gap: 12px;
   padding: 18px 0;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--borderColor);
   animation: card-in 0.3s ease both;
 }
 
@@ -457,7 +322,7 @@ async function handleDelete() {
 .moment-author {
   font-size: 15px;
   font-weight: 600;
-  color: #576b95;
+  color: var(--primary-blue);
   line-height: 1.5;
   margin-bottom: 4px;
 }
@@ -466,16 +331,9 @@ async function handleDelete() {
 .moment-content {
   font-size: 15px;
   line-height: 1.7;
-  color: #191919;
+  color: var(--articleFontColor);
   word-break: break-word;
   margin-bottom: 10px;
-}
-
-.moment-content :deep(img) {
-  max-width: 100%;
-  border-radius: 4px;
-  margin-top: 8px;
-  display: block;
 }
 
 /* ── 图片九宫格：整体限宽，贴近微信比例 ── */
@@ -523,7 +381,7 @@ async function handleDelete() {
   align-items: center;
   gap: 6px;
   padding: 10px 14px;
-  background: #f7f7f7;
+  background: var(--favoriteBg);
   border-radius: 4px;
   font-size: 13px;
   color: #999;
@@ -549,8 +407,8 @@ async function handleDelete() {
 
 .moment-more-btn {
   border: none;
-  background: #f7f7f7;
-  color: #576b95;
+  background: var(--favoriteBg);
+  color: var(--primary-blue);
   width: 32px;
   height: 24px;
   border-radius: 4px;
@@ -647,7 +505,7 @@ async function handleDelete() {
 /* ── 互动区：浅灰底块（点赞 + 评论） ── */
 .moment-interaction {
   margin-top: 10px;
-  background: #f7f7f7;
+  background: var(--favoriteBg);
   border-radius: 4px;
   padding: 8px 12px;
   font-size: 14px;
@@ -657,7 +515,7 @@ async function handleDelete() {
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  color: #576b95;
+  color: var(--primary-blue);
   line-height: 1.6;
   word-break: break-word;
 }
@@ -668,106 +526,7 @@ async function handleDelete() {
 }
 
 .likes-names {
-  color: #576b95;
-}
-
-.likes-line + .comments-list {
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px solid #ececec;
-}
-
-.comments-list {
-  max-height: 240px;
-  overflow-y: auto;
-}
-
-.comment-item {
-  line-height: 1.8;
-  word-break: break-word;
-}
-
-.comment-author {
-  font-weight: 600;
-  color: #576b95;
-}
-
-.comment-text {
-  color: #191919;
-}
-
-/* 评论输入框（独立容器：表情/图片/发送，无语音图标） */
-.comment-box {
-  margin-top: 10px;
-  background: #fff;
-  border: 1px solid #ececec;
-  border-radius: 8px;
-  padding: 8px 10px;
-}
-
-.comment-textarea {
-  width: 100%;
-  border: none;
-  outline: none;
-  resize: none;
-  background: transparent;
-  font-size: 14px;
-  line-height: 1.6;
-  color: #191919;
-  font-family: inherit;
-  min-height: 40px;
-}
-
-.comment-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  margin-top: 4px;
-}
-
-.ct-icon {
-  border: none;
-  background: transparent;
-  padding: 2px;
-  line-height: 0;
-  cursor: pointer;
-  display: inline-flex;
-}
-
-.ct-send {
-  border: none;
-  background: #07c160;
-  color: #fff;
-  font-size: 13px;
-  padding: 5px 18px;
-  border-radius: 15px;
-  cursor: pointer;
-  transition: opacity 0.2s;
-}
-
-.ct-send:disabled {
-  background: #e7e7e7;
-  color: #bbb;
-  cursor: not-allowed;
-}
-
-/* 过渡动画 */
-.slide-down-enter-active,
-.slide-down-leave-active {
-  transition: all 0.25s ease;
-}
-
-.slide-down-enter-from,
-.slide-down-leave-to {
-  opacity: 0;
-  max-height: 0;
-}
-
-.slide-down-enter-to,
-.slide-down-leave-from {
-  opacity: 1;
-  max-height: 400px;
+  color: var(--primary-blue);
 }
 
 /* ── 响应式：小屏九宫格按容器等分 ── */

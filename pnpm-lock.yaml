@@ -17,9 +17,6 @@ importers:
       '@element-plus/icons-vue':
         specifier: ^2.3.2
         version: 2.3.2(vue@3.5.26(typescript@5.9.3))
-      '@liripeng/vue-audio-player':
-        specifier: ^2.0.4
-        version: 2.0.4(typescript@5.9.3)
       '@tinymce/tinymce-vue':
         specifier: ^4.0.0
         version: 4.0.7(vue@3.5.26(typescript@5.9.3))
@@ -849,9 +846,6 @@ packages:
 
   '@lezer/yaml@1.0.3':
     resolution: {integrity: sha512-GuBLekbw9jDBDhGur82nuwkxKQ+a3W5H0GfaAthDXcAu+XdpS43VlnxA9E9hllkpSP5ellRDKjLLj7Lu9Wr6xA==}
-
-  '@liripeng/vue-audio-player@2.0.4':
-    resolution: {integrity: sha512-mhKuIsko1cGZcXoDsQWbfVS0zieFDFPTwAIJ9ntrPvw5Uq2wHamGteTpW+pRgp3R98XB7hcdnTUty4wTnqKzSQ==}
 
   '@marijn/find-cluster-break@1.0.2':
     resolution: {integrity: sha512-l0h88YhZFyKdXIFNfSWpyjStDjGHwZ/U7iobcK1cQQD8sejsONdQtTVU+1wVN1PBw40PiiHB1vA5S7VTfQiP9g==}
@@ -4442,13 +4436,6 @@ snapshots:
       '@lezer/common': 1.5.0
       '@lezer/highlight': 1.2.3
       '@lezer/lr': 1.4.5
-
-  '@liripeng/vue-audio-player@2.0.4(typescript@5.9.3)':
-    dependencies:
-      vue: 3.5.26(typescript@5.9.3)
-      vue-router: 4.6.4(vue@3.5.26(typescript@5.9.3))
-    transitivePeerDependencies:
-      - typescript
 
   '@marijn/find-cluster-break@1.0.2': {}
 

@@ -77,11 +77,11 @@ interface UploadFile {
 interface UploadProps {
   scope: SessionScope;
   prefix: string;
-  listType: string;
-  storeType: string;
-  accept: string;
-  maxSize: number;
-  maxNumber: number;
+  listType?: string;
+  storeType?: string;
+  accept?: string;
+  maxSize?: number;
+  maxNumber?: number;
   /** 按文件 MIME 将 scene 分流到 media-video/media-audio，其余回退 prefix（默认关） */
   sceneByType?: boolean;
   /** 上传命名（可选）：仅作展示名，且仅单文件上传生效；批量保留各自原名 */
@@ -161,10 +161,11 @@ function handleError(err: any, file: UploadFile, fileList: UploadFile[]): void {
   });
 }
 
-// 上传文件之前的钩子：先拦非图片，压缩在 uploadMedia 内统一完成
-function beforeUpload(file: UploadFile): boolean | void {
-  if (props.accept === 'image/*' && file.raw && file.raw.type && !file.raw.type.startsWith('image/')) {
-    ElMessage({ message: '仅支持图片文件', type: 'warning' });
+// el-upload 的 before-upload 接收原始 File，拖入文件时也应核对媒体类型。
+function beforeUpload(file: File): boolean | void {
+  const kind = props.accept === 'audio/*' ? 'audio' : props.accept === 'image/*' ? 'image' : '';
+  if (kind && file.type && !file.type.startsWith(kind + '/')) {
+    ElMessage({ message: kind === 'audio' ? '仅支持音频文件' : '仅支持图片文件', type: 'warning' });
     return false;
   }
   return;
@@ -181,7 +182,7 @@ function handleChange(file: UploadFile, fileList: UploadFile[]): void {
 
   if (file.size > props.maxSize * 1024 * 1024) {
     ElMessage({
-      message: "图片最大为" + props.maxSize + "M！",
+      message: "文件最大为" + props.maxSize + "M！",
       type: "warning"
     });
     flag = true;

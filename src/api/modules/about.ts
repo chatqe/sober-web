@@ -1,47 +1,36 @@
-/**
- * 关于页（/about）API 模块
- *
- * 当前 GitHub 贡献数据接口由后端提供（见 E:\qs-ai\handoff\frontend-to-backend），
- * 接口未交付前 getGitHubContributions 走 mock 数据，交付后替换真实调用。
- *
- * @author Joy
- * @since 2026-10-16
- */
-
 import request from '@/utils/request';
+import { getAbout } from '../generated/about';
 
-// GitHub 贡献数据（后端 GET /about/github/contributions?year=）尚未交付
+const about = getAbout();
+
 export interface GitHubWeekData {
-  /** 周一日期 YYYY-MM-DD */
   date: string;
-  /** 7 天计数（周一开始），未知为 null */
   counts: (number | null)[];
 }
 
 export interface GitHubContributionsData {
-  /** 账户登录名（回显用） */
   login: string;
-  /** 统计年份 */
   year: number;
-  /** 当年总贡献 */
   total: number;
-  /** 周数据（每 7 天，周一为首） */
   weeks: GitHubWeekData[];
 }
 
-const MOCK_GITHUB_CONTRIBUTIONS: GitHubContributionsData = {
-  login: 'youngwanton',
-  year: new Date().getFullYear(),
-  total: 0,
-  weeks: [],
-};
-
-/**
- * 获取 GitHub 年度贡献（前端 mock，后端接口交付后替换）
- */
-export const getGitHubContributions = async (year: number): Promise<GitHubContributionsData> => {
-  return { ...MOCK_GITHUB_CONTRIBUTIONS, year, total: 0, weeks: [] };
-};
+// 未配置或上游不可用时后端返回 null，不能把这种情况当作全年零贡献。
+export async function getGitHubContributions(year: number): Promise<GitHubContributionsData | null> {
+  const data = await about.githubContributions({ year }, { authScope: 'anonymous' });
+  if (data?.year !== year || !data.login || !Number.isInteger(data.total) || data.total < 0
+      || !Array.isArray(data.weeks) || !data.weeks.length) return null;
+  const weeks: GitHubWeekData[] = [];
+  for (const week of data.weeks) {
+    const { date, counts } = week ?? {};
+    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date))
+        || new Date(date).toISOString().slice(0, 10) !== date
+        || !Array.isArray(counts) || counts.length !== 7
+        || counts.some(n => n !== null && (!Number.isInteger(n) || n < 0))) return null;
+    weeks.push({ date, counts });
+  }
+  return { login: data.login, year, total: data.total, weeks };
+}
 
 // 项目卡片（使用 resAgg 端点，classify 区分 Programs / Learnings）
 export const ABOUT_PROJECT_CLASSIFY = ['Programs', 'Learnings'] as const;

@@ -62,6 +62,10 @@ export interface MomentItem {
   hasAudios?: boolean;
   likesCount: number;
   commentsCount: number;
+  commentPreview?: MomentComment[];
+  interactive?: boolean;
+  content?: string;
+  mediaList?: MomentMediaVO[];
   viewsCount: number;
   visibility: number;
   source: string;
@@ -122,16 +126,19 @@ export const unlikeMoment = async (id: string): Promise<void> => {
   await request.delete(`/moment/${id}/like`, {}, { authScope: 'web' });
 };
 
-// 获取评论列表
-export const getComments = async (id: string) => {
-  const res = await request.get<Array<{
-    id: string;
-    username: string;
-    avatar: string;
-    content: string;
-    likeCnt: number;
-    createTime: string;
-  }>>(`/moment/${id}/comments`, {}, { authScope: 'anonymous' });
+export interface MomentComment {
+  id: string;
+  authorId: string;
+  username: string;
+  parentId: string;
+  parentUsername?: string;
+  content: string;
+  createTime: string;
+}
+
+// 游客查看公开评论，已登录时按会话核对好友和仅自己可见的动态。
+export const getComments = async (id: string): Promise<MomentComment[]> => {
+  const res = await request.get<MomentComment[]>(`/moment/${id}/comments`, {}, { authScope: 'web' });
   return res.data;
 };
 
@@ -143,13 +150,13 @@ export interface MomentLikeUser {
 }
 
 export const getLikeUsers = async (id: string): Promise<MomentLikeUser[]> => {
-  const res = await request.get<MomentLikeUser[]>(`/moment/${id}/likes`, {}, { authScope: 'anonymous' });
+  const res = await request.get<MomentLikeUser[]>(`/moment/${id}/likes`, {}, { authScope: 'web' });
   return res.data;
 };
 
 // 发表评论
-export const postComment = async (id: string, content: string): Promise<void> => {
-  await request.post<void>(`/moment/${id}/comment`, { content }, { authScope: 'web' });
+export const postComment = async (id: string, content: string, parentId = '0'): Promise<void> => {
+  await request.post<void>(`/moment/${id}/comment`, { content, parentId }, { authScope: 'web' });
 };
 
 

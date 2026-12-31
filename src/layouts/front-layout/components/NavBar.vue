@@ -83,6 +83,7 @@
             <template #dropdown>
               <el-dropdown-menu>
                 <el-dropdown-item>
+                  <div @click="navigate({ name: 'favMusic' })">音乐</div>
                 </el-dropdown-item>
                 <el-dropdown-item>
                   <div @click="navigate({ name: 'favCollect' })">收藏夹</div>

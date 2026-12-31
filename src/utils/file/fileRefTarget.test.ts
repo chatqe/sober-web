@@ -21,6 +21,8 @@ describe('refTarget 引用溯源跳转注册表（前台公开页）', () => {
       .toEqual({ path: '/article', query: { id: '24' }, label: '文章详情' });
     expect(refTarget({ bizType: 3, bizId: '31', hostBizType: 2, hostBizId: '7' }))
       .toEqual({ path: '/message', label: '树洞留言' });
+    expect(refTarget({ bizType: 3, bizId: '33', hostBizType: 4, hostBizId: '1' }))
+      .toEqual({ path: '/moment', label: '动态列表' });
     expect(refTarget({ bizType: 3, bizId: '32', hostBizType: 3, hostBizId: '5' }))
       .toEqual({ path: '/love', label: '表白墙' });
   });
@@ -33,7 +35,7 @@ describe('refTarget 引用溯源跳转注册表（前台公开页）', () => {
   it('无公开页的类型返回 null 供前端降级', () => {
     expect(refTarget({ bizType: 4, bizId: '1' })).toBeNull();
     expect(refTarget({ bizType: 5, bizId: '1' })).toBeNull();
-    expect(refTarget({ bizType: 6, bizId: '1' })).toBeNull();
+    expect(refTarget({ bizType: 6, bizId: '1' })).toEqual({ path: '/favorite/music', label: '音乐与歌单' });
     expect(refTarget({ bizType: 99, bizId: '1' })).toBeNull();
   });
 

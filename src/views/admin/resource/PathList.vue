@@ -1,6 +1,7 @@
 <template>
   <div class="page-container">
     <ProTable
+      :loading="loading"
       v-model:page="pagination.current"
       :page-size="pagination.size"
       :total="pagination.total"
@@ -23,9 +24,10 @@
         <el-button type="primary" @click="search">搜索</el-button>
       </template>
       <template #actions>
-        <el-button type="primary" plain @click="addResourcePathDialog = true">新增资源路径</el-button>
+        <el-button type="primary" plain @click="openCreate">新增资源路径</el-button>
       </template>
-      <el-table :data="resourcePaths" border class="table" stripe header-cell-class-name="table-header">
+      <ContentState v-if="loadFailed" retry text="资源列表加载失败" @retry="getResourcePaths" />
+      <el-table v-else :data="resourcePaths" border class="table" stripe header-cell-class-name="table-header">
         <el-table-column prop="id" label="ID" width="80" align="center" />
         <el-table-column prop="title" label="标题" align="left" min-width="140" show-overflow-tooltip />
         <el-table-column prop="classify" label="分类" align="center" width="100" />
@@ -36,13 +38,15 @@
           </template>
         </el-table-column>
         <el-table-column prop="url" label="链接" align="left" min-width="180" show-overflow-tooltip />
-        <el-table-column prop="type" label="资源类型" align="center" width="100" />
+        <el-table-column label="资源类型" align="center" width="100">
+          <template #default="{ row }">{{ resourceTypes.find(item => item.value === row.type)?.label || row.type }}</template>
+        </el-table-column>
         <el-table-column label="状态" align="center" width="104">
           <template #default="scope">
-            <el-tag :type="scope.row.status === false ? 'danger' : 'success'" disable-transitions size="small">
-              {{ scope.row.status === false ? '禁用' : '启用' }}
+            <el-tag :type="!scope.row.status ? 'danger' : 'success'" disable-transitions size="small">
+              {{ !scope.row.status ? '禁用' : '启用' }}
             </el-tag>
-            <el-switch @change="changeStatus(scope.row)" v-model="scope.row.status" size="small" />
+            <el-switch @change="changeStatus(scope.row)" v-model="scope.row.status" :disabled="updating.has(scope.row.id)" size="small" />
           </template>
         </el-table-column>
         <el-table-column prop="remark" label="备注" align="left" width="160" show-overflow-tooltip />
@@ -78,18 +82,28 @@
                :close-on-click-modal="false"
                destroy-on-close
                class="pro-dialog">
-      <uploadPicture scope="admin" class="form-uploader" :prefix="'resource-cover'" :scene-by-type="true" @addPicture="addFile" :maxSize="10"
-                     :maxNumber="1" :listType="'text'" :accept="'image/*, video/*, audio/*'" />
+      <uploadPicture scope="admin" class="form-uploader" prefix="media-audio" @addPicture="addFile" :maxSize="10"
+                     :maxNumber="1" :listType="'text'" accept="audio/*" />
     </el-dialog>
 
     <el-dialog title="资源路径"
                v-model="addResourcePathDialog"
-               width="560px"
+               width="min(560px, 94vw)"
                :before-close="clearDialog"
                :append-to-body="true"
                :close-on-click-modal="false"
                class="pro-dialog">
-      <el-form :model="resourcePath" label-width="72px" class="pro-form">
+      <el-form :model="resourcePath" :disabled="saving" label-width="72px" class="pro-form">
+        <el-form-item label="类型">
+          <el-select v-model="resourcePath.type" @change="changeType" placeholder="资源路径类型">
+            <el-option v-for="(item, i) in resourceTypes" :key="i" :label="item.label" :value="item.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item v-if="isMusic" label="来源">
+          <el-select v-model="platform" @change="musicInput = ''">
+            <el-option v-for="(label, key) in musicPlatforms" :key="key" :label="label" :value="key" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="标题">
           <el-input maxlength="60" v-model="resourcePath.title" />
         </el-form-item>
@@ -98,7 +112,7 @@
                     maxlength="30" v-model="resourcePath.classify" />
         </el-form-item>
         <el-form-item label="简介">
-          <el-input :disabled="!['friendUrl', 'favorites'].includes(resourcePath.type)"
+          <el-input :disabled="!['friendUrl', 'favorites', 'funny'].includes(resourcePath.type)"
                     class="pro-field--full" maxlength="1000" v-model="resourcePath.introduction" />
         </el-form-item>
         <el-form-item label="封面">
@@ -107,33 +121,40 @@
             <el-button type="primary" @click="addResourcePathCover">上传</el-button>
           </div>
         </el-form-item>
-        <el-form-item label="链接">
+        <el-form-item v-if="isMusic" :label="platform === 'audio' ? '音频地址' : '歌单 ID'"
+                      :error="musicInput && !musicSource ? musicError : ''">
           <div class="field-inline">
-            <el-input :disabled="!['friendUrl', 'funny', 'favorites'].includes(resourcePath.type)"
-                      v-model="resourcePath.url" />
-            <el-button type="primary" @click="addResourcePathUrl" :disabled="!['funny'].includes(resourcePath.type)">上传</el-button>
+            <el-input v-model="musicInput" clearable
+                      :placeholder="platform === 'audio' ? '自管音频网址或站内路径' : '粘贴歌单 ID 或完整歌单链接'" />
+            <el-button v-if="platform === 'audio'" type="primary" @click="addResourcePathUrl">上传</el-button>
+          </div>
+          <div v-if="platform !== 'audio' && (!musicInput || musicSource)" class="music-hint">
+            {{ platform === 'qq' ? '访客将在 QQ 音乐打开歌单' : '支持加载歌单播放器，也可跳转到原平台' }}
           </div>
         </el-form-item>
-        <el-form-item label="类型">
-          <el-select v-model="resourcePath.type" placeholder="资源路径类型">
-            <el-option v-for="(item, i) in resourceTypes" :key="i" :label="item.label" :value="item.value" />
-          </el-select>
+        <el-form-item v-else label="链接">
+          <el-input :disabled="!['friendUrl', 'favorites'].includes(resourcePath.type)" v-model="resourcePath.url" />
         </el-form-item>
-        <el-form-item label="备注">
-          <el-input :disabled="![].includes(resourcePath.type)"
+        <el-form-item v-if="isMusic" label="公开">
+          <el-switch v-model="resourcePath.status" active-text="在音乐页显示" />
+        </el-form-item>
+        <el-form-item v-if="!isMusic" label="备注">
+          <el-input disabled
                     maxlength="1000" v-model="resourcePath.remark" type="textarea" :rows="3" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="clearDialog">取消</el-button>
-        <el-button type="primary" @click="addResourcePath">提交</el-button>
+        <el-button :disabled="saving" @click="clearDialog">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="addResourcePath">提交</el-button>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue';
+import { ref, reactive, onMounted, computed } from 'vue';
+import { musicPlatforms, parseMusicSource } from '@/utils/musicSource';
+import ContentState from '@/components/base/ContentState.vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Grid } from '@element-plus/icons-vue';
 import * as resourceApi from '@/api/modules/resource';
@@ -156,6 +177,18 @@ const pagination = reactive({
 });
 
 const resourcePaths = ref([]);
+const loading = ref(false);
+const loadFailed = ref(false);
+let requestId = 0;
+const saving = ref(false);
+const updating = reactive(new Set());
+const platform = ref('netease');
+const musicInput = ref('');
+const isMusic = computed(() => resourcePath.type === 'funny');
+const musicSource = computed(() => parseMusicSource(musicInput.value, platform.value));
+const musicError = computed(() => platform.value === 'audio'
+  ? '请填写有效的自管音频地址'
+  : `请填写${musicPlatforms[platform.value]}的歌单 ID 或完整链接`);
 const coverDialog = ref(false);
 const uploadDialog = ref(false);
 const addResourcePathDialog = ref(false);
@@ -177,7 +210,7 @@ const addPicture = (res) => {
 };
 
 const addFile = (res) => {
-  resourcePath.url = res;
+  musicInput.value = res;
   uploadDialog.value = false;
 };
 
@@ -209,33 +242,47 @@ const addResourcePathCover = () => {
   coverDialog.value = true;
 };
 
+const changeType = () => {
+  if (!isUpdate.value) resourcePath.status = isMusic.value ? false : undefined;
+};
+
+const openCreate = () => {
+  clearDialog();
+  resourcePath.type = pagination.resourceType || '';
+  changeType();
+  addResourcePathDialog.value = true;
+};
+
 const addResourcePath = async () => {
-  if (!resourcePath.title || !resourcePath.type) {
-    ElMessage({
-      message: "标题和资源类型不能为空！",
-      type: "error"
-    });
+  if (saving.value) return;
+  if (!resourcePath.title?.trim() || !resourcePath.type) {
+    ElMessage.warning('标题和资源类型不能为空！');
     return;
   }
+  if (isMusic.value && !musicSource.value) {
+    ElMessage.warning(musicError.value);
+    return;
+  }
+  const payload = { ...resourcePath, title: resourcePath.title.trim() };
+  if (isMusic.value) payload.url = musicSource.value.url;
+  saving.value = true;
   try {
     if (isUpdate.value) {
-      await resourceApi.updateResourcePath(resourcePath);
+      await resourceApi.updateResourcePath(payload);
     } else {
-      await resourceApi.saveResourcePath(resourcePath);
+      await resourceApi.saveResourcePath(payload);
     }
-    ElMessage({
-      message: "保存成功！",
-      type: "success"
-    });
-    addResourcePathDialog.value = false;
-    clearDialog();
-    search();
-  } catch (error) {
-    ElMessage({
-      message: error.message || '请求失败',
-      type: "error"
-    });
+    ElMessage.success('保存成功！');
+  } catch {
+    // 保留表单，出错提示由请求拦截器统一处理。
+    return;
+  } finally {
+    saving.value = false;
   }
+  const wasUpdate = isUpdate.value;
+  clearDialog();
+  if (!wasUpdate) pagination.current = 1;
+  await getResourcePaths();
 };
 
 const search = () => {
@@ -245,21 +292,28 @@ const search = () => {
 };
 
 const getResourcePaths = async () => {
+  const version = ++requestId;
+  loading.value = true;
+  loadFailed.value = false;
   try {
     const res = await resourceApi.listResourcePath(pagination);
-    if (res && Object.keys(res).length > 0) {
-      resourcePaths.value = res.list;
-      pagination.total = res.total;
+    if (version !== requestId) return;
+    resourcePaths.value = res?.list ?? [];
+    pagination.total = res?.total ?? 0;
+    if (pagination.current > 1 && (pagination.current - 1) * pagination.size >= pagination.total) {
+      pagination.current = Math.max(1, Math.ceil(pagination.total / pagination.size));
+      return getResourcePaths();
     }
-  } catch (error) {
-    ElMessage({
-      message: error.message || '请求失败',
-      type: "error"
-    });
+  } catch {
+    if (version === requestId) loadFailed.value = true;
+  } finally {
+    if (version === requestId) loading.value = false;
   }
 };
 
 const changeStatus = async (item) => {
+  if (updating.has(item.id)) return;
+  updating.add(item.id);
   try {
     await resourceApi.updateResourcePath(item);
     ElMessage.success('修改成功！');
@@ -269,6 +323,8 @@ const changeStatus = async (item) => {
     }
   } catch {
     item.status = !item.status;
+  } finally {
+    updating.delete(item.id);
   }
 };
 
@@ -285,35 +341,37 @@ const handleDelete = async (item) => {
       type: 'success',
       center: true
     });
-    
+
     await resourceApi.deleteResourcePath(item.id);
-    search();
-    ElMessage({
-      message: "删除成功！",
-      type: "success"
-    });
-  } catch (error) {
-    if (error !== 'cancel') {
-      ElMessage({
-        message: error.message || '已取消删除',
-        type: "info"
-      });
-    }
+    ElMessage.success('删除成功！');
+    await getResourcePaths();
+  } catch {
+    // 取消删除不提示，请求异常统一处理。
   }
 };
 
 const handleEdit = (item) => {
-  Object.assign(resourcePath, JSON.parse(JSON.stringify(item)));
+  clearDialog();
+  Object.assign(resourcePath, item);
+  if (isMusic.value) {
+    const source = parseMusicSource(item.url);
+    platform.value = source?.platform ?? 'audio';
+    musicInput.value = source?.playlistId ?? item.url ?? '';
+  }
   addResourcePathDialog.value = true;
   isUpdate.value = true;
 };
 
 const clearDialog = () => {
+  if (saving.value) return;
+  platform.value = 'netease';
+  musicInput.value = '';
   isUpdate.value = false;
   addResourcePathDialog.value = false;
   Object.assign(resourcePath, {
     id: undefined,
     status: undefined,
+    createTime: undefined,
     title: "",
     classify: "",
     introduction: "",
@@ -338,6 +396,7 @@ onMounted(() => {
   margin-bottom: 16px; padding-bottom: 12px;
   border-bottom: 1px solid #f0f0f0;
 }
+.music-hint { color: var(--el-text-color-secondary); line-height: 1.5; margin-top: 5px; font-size: 12px; }
 .filter-select { width: 160px; }
 .table-td-thumb {
   display: block; margin: auto;

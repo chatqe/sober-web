@@ -18,7 +18,7 @@ import type {
 const commentGenerated = getComment();
 
 /**
- * 前端评论来源标识 → 后端 CommentTypeEnum 编码（1-文章 2-树洞留言 3-表白墙留言）
+ * 前端评论来源标识 → 后端 CommentTypeEnum 编码（1-文章 2-树洞留言 3-表白墙留言 4-动态评论）
  * 后端只认数字编码或枚举描述，article/love/message 会被判为“评论来源类型不存在”
  */
 const COMMENT_TYPE_MAP: Record<string, number> = {
@@ -27,7 +27,9 @@ const COMMENT_TYPE_MAP: Record<string, number> = {
   '文章评论': 1,
   message: 2,
   treehole: 2,
-  moment: 2,
+  moment: 4,
+  '动态': 4,
+  '动态评论': 4,
   '树洞': 2,
   '树洞留言': 2,
   love: 3,

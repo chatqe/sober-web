@@ -29,19 +29,9 @@
         >我的动态</span>
       </div>
 
-      <!-- 加载中 -->
-      <div v-if="loading && !moments.length" class="moment-loading">
-        <span class="loading-dot"></span>
-        <span class="loading-dot"></span>
-        <span class="loading-dot"></span>
-      </div>
-
-      <!-- 空状态 -->
-      <div v-else-if="!loading && !moments.length" class="moment-empty">
-        <div class="empty-icon">📝</div>
-        <p>暂无动态</p>
-        <p v-if="isOwner" class="empty-hint">快来发布第一条动态吧</p>
-      </div>
+      <ContentState v-if="loading" loading text="正在加载动态…" />
+      <ContentState v-else-if="failed" retry text="暂时无法加载动态" @retry="loadMoments" />
+      <ContentState v-else-if="!moments.length" :text="isOwner ? '暂无动态，快来发布第一条吧' : '暂无动态'" />
 
       <!-- 动态列表 -->
       <div v-else class="moment-list">
@@ -50,6 +40,7 @@
           :key="moment.id"
           :moment="moment"
           @deleted="handleDeleted"
+          @update="Object.assign(moment, $event)"
           @login="handleLogin"
         />
       </div>
@@ -85,7 +76,7 @@
       v-if="isOwner"
       v-model="showPublish"
       title="发布动态"
-      width="520px"
+      width="min(520px, 92vw)"
       :close-on-click-modal="false"
       destroy-on-close
       class="moment-publish-dialog"
@@ -125,6 +116,7 @@ import * as momentApi from '@/api/modules/moment'
 import { getPortalOwner } from '@/api/modules/portal'
 import type { MomentItem } from '@/api/modules/moment'
 import type { PortalOwner } from '@/api/modules/portal'
+import ContentState from '@/components/base/ContentState.vue'
 import MomentCard from './MomentCard.vue'
 import proPage from '@/components/base/ProPage.vue'
 
@@ -145,6 +137,8 @@ const activeTab = ref<'public' | 'my'>('public')
 // 数据
 const moments = ref<MomentItem[]>([])
 const loading = ref(false)
+const failed = ref(false)
+let requestId = 0
 const pagination = reactive({ pageNum: 1, pageSize: 10, total: 0 })
 
 // 发布
@@ -152,46 +146,61 @@ const showPublish = ref(false)
 const publishing = ref(false)
 const publishForm = reactive({ content: '', visibility: 2 })
 
-// 会话失效或站长角色变更时，立即收起发布弹窗并清除草稿。
-watch(isOwner, (allowed) => {
-  if (!allowed) {
+// 身份切换时只刷新一次，避免旧的“我的动态”请求覆盖当前列表。
+let identity = 0
+watch([isOwner, () => userStore.currentUser?.id], ([allowed, id], [, oldId]) => {
+  identity++
+  if (!allowed || id !== oldId) {
     showPublish.value = false
+    publishing.value = false
     publishForm.content = ''
+    publishForm.visibility = 2
+    activeTab.value = 'public'
   }
+  moments.value = []
+  pagination.total = 0
+  pagination.pageNum = 1
+  void loadMoments()
 })
 
 function switchTab(tab: 'public' | 'my') {
+  if (activeTab.value === tab) return
   activeTab.value = tab
+  pagination.total = 0
   pagination.pageNum = 1
   moments.value = []
   loadMoments()
 }
 
 async function loadMoments() {
-  if (loading.value) return
+  const version = ++requestId
   loading.value = true
+  failed.value = false
   try {
     const params = { pageNum: pagination.pageNum, pageSize: pagination.pageSize }
     const result = activeTab.value === 'my'
       ? await momentApi.getMyTimeline(params)
       : await momentApi.getTimeline(params)
 
-    moments.value = (result.list || []) as MomentItem[]
+    if (version !== requestId) return
+    moments.value = result.list ?? []
     pagination.total = result.total ?? 0
-  } catch (e: any) {
-    ElMessage.error(e.message || '加载失败')
+  } catch {
+    if (version === requestId) failed.value = true
   } finally {
-    loading.value = false
+    if (version === requestId) loading.value = false
   }
 }
 
 function handlePageChange(page: number) {
+  if (page === pagination.pageNum) return
   pagination.pageNum = page
   loadMoments()
   window.scrollTo({ top: 200, behavior: 'smooth' })
 }
 
 async function handlePublish() {
+  if (publishing.value) return
   if (!isOwner.value) {
     showPublish.value = false
     ElMessage.warning('仅 Boss 可发布动态')
@@ -201,28 +210,31 @@ async function handlePublish() {
     ElMessage.warning('请输入内容')
     return
   }
+  const version = identity
   publishing.value = true
   try {
     await momentApi.publishMoment({
       content: publishForm.content,
       visibility: publishForm.visibility
     })
+    if (version !== identity) return
     publishForm.content = ''
     showPublish.value = false
     ElMessage.success('发布成功')
     pagination.pageNum = 1
     loadMoments()
-  } catch (e: any) {
-    ElMessage.error(e.message || '发布失败')
+  } catch {
+    // 保留正文，便于重试。
   } finally {
-    publishing.value = false
+    if (version === identity) publishing.value = false
   }
 }
 
 // 动态主键是字符串（后端 Long → 全局字符串契约），事件与过滤都不得按数字处理
 function handleDeleted(id: string) {
   moments.value = moments.value.filter(m => m.id !== id)
-  pagination.total--
+  pagination.total = Math.max(0, pagination.total - 1)
+  if (!moments.value.length && pagination.pageNum > 1) handlePageChange(pagination.pageNum - 1)
 }
 
 function handleLogin() {
@@ -291,8 +303,7 @@ onMounted(() => {
 
 .moment-feed > .moment-tabs,
 .moment-feed > .moment-list,
-.moment-feed > .moment-loading,
-.moment-feed > .moment-empty,
+.moment-feed > .content-state,
 .moment-feed > .moment-pagination {
   width: min(720px, calc(100% - 32px));
   margin-left: auto;
@@ -327,56 +338,6 @@ onMounted(() => {
   background: var(--lightGray);
   color: var(--articleFontColor);
   font-weight: 600;
-}
-
-/* Loading */
-.moment-loading {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 8px;
-  padding: 60px 0;
-}
-
-.loading-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--articleGreyFontColor);
-  animation: dot-pulse 1.4s infinite ease-in-out;
-}
-
-.loading-dot:nth-child(1) { animation-delay: -0.32s; }
-.loading-dot:nth-child(2) { animation-delay: -0.16s; }
-
-@keyframes dot-pulse {
-  0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
-  40% { transform: scale(1); opacity: 1; }
-}
-
-/* Empty state */
-.moment-empty {
-  text-align: center;
-  padding: 80px 24px;
-  margin-top: 16px;
-  color: var(--greyFont);
-}
-
-.empty-icon {
-  font-size: 52px;
-  margin-bottom: 16px;
-  opacity: 0.5;
-}
-
-.moment-empty p {
-  margin: 0 0 8px;
-  font-size: 15px;
-  color: var(--articleGreyFontColor);
-}
-
-.empty-hint {
-  font-size: 13px !important;
-  color: var(--articleGreyFontColor) !important;
 }
 
 /* 动态列表：条目间用细分割线（样式在 MomentCard 内） */
@@ -483,8 +444,7 @@ onMounted(() => {
 
   .moment-feed > .moment-tabs,
   .moment-feed > .moment-list,
-  .moment-feed > .moment-loading,
-  .moment-feed > .moment-empty,
+  .moment-feed > .content-state,
   .moment-feed > .moment-pagination {
     width: calc(100% - 24px);
   }

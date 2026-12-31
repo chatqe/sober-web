@@ -1,154 +1,101 @@
 <template>
-  <!-- 播放器逻辑层 -->
-  <VueAudioPlayer
-      ref="playerRef"
-      :audio-list="audioList"
-      :before-play="onBeforePlay"
-      theme-color="#EC4141"
-      :show-prev-next="true"
-      :is-loop="true"
-      :volume="0.6"
-      :disabled-progress-drag="false"
-  />
-
-  <!-- 自定义控制面板 -->
-  <section class="audio-panel">
-    <button class="btn-icon" @click="toggle">
-      <i :class="isPlaying ? 'i-pause' : 'i-play'"/>
-    </button>
-
-    <span class="time">{{ fmt(current) }} / {{ fmt(duration) }}</span>
-
-    <div class="progress" @click="seek">
-      <div class="progress-bar" :style="{ width: percent + '%' }"/>
+  <section class="player" :aria-label="entry.title">
+    <div class="player-heading">
+      <img v-if="entry.cover && !coverFailed" :src="entry.cover" alt="" @error="coverFailed = true" />
+      <div v-else class="disc" aria-hidden="true">♫</div>
+      <div class="player-info">
+        <div class="platform">{{ platformName }}<span v-if="entry.classify"> · {{ entry.classify }}</span></div>
+        <h2>{{ entry.title }}</h2>
+        <p v-if="entry.introduction">{{ entry.introduction }}</p>
+      </div>
     </div>
 
-    <button class="btn-icon" @click="next">
-      <i class="i-next"/>
-    </button>
-
-    <input
-        v-model="volume"
-        type="range"
-        class="volume"
-        min="0"
-        max="1"
-        step="0.01"
-        @input="setVol"
-    />
+    <template v-if="entry.platform === 'audio'">
+      <audio ref="audio" :key="entry.url" :src="entry.url" :aria-label="entry.title"
+             preload="none" controls @error="audioFailed = true" @playing="audioFailed = false"></audio>
+      <ContentState v-if="audioFailed" compact retry text="音频暂时无法播放" @retry="retryAudio" />
+    </template>
+    <template v-else>
+      <div class="player-actions">
+        <button v-if="entry.embed" type="button" @click="frameVersion++">
+          {{ frameVersion ? '重新加载播放器' : '加载歌单播放器' }}
+        </button>
+        <a :href="entry.url" target="_blank" rel="noopener noreferrer">在{{ platformName }}打开 ↗</a>
+      </div>
+      <iframe v-if="entry.embed && frameVersion" :key="frameVersion" :src="entry.embed"
+              :title="entry.title + ' · ' + platformName" referrerpolicy="no-referrer"
+              :height="entry.platform === 'netease' ? 450 : 352" allow="encrypted-media; fullscreen; picture-in-picture"></iframe>
+      <p class="player-hint">{{ entry.embed ? '如歌单无法加载或只能试听，可前往平台打开。' : '此歌单在平台页面播放。' }}</p>
+    </template>
   </section>
 </template>
 
-<script setup>
-import {defineAsyncComponent, ref, watch} from 'vue'
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import type { MusicEntry } from '@/api/modules/music'
+import { musicPlatforms } from '@/utils/musicSource'
+import ContentState from '@/components/base/ContentState.vue'
 
-/* 异步加载，首屏不增加体积 */
-const VueAudioPlayer = defineAsyncComponent(() =>
-    import('@liripeng/vue-audio-player').then(m => m.VueAudioPlayer)
-)
+const props = defineProps<{ entry: MusicEntry }>()
+const platformName = computed(() => musicPlatforms[props.entry.platform])
+const frameVersion = ref(0)
+const audio = ref<HTMLAudioElement>()
+const audioFailed = ref(false)
+const coverFailed = ref(false)
 
-
-
-/* 数据 */
-const playerRef = ref(null)
-const audioList = ref([{}])
-const isPlaying = ref(false)
-const current = ref(0)
-const duration = ref(0)
-const volume = ref(0.6)
-const percent = ref(0)
-
-/* 方法 */
-const toggle = () => playerRef.value?.togglePlay?.()
-const next = () => playerRef.value?.playNext?.()
-const setVol = () => {
-  const audio = playerRef.value.$el.querySelector('audio')
-  if (audio) audio.volume = volume.value
+function retryAudio() {
+  audioFailed.value = false
+  audio.value?.load()
 }
 
-const seek = e => {
-  const dom = e.currentTarget
-  const x = e.offsetX / dom.offsetWidth
-  const audio = playerRef.value.$el.querySelector('audio')
-  if (audio) audio.currentTime = x * duration.value
+function pauseAudio() {
+  audio.value?.pause()
 }
-
-const fmt = t => {
-  const m = Math.floor(t / 60).toString().padStart(2, '0')
-  const s = Math.floor(t % 60).toString().padStart(2, '0')
-  return `${m}:${s}`
-}
-
-/* 生命周期钩子 */
-const onBeforePlay = () => {
-  const audio = playerRef.value.$el.querySelector('audio')
-  if (!audio) return true
-
-  audio.addEventListener('timeupdate', () => {
-    current.value = audio.currentTime
-    duration.value = audio.duration || 0
-    percent.value = duration.value ? (current.value / duration.value) * 100 : 0
-  })
-  audio.addEventListener('ended', () => (isPlaying.value = false))
-  audio.addEventListener('play', () => (isPlaying.value = true))
-  audio.addEventListener('pause', () => (isPlaying.value = false))
-  return true
-}
+watch(() => props.entry, () => {
+  pauseAudio()
+  frameVersion.value = 0
+  audioFailed.value = false
+  coverFailed.value = false
+})
+onBeforeUnmount(pauseAudio)
 </script>
 
 <style scoped>
-.audio-panel {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 12px;
-  background: #fff;
-  border-radius: 6px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, .08);
+.player { padding: clamp(16px, 3vw, 30px); border-radius: 16px; background: var(--favoriteBg); }
+.player-heading, .player-actions { display: flex; align-items: center; gap: 16px; }
+.player-heading { margin-bottom: 22px; }
+.player-heading img, .disc {
+  flex: none;
+  width: clamp(60px, 10vw, 100px);
+  aspect-ratio: 1;
+  border-radius: 12px;
+  object-fit: cover;
 }
-
-.btn-icon {
-  width: 32px;
-  height: 32px;
+.disc {
+  display: grid;
+  place-content: center;
+  border-radius: 50%;
+  color: white;
+  font-size: 28px;
+  background: radial-gradient(circle at center, var(--primary-blue) 34%, #293349 35%, #151c2d 70%);
+}
+.player-info { min-width: 0; overflow-wrap: anywhere; }
+.platform, .player-hint { color: var(--articleGreyFontColor); font-size: 13px; }
+h2 { font-size: clamp(18px, 2vw, 24px); margin: 4px 0; line-height: 1.4; }
+p { margin: 6px 0 0; font-size: 14px; line-height: 1.65; }
+.player-actions { flex-wrap: wrap; gap: 10px 18px; font-size: 14px; }
+.player-actions button {
+  font: inherit;
+  color: white;
+  background: var(--primary-blue);
+  cursor: pointer;
+  padding: 10px 16px;
+  border-radius: 20px;
   border: none;
-  background: transparent;
-  cursor: pointer;
 }
-
-.progress {
-  flex: 1;
-  height: 4px;
-  background: #e5e7eb;
-  border-radius: 2px;
-  cursor: pointer;
-  position: relative;
-}
-
-.progress-bar {
-  height: 100%;
-  background: #ec4141;
-  border-radius: 2px;
-}
-
-.time {
-  font-size: 12px;
-  color: #666;
-}
-
-.volume {
-  width: 80px;
-}
-
-/* 图标占位 */
-.i-play::before {
-  content: "▶";
-}
-
-.i-pause::before {
-  content: "❚❚";
-}
-
-.i-next::before {
-  content: "⏭";
-}
+.player-actions a { color: var(--primary-blue); text-decoration: none; }
+.player-actions a:hover { text-decoration: underline; }
+iframe, audio { display: block; width: 100%; box-sizing: border-box; border: 0; }
+iframe { margin-top: 14px; border-radius: 12px; background: var(--background); }
+.player-hint { margin-top: 14px; }
 </style>

@@ -1,5 +1,5 @@
 /**
- * 资源路径模块（资源聚合：友链、图集、搞笑图等展示位）
+ * 资源路径模块（资源聚合：友链、图集、音乐、收藏夹）
  *
  * 后端归属 weblinks 模块（WeblinksController @RequestMapping("/weblinks")），
  * 与文件媒体库(/file/*)无关；分页列表走 /weblinks/listWeblinks 返回 PageResult。
@@ -39,7 +39,7 @@ export const saveResourcePath = async (data: ResourcePathBase): Promise<Resource
 };
 
 // 删除资源路径：后端为 DELETE /weblinks/deleteWeblinks?id=
-export const deleteResourcePath = async (id: number): Promise<boolean> => {
+export const deleteResourcePath = async (id: string | number): Promise<boolean> => {
     const res = await request.delete<boolean>('/weblinks/deleteWeblinks', { id }, ADMIN);
     return res.data;
 };

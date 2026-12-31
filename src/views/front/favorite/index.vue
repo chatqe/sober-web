@@ -3,10 +3,10 @@
     <div class="favorite-container">
       <!-- 封面 -->
       <div class="favorite-header my-animation-slide-top">
-        <video class="index-video" autoplay muted loop
+        <video class="index-video" autoplay muted loop playsinline aria-hidden="true"
                :src="$constant.favoriteVideo">
         </video>
-        <div style="position: absolute;left: 0;top: 0;padding: 5px 20px">
+        <div class="favorite-caption">
           <!-- 标题 -->
           <div style="color: var(--white);margin: 0 10px">
             <div style="line-height: 2 ;margin-top: 12px">
@@ -28,18 +28,22 @@
 </template>
 
 <script setup lang="ts">
-import { inject } from 'vue'
+import { computed, inject } from 'vue'
+import { useRoute } from 'vue-router'
 import type { AppConstants } from '@/types'
 
 const $constant = inject<AppConstants>('$constant')!
-const favVideoInfo = { title: '百宝箱', desc: '留下你的网站吧,嘻嘻嘻' }
+const route = useRoute()
+const favVideoInfo = computed(() => ({
+  title: '百宝箱',
+  desc: route.name === 'favMusic' ? '音乐与歌单' : route.name === 'favCollect' ? '我的收藏夹' : '留下你的网站吧,嘻嘻嘻',
+}))
 </script>
 
 <style scoped>
 
 .favorite-container {
   padding: 25px;
- /* background: var(--favoriteBg);*/
 }
 
 .favorite-header {
@@ -49,6 +53,14 @@ const favVideoInfo = { title: '百宝箱', desc: '留下你的网站吧,嘻嘻�
   overflow: hidden;
   border-radius: 20px;
   max-width: 1200px;
+}
+
+.favorite-caption {
+  position: absolute;
+  inset: 0;
+  padding: 5px 20px;
+  background: linear-gradient(95deg, rgb(10 25 47 / 64%), rgb(10 25 47 / 32%) 70%, transparent);
+  text-shadow: 0 1px 4px rgb(0 0 0 / 32%);
 }
 
 .index-video {
