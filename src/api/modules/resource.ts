@@ -22,6 +22,7 @@ export const listResourcePath = async (params: ResourcePathListParams): Promise<
     const query = {
         resourceType: params.resourceType || undefined,
         classify: params.classify || undefined,
+        status: params.status ?? undefined,
         order: params.order || 'createTime',
         desc: params.desc ?? true,
         pageNum: params.current || params.page || 1,

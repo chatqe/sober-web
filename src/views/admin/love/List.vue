@@ -13,7 +13,7 @@
         </div>
       </template>
       <template #toolbar>
-        <el-select v-model="pagination.status" placeholder="状态" class="filter-select">
+        <el-select clearable :value-on-clear="null" v-model="pagination.status" placeholder="状态" class="filter-select">
           <el-option key="1" label="启用" :value="true"></el-option>
           <el-option key="2" label="禁用" :value="false"></el-option>
         </el-select>
@@ -80,23 +80,7 @@ import {familyApi} from '@/api/index.js'
 import { formatDateTime } from '@/utils/time/timeFormat'
 // 定义接口
 // ID 全链路字符串：家庭卡片主键与拥有者 ID 在后端是 Long，按字符串消费
-interface Love {
-  id: string;
-  userId: string;
-  manName: string;
-  womanName: string;
-  bgCover: string;
-  manCover: string;
-  womanCover: string;
-  status: boolean;
-  timing: string;
-  countdownTitle: string;
-  countdownTime: string;
-  familyInfo: string;
-  createTime: string;
-  updateTime: string;
-  [key: string]: any;
-}
+import type { FamilyListVO as Love } from '@/types/modules/familyListVO'
 
 interface Pagination {
   current: number;
@@ -127,6 +111,7 @@ const loading: Ref<boolean> = ref(false)
 
 // 方法
 const handleDelete = async (item: Love): Promise<void> => {
+  if (!item.id) return
   try {
     await ElMessageBox.confirm('确认删除资源？', '提示', {
       confirmButtonText: '确定',
@@ -162,14 +147,7 @@ const getLoves = async (): Promise<void> => {
 
     const records: Love[] = res?.list || []
     pagination.value.total = res?.total || 0
-    // 列表 VO 只有基础字段，背景/头像/倒计时需要逐个取详情补齐
-    loves.value = await Promise.all(records.map(async (item) => {
-      try {
-        return {...item, ...(await familyApi.getFamilyDetail(item.id, 'admin'))}
-      } catch (error) {
-        return item
-      }
-    }))
+    loves.value = records
   } catch {
     // 错误提示由请求拦截器统一发出
   } finally {
@@ -178,6 +156,7 @@ const getLoves = async (): Promise<void> => {
 }
 
 const changeStatus = async (item: Love): Promise<void> => {
+  if (!item.id || item.status == null) return
   try {
     const statusRequest: ChangeStatusRequest = {
       id: item.id,
@@ -185,8 +164,12 @@ const changeStatus = async (item: Love): Promise<void> => {
     };
     await familyApi.changeLoveStatus(statusRequest, 'admin')
     ElMessage.success('修改成功！')
+    if (pagination.value.status !== null) {
+      if (loves.value.length === 1 && pagination.value.current > 1) pagination.value.current--
+      await getLoves()
+    }
   } catch {
-    // 错误提示由请求拦截器统一发出
+    item.status = !item.status
   }
 }
 

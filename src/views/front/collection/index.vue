@@ -29,25 +29,18 @@
         </div>
       </router-link>
 
-      <EmptyState v-if="!loading && categories.length === 0" description="暂无分类" />
+      <el-button v-if="failed" @click="retry">加载失败，点击重试</el-button>
+      <EmptyState v-else-if="!loading && categories.length === 0" description="暂无分类" />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted } from 'vue'
 import { useArticleOverview } from '@/composables/useArticleOverview'
 import SmartImage from '@/components/media/SmartImage.vue'
 
-const { loading, articles, categories, categoryCounts, load } = useArticleOverview()
-
-// 卡片封面：取该分类下第一篇文章的封面（后端空封面已有随机兜底）；无文章时留纯色底
-const coverOf = (categoryId: string): string | undefined => {
-  const hit = articles.value.find(a => String(a.categoryId) === categoryId)
-  return hit?.articleCover
-}
-
-onMounted(load)
+const { loading, categories, counts: categoryCounts, covers, failed, retry } = useArticleOverview('collection')
+const coverOf = (id: string) => covers.value[id]
 </script>
 
 <style scoped>

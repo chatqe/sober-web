@@ -1,12 +1,7 @@
-<script setup>
-import EmptyState  from "@/components/base/EmptyState.vue";
+<script setup lang="ts">
+import EmptyState from '@/components/base/EmptyState.vue'
 </script>
 
-<template>      
-    <div>我是music</div>
-    <EmptyState/>
+<template>
+  <EmptyState description="暂无可播放的音乐" />
 </template>
-
-<style scoped>
-
-</style>

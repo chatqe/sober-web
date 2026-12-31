@@ -1,81 +1,24 @@
 <script setup lang="ts">
-import { defineAsyncComponent, inject, ref } from 'vue'
-import type { Ref } from 'vue'
-import {webInfoApi} from '@/api/index.js';
-import type { CommonUtils, AppConstants } from '@/types'
+import { listCollect } from '@/api/modules/webInfo'
+import { useGroupedLinks } from '@/composables/useGroupedLinks'
+import EmptyState from '@/components/base/EmptyState.vue'
 
-const emptyState = defineAsyncComponent(() => import("../../../components/base/EmptyState.vue"))
-
-// 获取注入的全局属性
-const $common: CommonUtils = inject('$common')!
-const $constant: AppConstants = inject('$constant')!
-
-// 定义收藏项类型
-interface CollectItem {
-  url: string
-  cover: string
-  title: string
-  introduction: string
-}
-
-// 定义收藏数据类型
-interface CollectData {
-  [key: string]: CollectItem[]
-}
-
-// 响应式数据
-const collects: Ref<CollectData> = ref({})
-
-// 方法
-defineExpose({
-  toUrl,
-  getCollect
-})
-
-function toUrl(url: string): void {
-  window.open(url)
-}
-
-// function changeFavorite(newCard) {
-//   if (newCard === 1) {
-//     if ($common.isEmpty(collects.value)) {
-//       getCollect()
-//     }
-//   }
-//   card.value = newCard
-// }
-
-async function getCollect(): Promise<void> {
-  try {
-    const res = await webInfoApi.listCollect()
-    if (!res || !Array.isArray(res)) return
-    const data = res as any
-    const collectsData: CollectData = {}
-    if (data.recordList && Array.isArray(data.recordList)) {
-      data.recordList.forEach((item: any) => {
-        if (!collectsData[item.classify]) {
-          collectsData[item.classify] = []
-        }
-        collectsData[item.classify].push(item)
-      })
-    }
-    collects.value = collectsData
-  } catch {
-    // 错误提示由请求拦截器统一发出（见 README 错误提示唯一来源契约）
-  }
-}
+const { groups: collects, loading, failed, load: getCollect } = useGroupedLinks(listCollect)
+defineExpose({ getCollect })
 </script>
 
 <template>
 
   <!-- 收藏夹 -->
-  <div v-if="!$common.isEmpty(collects)" class="my-animation-hideToShow">
+  <div v-if="loading" role="status">正在加载收藏夹…</div>
+  <el-button v-else-if="failed" @click="getCollect">加载失败，点击重试</el-button>
+  <div v-else-if="Object.keys(collects).length" class="my-animation-hideToShow">
     <div v-for="(value, key) in collects" :key="key" style="margin-top: 20px">
       <div class="collect-classify">
         {{key}}
       </div>
       <div class="favorite-item-wrap">
-        <div v-for="(item, index) in value" :key="index" @click="toUrl(item.url)" class="favorite-item">
+        <a v-for="item in value" :key="item.id ?? item.url" :href="item.url" target="_blank" rel="noopener noreferrer" class="favorite-item">
           <div>
             <el-avatar class="favorite-item-image" :size="60"
                        :src="item.cover">
@@ -89,12 +32,12 @@ async function getCollect(): Promise<void> {
               {{item.introduction}}
             </div>
           </div>
-        </div>
+        </a>
       </div>
     </div>
   </div>
 
-  <emptyState v-else></emptyState>
+  <EmptyState v-else />
 </template>
 
 <style scoped>
@@ -105,9 +48,9 @@ async function getCollect(): Promise<void> {
 }
 
 .favorite-item-wrap {
-  display: flex;
-  flex-wrap: wrap;
-  margin-left: -10px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 20px;
 }
 
 .favorite-item {
@@ -116,13 +59,13 @@ async function getCollect(): Promise<void> {
   box-shadow: 0 8px 16px -4px #2c2d300c;
   background: var(--background);
   display: flex;
-  width: calc(100% / 4 - 20px);
-  max-width: 320px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   height: 90px;
   overflow: hidden;
   padding: 15px;
   cursor: pointer;
-  margin: 10px;
 }
 
 .favorite-item:hover {

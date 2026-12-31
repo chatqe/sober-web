@@ -4,6 +4,16 @@ import type { GetStateParams } from '@/types/modules/getStateParams'
 
 const behavior = getBehavior()
 
+export async function getLikedComments(ids: string[]) {
+  const result: string[] = []
+  for (let i = 0; i < ids.length; i += 200) {
+    const liked = await behavior.commentLikes(ids.slice(i, i + 200),
+      { authScope: 'web', sessionActivity: 'passive' })
+    result.push(...liked)
+  }
+  return result
+}
+
 export const viewBehavior = (data: BehDTO) => behavior.view1(data, { authScope: 'anonymous' })
 export const dislikeBehavior = (data: BehDTO) => behavior.dislike(data, { authScope: 'web' })
 export const undislikeBehavior = (data: BehDTO) => behavior.undislike(data, { authScope: 'web' })

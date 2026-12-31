@@ -51,9 +51,12 @@
           <span class="ad-stat"><el-icon><View /></el-icon>{{ article.viewCount }} 次阅读</span>
           <span class="ad-stat"><el-icon><ChatDotRound /></el-icon>{{ article.commentCount }} 条评论</span>
           <span class="ad-stat"><el-icon><User /></el-icon>{{ article.username }}</span>
-          <span class="ad-stat ad-like" :class="{'ad-like-on': liked}" @click="addArticleLikeCount()">
-            <el-icon><Pointer /></el-icon>{{ article.likeCount }}
-          </span>
+          <button type="button" class="ad-stat ad-like" :class="{'ad-like-on': liked}"
+                  :disabled="likePending || (liked && !currentUser?.id)" :aria-pressed="liked"
+                  :aria-label="likeFailed ? '重新查询点赞状态' : liked ? (currentUser?.id ? '取消点赞' : '已点赞') : '点赞文章'"
+                  @click="toggleLike">
+            <el-icon><Pointer /></el-icon>{{ likeFailed ? '重试' : article.likeCount ?? 0 }}
+          </button>
           <div class="ad-fontsize" role="group" aria-label="字号">
             <span v-for="opt in fontOptions" :key="opt.key"
                   :class="['ad-font-opt', { 'is-active': fontScale === opt.key }]"
@@ -72,7 +75,7 @@
         <div class="ad-body" :class="'fs-' + fontScale">
           <!-- 只读预览必须用 MdPreview：MdEditor 无 previewOnly 属性，会编辑器+预览双栏各渲染一遍正文 -->
           <MdPreview
-            v-model="articleContentHtml"
+            :model-value="articleContentHtml"
             class="entry-content"
             :theme="uiStore.isDarkFor('front') ? 'dark' : 'light'"
             :editor-id="'article-editor-' + article.id"
@@ -80,12 +83,13 @@
         </div>
 
         <!-- 订阅 -->
-        <div class="ad-subscribe" v-if="!$common.isEmpty(article.tag?.name)">
-          <el-icon class="ad-subscribe-icon" :class="{'ad-subscribe-on': subscribe}" @click="subscribeLabel()"><Star /></el-icon>
-          <span class="ad-subscribe-text" @click="subscribeLabel()">
-            {{ subscribe ? '已订阅' : '订阅' }}专栏【{{ article.tag?.name }}】
+        <button v-if="article.tagId && article.tag?.name" type="button" class="ad-subscribe"
+                :disabled="subscriptionPending" :aria-pressed="subscribe" @click="toggle(article.tag.name)">
+          <el-icon class="ad-subscribe-icon" :class="{'ad-subscribe-on': subscribe}"><Star /></el-icon>
+          <span class="ad-subscribe-text">
+            {{ subscriptionFailed ? '重试加载订阅状态' : (subscribe ? '已订阅' : '订阅') }}专栏【{{ article.tag.name }}】
           </span>
-        </div>
+        </button>
 
         <!-- 版权卡片：复刻 ragnote .article-endcard（英文字段 + 速写签名动画） -->
         <ArticleEndCard :title="article.articleTitle || ''"
@@ -180,28 +184,20 @@
       </div>
     </el-dialog>
 
-    <!-- 密码 -->
-    <el-dialog title="密码"
-               :modal="false"
-               v-model="showPasswordDialog"
-               width="25%"
-               :append-to-body="true"
-               destroy-on-close
-               :before-close="pwdCloseBtn"
-               center>
-      <div>
-        <div class="password-content">{{ tips }}</div>
-        <div style="margin: 20px auto">
-          <el-input maxlength="30" v-model="password"></el-input>
+    <div v-if="error" class="myCenter" role="alert">
+      {{ error }} <el-button @click="retry">重试</el-button>
+    </div>
+    <el-dialog title="请输入文章密码" v-model="showPasswordDialog"
+               width="min(90vw, 400px)" append-to-body destroy-on-close
+               :before-close="pwdCloseBtn" center>
+      <form @submit.prevent="submitPassword">
+        <div class="password-content" role="status">{{ tips }}</div>
+        <el-input type="password" show-password v-model="password" :disabled="loading"
+                  aria-label="文章密码" autocomplete="off" style="margin: 20px auto" />
+        <div class="myCenter">
+          <el-button type="primary" native-type="submit" :loading="loading">提交</el-button>
         </div>
-        <div style="display: flex;justify-content: center">
-          <proButton :info="'提交'"
-                     @click="submitPassword()"
-                     :before="$constant.before_color_2"
-                     :after="$constant.after_color_2">
-          </proButton>
-        </div>
-      </div>
+      </form>
     </el-dialog>
   </div>
 </template>
@@ -211,7 +207,7 @@ import { ref, onMounted, watch, computed, nextTick, inject } from 'vue'
 import { defineAsyncComponent } from 'vue'
 import { useRoute } from 'vue-router'
 import router from '@/router'
-import { ElMessage, ElMessageBox, ElNotification, ElIcon } from 'element-plus'
+import { ElMessage, ElNotification, ElIcon } from 'element-plus'
 import {
   ArrowLeft, ArrowRight, Calendar, Refresh, Clock, View, ChatDotRound,
   User, Pointer, Star, Reading, Collection
@@ -220,21 +216,22 @@ import {
 import { useUserStore, useWebInfoStore, useUiStore } from '@/stores'
 import { MdPreview } from 'md-editor-v3'
 import 'md-editor-v3/lib/preview.css'
-import { behaviorApi } from '@/api/modules'
+import { useArticleLike } from '@/composables/useArticleLike'
+import { useArticleReader } from '@/composables/useArticleReader'
+import { useTagSubscription } from '@/composables/useTagSubscription'
 
 // 导入API模块
 import { articleApi } from '@/api/index.js'
 
 // 导入组件
 const comment = defineAsyncComponent(() => import('../../../components/business/comment/CommentList.vue'))
-const proButton = defineAsyncComponent(() => import('../../../components/base/ProButton.vue'))
 const videoPlayer = defineAsyncComponent(() => import('../../../components/media/VideoPlayer.vue'))
 import SmartImage from '@/components/media/SmartImage.vue'
 import { prefetchCoverVariants } from '@/utils/image/coverVariantCache'
 
 // 导入类型
 import type { CommonUtils, AppConstants } from '@/types'
-import type { ArticleDetail } from '@/api/types'
+import type { ArticleVO as ArticleDetail } from '@/types/modules/articleVO'
 
 // 获取注入的全局属性
 const $common = inject<CommonUtils>('$common')!
@@ -252,26 +249,15 @@ const webInfo = computed(() => webInfoStore.webInfo)
 
 // 响应式数据
 // 路由参数本身就是字符串：文章 ID 全链路按字符串传递，不得再 Number() 归一
-const id = ref<string>(route.query.id as string)
-const subscribe = ref<boolean>(false)
-const liked = ref<boolean>(false)
+const id = computed(() => typeof route.query.id === 'string' ? route.query.id : '')
+const { article, showPasswordDialog, password, tips, submitPassword, loading, error, retry } = useArticleReader(id)
+const { subscribed: subscribe, pending: subscriptionPending, failed: subscriptionFailed, toggle } =
+  useTagSubscription(computed(() => article.value?.tagId), computed(() => currentUser.value?.id))
+const { liked, pending: likePending, failed: likeFailed, toggleLike } =
+  useArticleLike(article, computed(() => currentUser.value?.id))
+const articleContentHtml = computed(() => article.value?.articleContent ?? '')
+const copyrightDialogVisible = ref(false)
 
-// 退出登录后停留本页时，将仅登录态有意义的按钮状态复位为游客默认（订阅/点赞
-// 均为进页时一次性计算，不随会话变化自动更新；后端写接口另有会话校验兜底）
-watch(() => !!currentUser.value?.id, (isLoggedIn, wasLoggedIn) => {
-  if (wasLoggedIn && !isLoggedIn) {
-    subscribe.value = false
-    liked.value = false
-  }
-})
-
-const article = ref<ArticleDetail | null>(null)
-const articleContentHtml = ref<string>("")
-const copyrightDialogVisible = ref<boolean>(false)
-const showPasswordDialog = ref<boolean>(false)
-const password = ref<string>("")
-const tips = ref<string>("")
-// 封面地址（在 getArticle 里按文章稳定求值一次，供封面与背景光晕层共用）
 const coverSrc = ref<string>("")
 
 // 字号切换
@@ -322,7 +308,6 @@ const nextArticle = computed(() => {
 // 生命周期钩子：组件挂载后
 onMounted(() => {
   if (id.value) {
-    getArticle(localStorage.getItem("article_password_" + id.value))
     if ("0" !== localStorage.getItem("showSubscribe")) {
       ElNotification({
         title: '文章订阅',
@@ -335,16 +320,7 @@ onMounted(() => {
   }
 })
 
-// 同路由不同 query（上一篇/下一篇、延伸阅读跳转）复用实例时，需按新 id 重新加载
-watch(() => route.query.id, (nv) => {
-  const next = nv as string
-  if (next && next !== id.value) {
-    id.value = next
-    getArticle(localStorage.getItem("article_password_" + next))
-  }
-})
-
-// 跳转分类页
+// 跳转到文章所属专栏
 const goSort = (): void => {
   if (!article.value) return
   router.push({ path: '/sort', query: { sortId: article.value.categoryId, labelId: article.value.tagId } })
@@ -385,49 +361,6 @@ const copyLink = async (): Promise<void> => {
 }
 
 // 订阅/取消订阅专栏
-const subscribeLabel = async (): Promise<void> => {
-  if (!article.value) return
-  if ($common.isEmpty(currentUser.value)) {
-    ElMessage({ message: "请先登录！", type: "error" })
-    return
-  }
-  try {
-    await ElMessageBox.confirm(
-      '确认' + (subscribe.value ? '取消订阅' : '订阅') + '专栏【' + article.value.tag?.name + '】？' +
-      (subscribe.value ? "" : "订阅专栏后，该专栏发布新文章将通过邮件通知订阅用户。"),
-      subscribe.value ? "取消订阅" : "文章订阅", {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        center: true
-      })
-    const res = await behaviorApi.subscribeBehavior({
-      bizId: article.value.tagId,
-      bizType: 1
-    })
-    if (!res) {
-      ElMessage({ message: '操作成功', type: "success" })
-    }
-    subscribe.value = !subscribe.value
-  } catch (error: any) {
-    if (error.name !== 'CanceledError') {
-      ElMessage({ message: error.message || '操作失败', type: "error" })
-    } else {
-      ElMessage({ type: 'info', message: '已取消!' })
-    }
-  }
-}
-
-// 提交密码
-const submitPassword = (): void => {
-  if ($common.isEmpty(password.value)) {
-    ElMessage({ message: "请先输入密码！", type: "error" })
-    return
-  }
-  getArticle(password.value)
-  password.value = ""
-  showPasswordDialog.value = false
-}
-
 // 获取目录
 const getTocbot = () => {
   let script = document.createElement('script')
@@ -465,73 +398,29 @@ const addId = (): void => {
 }
 
 // 加载同分类文章（延伸阅读 / 上下篇）
-const loadCategoryArticles = async (): Promise<void> => {
-  if (!article.value?.categoryId) {
-    categoryArticles.value = []
-    return
+watch(article, async (detail, _, onCleanup) => {
+  categoryArticles.value = []
+  if (!detail) return
+  let stale = false
+  onCleanup(() => { stale = true })
+  coverSrc.value = detail.articleCover || ($constant.random_image + Date.now() + Math.floor(Math.random() * 10))
+  await nextTick()
+  if (stale) return
+  $common.imgShow(".md-editor-preview img")
+  const preview = document.getElementById('article-editor-' + detail.id + '-preview')
+  if (preview) {
+    entryContentRef.value = preview
+    highlight()
+    addId()
+    getTocbot()
   }
+  if (!detail.categoryId) return
   try {
-    const res = await articleApi.getArticleList({ categoryId: article.value.categoryId, pageNum: 1, pageSize: 10 })
-    categoryArticles.value = res?.list || []
-  } catch {
-    categoryArticles.value = []
-  }
-}
+    const res = await articleApi.getArticleList({ categoryId: detail.categoryId, pageNum: 1, pageSize: 10 })
+    if (!stale) categoryArticles.value = res.list ?? []
+  } catch { /* 请求拦截器负责提示 */ }
+})
 
-// 获取文章详情
-const getArticle = async (passwordVal?: string): Promise<void> => {
-  try {
-    const res = await articleApi.getArticleById(id.value)
-    if (!$common.isEmpty(res)) {
-      article.value = res
-
-      // 封面地址稳定求值一次，供封面与背景光晕层共用
-      coverSrc.value = !$common.isEmpty(article.value.articleCover)
-        ? article.value.articleCover
-        : `${$constant.random_image}${Date.now()}${Math.floor(Math.random() * 10)}`
-
-      // 使用md-editor-v3渲染文章内容（仅预览模式）
-      articleContentHtml.value = article.value.articleContent
-
-      nextTick(() => {
-        $common.imgShow(".md-editor-preview img")
-        const previewElement = document.querySelector(`#article-editor-${article.value?.id}-preview`)
-        if (previewElement) {
-          entryContentRef.value = previewElement as HTMLElement
-          highlight()
-          addId()
-          getTocbot()
-        }
-      })
-
-      if (passwordVal) {
-        localStorage.setItem("article_password_" + id.value, passwordVal)
-      }
-      showPasswordDialog.value = false
-
-      // 延伸阅读 / 上下篇
-      loadCategoryArticles()
-
-      // 检查是否已订阅
-      if (!currentUser.value || !currentUser.value.subscribe) {
-        return
-      }
-      subscribe.value = JSON.parse(currentUser.value.subscribe).includes(article.value.tagId)
-    }
-  } catch (error: any) {
-    if (error.message && error.message.startsWith("密码错误")) {
-      if (!password.value) {
-        ElMessage({ message: "密码错误，请重新输入！", type: "error" })
-      }
-      tips.value = error.message.substring(4)
-      showPasswordDialog.value = true
-    } else {
-      ElMessage({ message: error.message || '获取文章失败', type: "error" })
-    }
-  }
-}
-
-// 代码高亮
 const highlight = () => {
   // 此函数涉及第三方库（hljs、ClipboardJS）需要保持原样
   if (!entryContentRef.value) return
@@ -604,25 +493,6 @@ const highlight = () => {
         wrapper.appendChild(table)
       }
     })
-  }
-}
-
-// 添加点赞数
-const addArticleLikeCount = async () => {
-  try {
-    let loginFlag = $common.isEmpty(currentUser.value)
-    await articleApi.addArticleLikeCount({
-      articleId: id.value,
-      userId: loginFlag ? null : currentUser.value.id,
-      operation: 0
-    })
-    liked.value = true
-    if (article.value) {
-      article.value.likeCount = (article.value.likeCount || 0) + 1
-    }
-    ElMessage({ type: 'success', message: '点赞成功！' })
-  } catch (error: any) {
-    ElMessage({ message: error.message || '点赞失败', type: "error" })
   }
 }
 
@@ -798,11 +668,17 @@ const pwdCloseBtn = () => {
 }
 
 .ad-like {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   cursor: pointer;
   transition: color 0.2s;
 }
 
-.ad-like:hover,
+.ad-like:disabled { cursor: default; }
+.ad-like:enabled:hover,
 .ad-like-on {
   color: var(--red, #f56c6c);
 }
@@ -869,6 +745,10 @@ const pwdCloseBtn = () => {
 
 /* 订阅 */
 .ad-subscribe {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  text-align: left;
   display: flex;
   align-items: center;
   gap: 8px;

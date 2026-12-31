@@ -262,15 +262,13 @@ const getResourcePaths = async () => {
 const changeStatus = async (item) => {
   try {
     await resourceApi.updateResourcePath(item);
-    ElMessage({
-      message: "修改成功！",
-      type: "success"
-    });
-  } catch (error) {
-    ElMessage({
-      message: error.message || '请求失败',
-      type: "error"
-    });
+    ElMessage.success('修改成功！');
+    if (typeof pagination.status === 'boolean') {
+      if (resourcePaths.value.length === 1 && pagination.current > 1) pagination.current--;
+      await getResourcePaths();
+    }
+  } catch {
+    item.status = !item.status;
   }
 };
 

@@ -6,6 +6,8 @@
  */
 
 // 分类与标签的下拉选项类型定义在 option.ts（对应后端 OptionVO，ID 为字符串）
+import type { ArticleVO } from '@/types/modules/articleVO';
+import type { ArticlePageDTO } from '@/types/modules/articlePageDTO';
 import type { CategoryOption, TagOption } from './option';
 
 // 分类和标签列表响应（后台文章表单、筛选共用）
@@ -77,21 +79,13 @@ export interface Tag {
 }
 
 // 文章列表查询参数 (对应后端 ArticlePageDTO)
-export interface ArticleListParams {
-  pageNum?: number;
-  pageSize?: number;
-  desc?: boolean;
-  searchKey?: string;
-  sortId?: string;
-  recommendStatus?: boolean;
-  labelId?: string;
-  articleSearch?: string;
-  [key: string]: any;
+export interface ArticleListParams extends ArticlePageDTO {
+  total?: number
 }
 
 // 文章列表响应
 export interface ArticleListResponse {
-  list: ArticleDetail[];
+  list: ArticleVO[];
   total: number;
   [key: string]: any;
 }

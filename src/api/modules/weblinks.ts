@@ -6,6 +6,7 @@
  */
 
 import request from '@/utils/request';
+import { webApi } from './web';
 import type {
   FriendLinkBase,
   FriendLinkDetail,
@@ -26,14 +27,7 @@ export async function saveFriend(friend: FriendLinkBase): Promise<FriendLinkDeta
     return res.data;
 }
 
-/**
- * 获取友情链接列表
- * @returns {Promise<FriendLinkDetail[]>}
- */
-export async function listFriend(): Promise<FriendLinkDetail[]> {
-    const res = await request.get<FriendLinkDetail[]>('/weblinks/list', {}, { authScope: 'anonymous' });
-    return res.data;
-}
+export const listFriend = webApi.listFriend;
 
 /**
  * 保存友情链接（管理员）

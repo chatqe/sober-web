@@ -63,8 +63,8 @@ export async function getPublicFamily(id: string): Promise<FamilyBase> {
 export async function listFamily(
   params: {pageNum?: number; pageSize?: number; status?: number | null},
     scope: SessionScope
-): Promise<any> {
-  const query: Record<string, any> = {
+) {
+  const query: Record<string, number> = {
     pageNum: params.pageNum ?? 1,
     pageSize: params.pageSize ?? 10
   };

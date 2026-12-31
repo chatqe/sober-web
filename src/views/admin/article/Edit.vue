@@ -1,7 +1,7 @@
 <template>
   <div class="page-container">
     <ProFormCard title="文章信息" :icon="Document">
-      <el-form :model="article" :rules="rules" ref="ruleForm" label-width="132px"
+      <el-form v-loading="loadingArticle" :model="article" :rules="rules" ref="ruleForm" label-width="132px"
                class="pro-form pro-form--page">
       <el-form-item label="标题" prop="articleTitle">
         <!-- 后端仅校验非空（Schema maxLength=200），这里限制 100 字符 -->
@@ -13,7 +13,15 @@
       </el-form-item>
 
       <el-form-item label="内容" prop="articleContent">
-        <MdEditor ref="md" @upload-image="imgAdd" v-model="article.articleContent" />
+        <component v-if="MdEditor" :is="MdEditor" :on-upload-img="imgAdd" v-model="article.articleContent" />
+        <div v-else-if="editorFailed" class="editor-fallback">
+          <p role="alert">编辑器加载失败，可继续编辑 Markdown 源码。
+            <el-button link type="primary" @click="loadEditor">重新加载</el-button>
+          </p>
+          <el-input type="textarea" aria-label="Markdown 正文" :rows="16" v-model="article.articleContent" />
+        </div>
+        <div v-else class="editor-placeholder" role="status">正在加载编辑器…</div>
+        <span v-if="pendingUploads" role="status">正在上传正文图片…</span>
       </el-form-item>
 
       <el-form-item label="是否启用评论" prop="commentStatus">
@@ -169,8 +177,8 @@
       </el-form-item>
       </el-form>
       <template #actions>
-        <el-button type="primary" plain @click="submitForm('ruleForm')">{{ isCreateEntry ? '保存并发布' : '确认修改并发布' }}</el-button>
-        <el-button type="warning" plain @click="submitDraft">存为草稿</el-button>
+        <el-button type="primary" plain :disabled="!!pendingUploads || loadingArticle" @click="submitForm('ruleForm')">{{ isCreateEntry ? '保存并发布' : '确认修改并发布' }}</el-button>
+        <el-button type="warning" plain :disabled="!!pendingUploads || loadingArticle" @click="submitDraft">存为草稿</el-button>
         <el-button type="danger" plain @click="resetForm('ruleForm')">重置所有修改</el-button>
       </template>
     </ProFormCard>
@@ -229,27 +237,34 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, onActivated, watch, computed, nextTick } from 'vue'
+import { ref, shallowRef, reactive, onMounted, onActivated, watch, computed, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Document, Plus, Close, Search, View, Delete, Picture, QuestionFilled,
 } from '@element-plus/icons-vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useUserStore, useAuthStore } from '@/stores'
+import { useAuthStore } from '@/stores'
 import { uploadApi, articleApi, categoryApi, tagApi } from '@/api/index.js'
 import { isCancel } from 'axios'
 import { onBeforeUnmount } from 'vue'
 
 // 组件导入
 import ImagePickerDialog from '../../../components/media/ImagePickerDialog.vue'
-import { MdEditor } from 'md-editor-v3'
-import 'md-editor-v3/lib/style.css'
+const MdEditor = shallowRef(null)
+const editorFailed = ref(false)
+const loadEditor = async () => {
+  editorFailed.value = false
+  try {
+    MdEditor.value = (await import('./markdownEditor')).default
+  } catch {
+    editorFailed.value = true
+  }
+}
 
 // 组件 name 用于后台 keep-alive 的 include 命中：仅本页跨页签缓存，保留未保存的编辑内容
 defineOptions({ name: 'ArticleEdit' })
 
 // 使用store
-const userStore = useUserStore()
 const auth = useAuthStore()
 let disposed = false
 onBeforeUnmount(() => { disposed = true })
@@ -265,7 +280,6 @@ const id = computed(() => route.query.id)
 const isCreateEntry = computed(() => !route.query.id && route.query.draft !== '1')
 
 // 响应式数据
-const md = ref(null)
 const ruleForm = ref(null)
 // 默认表单工厂：新增/重置时基于它回填（含 id:null，避免沿用上次编辑残留的 id）
 const defaultArticle = () => ({
@@ -285,10 +299,9 @@ const defaultArticle = () => ({
 })
 const article = reactive(defaultArticle())
 // 回显文章期间置为 true，避免 categoryId 监听器误清空刚回填的 tagId
-let loadingArticle = false
+const loadingArticle = ref(false)
 const sorts = ref([])
 const labels = ref([])
-const labelsTemp = ref([])
 const rules = {
   articleTitle: [
     {required: true, message: '请输入标题', trigger: 'change'}
@@ -319,26 +332,37 @@ const rules = {
 // 监听分类ID变化（options 与文章详情的 ID 均为字符串，直接严格相等比较）
 watch(() => article.categoryId, (newVal, oldVal) => {
   // 回显文章时跳过 tagId 重置：否则加载新文章会因 categoryId 变化把刚回填的 tagId 清空
-  if (!loadingArticle && oldVal !== null) {
+  if (!loadingArticle.value && oldVal !== null) {
     article.tagId = null;
-  }
-  if (newVal && labels.value.length > 0) {
-    labelsTemp.value = labels.value.filter(l => l.categoryId === newVal);
-  } else if (!newVal) {
-    labelsTemp.value = labels.value;
   }
 }, { immediate: false })
 
-// 图片添加处理
-const imgAdd = async (file, insertImage) => {
+// 编辑器一次传入一组文件，回调接收按选择顺序排列的地址数组。
+const pendingUploads = ref(0)
+let editVersion = 0
+const imgAdd = async (files, insertImages) => {
+  const version = editVersion
+  const owner = auth.snapshot('admin')
+  const active = () => !disposed && version === editVersion && auth.matches(owner)
+  const urls = []
+  const store = localStorage.getItem('defaultStoreType')
+  pendingUploads.value++
   try {
-    const result = await uploadApi.uploadMedia(file, 'admin', 'article-content',
-      localStorage.getItem('defaultStoreType'), import.meta.env.VITE_QINIU_URL,
-      import.meta.env.VITE_QINIU_DOWNLOAD);
-    if (!disposed && auth.matches(result.snapshot)) insertImage(result.url);
-  } catch (error) {
-    if (!disposed && !isCancel(error)) ElMessage.error(error.message || '上传失败');
-    return false;
+    for (const file of files) {
+      if (!active()) return
+      try {
+        const result = await uploadApi.uploadMedia(file, 'admin', 'article-content',
+          store, import.meta.env.VITE_QINIU_URL, import.meta.env.VITE_QINIU_DOWNLOAD)
+        if (!active() || !auth.matches(result.snapshot)) return
+        urls.push(result.url)
+      } catch (error) {
+        if (!active() || isCancel(error)) return
+        ElMessage.error(error?.message ? file.name + ' 上传失败，' + error.message : file.name + ' 上传失败，请重试')
+      }
+    }
+    if (active() && urls.length) insertImages(urls)
+  } finally {
+    if (version === editVersion) pendingUploads.value--
   }
 }
 
@@ -445,7 +469,7 @@ const submitNewTag = async () => {
   }
 }
 
-// 获取分类和标签（仅加载选项；文章回显统一交给 loadForRoute 编排，保证选项先于文章就绪）
+// 获取分类和标签（与文章并行加载，选中项由 computed 根据 ID 匹配）
 const optionsLoaded = ref(false)
 const getSortAndLabel = async () => {
   try {
@@ -465,21 +489,23 @@ const getSortAndLabel = async () => {
 
 // 获取文章详情（走后台专用接口，可加载未发布草稿）
 const getArticle = async () => {
-  loadingArticle = true
+  const version = editVersion
+  loadingArticle.value = true
   try {
     // getAdminArticleById 已经返回剥壳后的文章对象，不能再取 res.data
     const res = await articleApi.getAdminArticleById(id.value)
-    if (res) {
-      Object.assign(article, res);
-    }
+    if (disposed || version !== editVersion) return
+    if (!res) throw new Error('未找到文章')
+    Object.assign(article, res)
   } catch (error) {
+    if (disposed || version !== editVersion) return
     ElMessage({
       message: error.message || '获取文章失败',
       type: "error"
     });
   } finally {
     await nextTick()
-    loadingArticle = false
+    if (version === editVersion) loadingArticle.value = false
   }
 }
 
@@ -528,6 +554,8 @@ const submitDraft = () => {
 
 // 重置表单
 const resetForm = (formName) => {
+  editVersion++
+  pendingUploads.value = 0
   ruleForm.value.resetFields();
   if (id.value) {
     getArticle();
@@ -600,9 +628,10 @@ const updateArticle = async (value) => {
 // 本页被 keep-alive 缓存，onMounted 只在首次执行；重复编辑同一篇文章时必须靠 onActivated 重新回显，
 // 否则会沿用上一次缓存实例的表单状态（可能已过期或未保存）。
 const loadForRoute = async () => {
-  if (!optionsLoaded.value) {
-    await getSortAndLabel()
-  }
+  editVersion++
+  pendingUploads.value = 0
+  loadingArticle.value = false
+  if (!optionsLoaded.value) void getSortAndLabel()
   if (id.value) {
     await getArticle()
   } else {
@@ -618,6 +647,7 @@ const loadForRoute = async () => {
 let mountedJustRan = false
 onMounted(() => {
   mountedJustRan = true
+  void loadEditor()
   loadForRoute()
 })
 
@@ -632,6 +662,15 @@ onActivated(() => {
 </script>
 
 <style scoped>
+  .editor-placeholder, .editor-fallback { width: 100%; }
+  .editor-placeholder {
+    display: grid;
+    place-items: center;
+    min-height: min(500px, 60vh);
+    color: var(--admin-text-muted);
+    background: var(--el-fill-color-light);
+    border-radius: 6px;
+  }
   .page-container { display: flex; flex-direction: column; gap: 16px; }
   .el-switch { margin-left: 10px; }
 

@@ -23,7 +23,7 @@
           </div>
 
           <div class="group-content">
-            <div class="group-count">{{ group.items.length }} 篇文章</div>
+            <div class="group-count">{{ counts[group.key] ?? group.items.length }} 篇文章</div>
             <div class="group-rows">
               <div v-for="article in group.items" :key="article.id" class="tl-row" @click="goArticle(article)">
                 <span class="row-date">{{ toMonthDay(article.createTime) }}</span>
@@ -45,19 +45,24 @@
           </div>
         </section>
 
-        <EmptyState v-if="!loading && monthGroups.length === 0" description="暂无已发布文章" />
+        <ArticlePagination v-if="pageTotal > pageSize"
+                       v-model:current-page="pageNum" :total="pageTotal" :page-size="pageSize" />
+        <el-button v-if="failed" @click="retry">加载失败，点击重试</el-button>
+        <EmptyState v-else-if="!loading && monthGroups.length === 0" description="暂无已发布文章" />
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import ArticlePagination from '@/components/business/article/ArticlePagination.vue'
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useArticleOverview, toMonthDay, type OverviewArticle } from '@/composables/useArticleOverview'
 
 const router = useRouter()
-const { loading, articles, tags, total, load } = useArticleOverview()
+const { loading, articles, tags, total, counts, pageNum, pageSize, pageTotal, failed, retry } =
+  useArticleOverview('timeline')
 
 interface MonthGroup {
   key: string
@@ -102,7 +107,6 @@ const goBack = (): void => {
   else router.push('/')
 }
 
-onMounted(load)
 </script>
 
 <style scoped>

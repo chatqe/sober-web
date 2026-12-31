@@ -4,7 +4,7 @@
     <div class="page-top">
       <PageNavigation direction="back" label="Back" @click="goBack"/>
 
-      <nav class="cate-tabs" v-if="!loading">
+      <nav class="cate-tabs">
         <span class="cate-tab" :class="{ active: activeCategoryId === null }" @click="selectCategory(null)">最新</span>
         <template v-for="cate in categories" :key="cate.id">
           <span class="tab-sep">/</span>
@@ -38,13 +38,17 @@
         </div>
       </div>
 
-      <EmptyState v-if="!loading && filteredArticles.length === 0" description="该分类下暂无文章" />
+      <el-button v-if="failed" @click="retry">加载失败，点击重试</el-button>
+      <EmptyState v-else-if="!loading && filteredArticles.length === 0" description="该分类下暂无文章" />
     </div>
+    <ArticlePagination v-if="pageTotal > pageSize"
+                   v-model:current-page="pageNum" :total="pageTotal" :page-size="pageSize" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import ArticlePagination from '@/components/business/article/ArticlePagination.vue'
+import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Top, View } from '@element-plus/icons-vue'
 import { useArticleOverview, toSlashDate, type OverviewArticle } from '@/composables/useArticleOverview'
@@ -52,31 +56,13 @@ import SmartImage from '@/components/media/SmartImage.vue'
 
 const route = useRoute()
 const router = useRouter()
-const { loading, articles, categories, load } = useArticleOverview()
-
-// 分类筛选：null = 最新（全部）；ID 全链路字符串，来自 ?c= 查询参数，禁止 Number()
-const readQueryC = (): string | null => {
-  const c = route.query.c
-  return typeof c === 'string' && c !== '' ? c : null
-}
-const activeCategoryId = ref<string | null>(readQueryC())
-
-// 浏览器前进/后退或外部链接改动 URL 时同步筛选
-watch(() => route.query.c, () => {
-  activeCategoryId.value = readQueryC()
+const activeCategoryId = computed(() => {
+  const id = route.query.c
+  return typeof id === 'string' && /^\d+$/.test(id) ? id : null
 })
+const { loading, articles: filteredArticles, categories, pageNum, pageSize, pageTotal, failed, retry } =
+  useArticleOverview('category', activeCategoryId)
 
-// 参考站口径：置顶（推荐）文章排在时间序前面
-const sortedArticles = computed(() => {
-  return [...articles.value].sort((a, b) => Number(!!b.recommendStatus) - Number(!!a.recommendStatus))
-})
-
-const filteredArticles = computed(() => {
-  if (activeCategoryId.value === null) return sortedArticles.value
-  return sortedArticles.value.filter(a => String(a.categoryId) === activeCategoryId.value)
-})
-
-// 分类徽标颜色：按分类在列表中的位次从色板轮换，保证同分类颜色稳定
 const PALETTE = ['#837bc7', '#ee7752', '#e73c7e', '#23a6d5', '#23d5ab', '#7b8cbe']
 const badgeColor = (categoryId?: string): string => {
   if (categoryId == null) return PALETTE[0]
@@ -86,7 +72,6 @@ const badgeColor = (categoryId?: string): string => {
 
 // 切换分类时同步 URL（replace 避免 tab 点击堆历史）
 const selectCategory = (id: string | null): void => {
-  activeCategoryId.value = id
   router.replace({ path: '/category', query: id ? { c: id } : {} })
 }
 
@@ -99,7 +84,6 @@ const goBack = (): void => {
   else router.push('/collection')
 }
 
-onMounted(load)
 </script>
 
 <style scoped>
@@ -136,7 +120,8 @@ onMounted(load)
   border-radius: 6px;
   color: var(--articleGreyFontColor);
   transition: color 0.2s ease;
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .cate-tab:hover {
@@ -273,7 +258,7 @@ onMounted(load)
 
   .cate-tabs {
     order: 3;
-    width: 100%;
+    flex: 1 0 100%;
     justify-content: flex-start;
   }
 }

@@ -102,19 +102,19 @@
               </div>
 
               <div v-show="indexType === 2">
-                <ArticleList :articleList="articles"/>
-                <div class="pagination-wrap">
-                  <!--<div @click="pageArticles()" class="pagination" v-if="pagination.total !== articles.length">-->
-                  <!--  下一页-->
-                  <!--</div>-->
-                  <el-pagination
+                <div v-if="querying" role="status">正在查找文章…</div>
+                <el-button v-else-if="queryFailed" @click="getArticles">加载失败，点击重试</el-button>
+                <div v-else-if="!articles.length" role="status">
+                  {{ pagination.searchKey ? '未找到相关的文章，请换个关键词试试' : '暂无文章' }}
+                </div>
+                <ArticleList v-else :articleList="articles"/>
+                <div v-if="articles.length && !queryFailed" class="pagination-wrap">
+                  <ArticlePagination
                       v-if="pagination.total>10"
                       v-model:current-page="pagination.pageNum"
-                      v-model:page-size="pagination.pageSize"
-                      background
-                      layout=" prev, pager, next"
+                      :page-size="pagination.pageSize"
                       :total="pagination.total"
-                      @current-change="handleCurrentChange"
+                      @update:current-page="getArticles"
                   />
                   <div v-else style="user-select: none">
                     ~~到底啦~~
@@ -131,6 +131,7 @@
 </template>
 
 <script setup lang="ts">
+import ArticlePagination from '@/components/business/article/ArticlePagination.vue'
 import { computed, defineAsyncComponent, inject, nextTick, onMounted, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import {useScrollStore, useSortInfoStore, useUserStore, useWebInfoStore} from '@/stores'
@@ -140,7 +141,8 @@ import {ElMessage} from 'element-plus'
 import {articleApi} from '@/api/index.js'
 
 // 导入类型
-import type { CommonUtils, AppConstants, SortItem, Article, Pagination, GuShi, ArticleApiResponse } from '@/types'
+import type { ArticleListResponse, ArticleListParams } from '@/api/types'
+import type { CommonUtils, AppConstants, SortItem, Article, GuShi } from '@/types'
 
 // 获取注入的全局属性
 const $common = inject<CommonUtils>('$common')!
@@ -171,21 +173,17 @@ const showAside: Ref<boolean> = ref(true)
 const indexType: Ref<number> = ref(1)
 const announcementMaxWidth: Ref<string> = ref('auto')
 const printerInfo: Ref<string> = ref("你看对面的青山多漂亮")
-const pagination: Ref<Pagination> = ref({
-  pageNum: 1,
-  pageSize: 10,
-  total: 0,
-  searchKey: "",
-  sortId: null,
-  articleSearch: ""
-})
+const pagination = ref({ pageNum: 1, pageSize: 10, total: 0, searchKey: '', categoryId: undefined as string | undefined })
+const querying = ref(false)
+const queryFailed = ref(false)
+let querySequence = 0
 const guShi: Ref<GuShi> = ref({
   content: "",
   origin: "",
   author: "",
   category: ""
 })
-const articles: Ref<Article[]> = ref([])
+const articles: Ref<ArticleListResponse['list']> = ref([])
 const sortArticles: Ref<Record<number, Article[]>> = ref({})
 
 // 切换到横幅视图（含全屏首页下滑手势触发的临时视图）时内容区从下浮起入场
@@ -218,77 +216,32 @@ const notices = computed(() => webInfoStore.webInfo?.notices || [])
 const sortInfo = computed(() => sortInfoStore.sortInfo || [])
 
 // 方法
-const selectSort = async (sort: SortItem): Promise<void> => {
-  pagination.value = {
-    pageNum: 1,
-    pageSize: 10,
-    total: 0,
-    searchKey: "",
-    sortId: sort.id,
-    articleSearch: ""
-  }
+const selectSort = (sort: SortItem) => showResults({ categoryId: String(sort.id) })
+const selectArticle = (keyword: string) => showResults({ searchKey: keyword.trim() })
+
+async function showResults(filters: Pick<ArticleListParams, 'categoryId' | 'searchKey'>) {
+  pagination.value = { pageNum: 1, pageSize: 10, total: 0, searchKey: '', categoryId: undefined, ...filters }
   articles.value = []
-  await getArticles()
-
-  await nextTick(() => {
-    indexType.value = 2
-    announcementMaxWidth.value = '780px'
-    if (recentPostsRef.value) {
-      recentPostsRef.value.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-        inline: "nearest"
-      })
-    }
-  })
+  indexType.value = 2
+  announcementMaxWidth.value = '780px'
+  void getArticles()
+  await nextTick()
+  recentPostsRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start', inline: 'nearest' })
 }
 
-const selectArticle = async (articleSearch: string): Promise<void> => {
-  pagination.value = {
-    pageNum: 1,
-    pageSize: 10,
-    total: 0,
-    searchKey: "",
-    sortId: null,
-    articleSearch: articleSearch
-  }
-  articles.value = []
-  await getArticles()
-
-  await nextTick(() => {
-    indexType.value = 2
-    announcementMaxWidth.value = '780px'
-    if (recentPostsRef.value) {
-      recentPostsRef.value.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-        inline: "nearest"
-      })
-    }
-  })
-}
-
-const pageArticles = (): void => {
-  pagination.value.pageNum += 1
-  getArticles()
-}
-
-const handleCurrentChange = (): void => {
-  getArticles()
-}
-
-const getArticles = async (): Promise<void> => {
+const getArticles = async () => {
+  const sequence = ++querySequence
+  querying.value = true
+  queryFailed.value = false
   try {
-    const response = await articleApi.getArticleList(pagination.value as any)
-    if (!$common.isEmpty(response)) {
-      articles.value = (response as any).list
-      pagination.value.total = (response as any).total
-    }
-  } catch (error: any) {
-    ElMessage({
-      message: error.message,
-      type: "error"
-    })
+    const response = await articleApi.getArticleList(pagination.value)
+    if (sequence !== querySequence) return
+    articles.value = response.list ?? []
+    pagination.value.total = response.total ?? 0
+  } catch {
+    if (sequence === querySequence) queryFailed.value = true
+  } finally {
+    if (sequence === querySequence) querying.value = false
   }
 }
 

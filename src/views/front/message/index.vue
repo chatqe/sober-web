@@ -14,7 +14,7 @@
         </div>
 
         <!-- 留言卡片列表 -->
-        <div v-for="(item, index) in comments" :key="index" class="message-card">
+        <div v-for="item in comments" :key="item.id" class="message-card">
           <!-- 卡片头部 -->
           <div class="message-card-header">
             <el-avatar :size="40" :src="item.avatar" class="message-avatar" />
@@ -35,7 +35,7 @@
 
           <!-- 回复列表 -->
           <div v-if="item.showReplies && replyMap[item.id]" class="message-replies">
-            <div v-for="reply in replyMap[item.id]" :key="reply.id" class="message-reply">
+            <div v-for="reply in replyMap[item.id].slice(0, visibleReplies[item.id])" :key="reply.id" class="message-reply">
               <el-avatar :size="32" :src="reply.avatar" class="message-reply-avatar" />
               <div class="message-reply-content">
                 <div class="message-reply-header">
@@ -51,11 +51,11 @@
             </div>
             <!-- 展开更多回复 -->
             <div
-              v-if="replyMap[item.id].length < (replyTotalMap[item.id] || 0)"
+              v-if="visibleReplies[item.id] < replyMap[item.id].length"
               class="message-expand"
-              @click="loadMoreReplies(item)"
+              @click="visibleReplies[item.id] = replyMap[item.id].length"
             >
-              展开 {{ (replyTotalMap[item.id] || 0) - replyMap[item.id].length }} 条回复
+              展开 {{ replyMap[item.id].length - visibleReplies[item.id] }} 条回复
             </div>
             <div v-if="replyMap[item.id].length > 0" class="message-reply-divider" />
           </div>
@@ -94,7 +94,7 @@
           <div class="message-input-tools">
             <span class="message-emoji-btn" @click="showEmoji = !showEmoji">😊</span>
           </div>
-          <button class="message-submit-btn" @click="submitComment">发布留言</button>
+          <button class="message-submit-btn" :disabled="saving" @click="submitComment">{{ saving ? '提交中…' : '发布留言' }}</button>
         </div>
         <!-- 表情选择 -->
         <div v-if="showEmoji" class="message-emoji-panel">
@@ -125,8 +125,10 @@ const commentContent = ref('')
 const showEmoji = ref(false)
 
 // 回复状态
-const replyMap = ref<Record<number, MessageReplyVO[]>>({})
-const replyTotalMap = ref<Record<number, number>>({})
+const replyMap = ref<Record<string, MessageReplyVO[]>>({})
+const visibleReplies = ref<Record<string, number>>({})
+const fetching = new Set<string>()
+const saving = ref(false)
 
 // 分页
 const pagination = reactive({
@@ -154,6 +156,7 @@ const loadComments = async () => {
 
 // 提交留言
 const submitComment = async () => {
+  if (saving.value) return
   if (!commentContent.value.trim()) {
     ElMessage.warning('你还没写呢~')
     return
@@ -170,44 +173,35 @@ const submitComment = async () => {
   }
 
   try {
+    saving.value = true
     await messageApi.save(payload)
     ElMessage.success('留言成功！')
     commentContent.value = ''
     showEmoji.value = false
+    pagination.current = 1
     await loadComments()
   } catch {
-    // 错误提示由请求拦截器统一发出
+    // 失败时保留输入，错误由拦截器提示。
+  } finally {
+    saving.value = false
   }
 }
 
-// 切换回复显示
-const toggleReplies = async (item: any) => {
-  if (!item.showReplies) {
-    item.showReplies = true
-    if (!replyMap.value[item.id]) {
-      try {
-        const res = await messageApi.getReplies(item.id)
-        replyMap.value[item.id] = res || []
-        replyTotalMap.value[item.id] = (res as any[])?.length || 0
-      } catch {
-        // 错误提示由请求拦截器统一发出
-      }
-    }
-  } else {
-    item.showReplies = false
-  }
-}
-
-// 加载更多回复
-const loadMoreReplies = async (item: any) => {
-  // 当前全部加载完，不再展开
-  if ((replyTotalMap.value[item.id] || 0) <= (replyMap.value[item.id]?.length || 0)) return
+// 接口一次返回整楼回复。先展示三条，展开时复用已加载的数据。
+const toggleReplies = async (item: { id: string; showReplies?: boolean; replyCount?: number }) => {
+  const id = item.id
+  item.showReplies = !item.showReplies
+  if (!item.showReplies || fetching.has(id)) return
+  visibleReplies.value[id] = 3
+  if (replyMap.value[id]?.length === item.replyCount) return
+  fetching.add(id)
   try {
-    const res = await messageApi.getReplies(item.id)
-    replyMap.value[item.id] = res || []
-    replyTotalMap.value[item.id] = (res as any[])?.length || 0
+    replyMap.value[id] = await messageApi.getReplies(id) ?? []
+    item.replyCount = replyMap.value[id].length
   } catch {
-    // 错误提示由请求拦截器统一发出
+    item.showReplies = false
+  } finally {
+    fetching.delete(id)
   }
 }
 

@@ -67,7 +67,7 @@
       </div>
 
       <div style="padding: 0 20px">
-        <div class="family-button shadow-box-mini" @click="changeCard(4)">
+        <div class="family-button shadow-box-mini" @click="changeCard(card === 4 ? 1 : 4)">
           <span class="family-button-title">{{ card === 4 ? '回到主人家' : '飞车传信' }}</span>
           <span class="family-button-car">
             <svg viewBox="0 0 1024 1024" width="40" height="40">
@@ -109,22 +109,6 @@
       <div style="padding: 0 20px">
         <!-- 卡片 -->
         <div class="card-wrap" v-show="card !== 4">
-          <div class="card-content shadow-box-mini" @click="changeCard(1)">
-            <div>
-              <el-avatar :size="100"
-                         :src="$constant.loveMoment">
-              </el-avatar>
-            </div>
-            <div class="card-right">
-              <div class="card-title">
-                点点滴滴
-              </div>
-              <div class="card-desc">
-                ☀️今朝有酒今朝醉
-              </div>
-            </div>
-          </div>
-
           <div class="card-content shadow-box-mini" @click="changeCard(2)">
             <div>
               <el-avatar :size="100"
@@ -159,41 +143,8 @@
         </div>
 
         <div class="card-container">
-          <!--          <div v-show="card === 1 && !$common.isEmpty(treeHoleList)">-->
-          <!--            <treeHole :treeHoleList="treeHoleList"-->
-          <!--                      :avatar="$stores.state.webInfo.avatar"-->
-          <!--                      @launch="launch"-->
-          <!--                      @deleteTreeHole="deleteTreeHole">-->
-          <!--            </treeHole>-->
-          <!--          </div>-->
-          <div v-show="card === 2 && !$common.isEmpty(photoTitleList)">
-            <!-- 标签 -->
-            <div class="photo-title-warp" v-if="!$common.isEmpty(photoTitleList)">
-              <div v-for="(item, index) in photoTitleList" :key="index"
-                   :class="{isActive: photoPagination.classify === item.classify}"
-                   @click="changePhotoTitle(item.classify)">
-                <proTag :info="item.classify+' '+item.count"
-                        :color="$constant.before_color_list[Math.floor(Math.random() * 6)]"
-                        style="margin: 12px">
-                </proTag>
-              </div>
-            </div>
-
-            <div class="photo-title">
-              {{ photoPagination.classify }}
-            </div>
-
-            <photo :resourcePathList="photoList"></photo>
-            <div class="pagination-wrap">
-              <div @click="pagePhotos()" class="pagination" v-if="photoPagination.total !== photoList.length">
-                下一页
-              </div>
-              <div v-else style="user-select: none">
-                ~~到底啦~~
-              </div>
-            </div>
-          </div>
-          <div v-show="card === 3" class="comment-content">
+          <PhotoAlbum v-if="card === 2" />
+          <div v-if="card === 3" class="comment-content">
             <comment :source="$constant.userId" :type="'love'" :userId="$constant.userId"></comment>
           </div>
         </div>
@@ -256,8 +207,8 @@
       </div>
 
       <el-dialog title="入住表白墙"
-                 :visible.sync="loveDialogVisible"
-                 width="40%"
+                 v-model="loveDialogVisible"
+                 width="min(92vw, 680px)"
                  :close-on-click-modal="false"
                  :append-to-body="true"
                  destroy-on-close
@@ -277,7 +228,7 @@
                         <el-input maxlength="120" v-model="userLove.bgCover"></el-input>
                         <div style="margin: 3px 0 0 10px">
                           <proButton :info="'上传背景'"
-                                     @click.native="openPicture('bgCover')"
+                                     @click="openPicture('bgCover')"
                                      :before="$constant.before_color_1"
                                      :after="$constant.after_color_1">
                           </proButton>
@@ -292,7 +243,7 @@
                         <el-input maxlength="120" v-model="userLove.manCover"></el-input>
                         <div style="margin: 3px 0 0 10px">
                           <proButton :info="'上传头像'"
-                                     @click.native="openPicture('manCover')"
+                                     @click="openPicture('manCover')"
                                      :before="$constant.before_color_1"
                                      :after="$constant.after_color_1">
                           </proButton>
@@ -307,7 +258,7 @@
                         <el-input maxlength="120" v-model="userLove.womanCover"></el-input>
                         <div style="margin: 3px 0 0 10px">
                           <proButton :info="'上传头像'"
-                                     @click.native="openPicture('womanCover')"
+                                     @click="openPicture('womanCover')"
                                      :before="$constant.before_color_1"
                                      :after="$constant.after_color_1">
                           </proButton>
@@ -337,7 +288,7 @@
                       <div>
                         <el-date-picker
                             v-model="userLove.timing"
-                            value-format="yyyy-MM-dd HH:mm:ss"
+                            value-format="YYYY-MM-DD HH:mm:ss"
                             type="datetime"
                             align="center"
                             placeholder="选择计时时间">
@@ -359,7 +310,7 @@
                       <div>
                         <el-date-picker
                             v-model="userLove.countdownTime"
-                            value-format="yyyy-MM-dd HH:mm:ss"
+                            value-format="YYYY-MM-DD HH:mm:ss"
                             type="datetime"
                             align="center"
                             placeholder="选择倒计时时间">
@@ -381,7 +332,7 @@
                 </div>
                 <div class="myCenter" style="margin-top: 20px">
                   <proButton :info="'提交'"
-                             @click.native.stop="submitLove()"
+                             @click.stop="submitLove()"
                              :before="$constant.before_color_2"
                              :after="$constant.after_color_2">
                   </proButton>
@@ -397,8 +348,8 @@
       </el-dialog>
 
       <el-dialog title="图片"
-                 :visible.sync="addPictureDialog"
-                 width="25%"
+                 v-model="addPictureDialog"
+                 width="min(92vw, 440px)"
                  :append-to-body="true"
                  :close-on-click-modal="false"
                  destroy-on-close
@@ -416,7 +367,7 @@
 import {defineAsyncComponent, inject, onMounted, onUnmounted, reactive, ref} from 'vue'
 import {ElMessage} from 'element-plus'
 import {useUserStore, useWebInfoStore} from '@/stores'
-import {familyApi, webApi, webInfoApi} from '@/api/index.js'
+import {familyApi} from '@/api/index.js'
 import ProButton from "@/components/base/ProButton.vue";
 
 // 获取注入的全局属性
@@ -428,9 +379,8 @@ const userStore = useUserStore()
 const webInfoStore = useWebInfoStore()
 
 // 异步导入组件
-const treeHole = defineAsyncComponent(() => import("@/components/business/message/TreeHole.vue"))
-const photo = defineAsyncComponent(() => import("@/components/business/travel/Photo.vue"))
-const proTag = defineAsyncComponent(() => import("@/components/base/ProTag.vue"))
+const PhotoAlbum = defineAsyncComponent(() => import("@/components/business/travel/PhotoAlbum.vue"))
+
 const comment = defineAsyncComponent(() => import("@/components/business/comment/CommentList.vue"))
 const uploadPicture = defineAsyncComponent(() => import("@/components/media/UploadPicture.vue"))
 
@@ -440,42 +390,13 @@ const loveDialogVisible = ref(false)
 const addPictureDialog = ref(false)
 const pictureType = ref("")
 
-const userLove = reactive({
-  bgCover: "",
-  manCover: "",
-  womanCover: "",
-  manName: "",
-  womanName: "",
-  countdownTitle: "",
-  countdownTime: "",
-  timing: ""
+const emptyFamily = () => ({
+  bgCover: "", manCover: "", womanCover: "", manName: "", womanName: "",
+  countdownTitle: "", countdownTime: "", timing: "", familyInfo: ""
 })
-
-const love = reactive({
-  bgCover: "",
-  manCover: "",
-  womanCover: "",
-  manName: "",
-  womanName: "",
-  countdownTitle: "",
-  countdownTime: "",
-  timing: ""
-})
-
-const momentPagination = reactive({
-  current: 1,
-  size: 10,
-  total: 0,
-  userId: $constant.userId
-})
-
-const photoPagination = reactive({
-  current: 1,
-  size: 10,
-  total: 0,
-  resourceType: "lovePhoto",
-  classify: ""
-})
+const userLove = reactive(emptyFamily())
+const love = reactive(emptyFamily())
+const submitting = ref(false)
 
 const timing = reactive({
   year: 0,
@@ -486,9 +407,6 @@ const timing = reactive({
   second: 0
 })
 
-const treeHoleList = ref([])
-const photoTitleList = ref([])
-const photoList = ref([])
 const randomFamily = ref([])
 const countdownChange = ref("")
 const adminLove = ref({})
@@ -516,6 +434,7 @@ const addPicture = (res) => {
 }
 
 const submitLove = async () => {
+  if (submitting.value) return
   if (userLove.bgCover.trim() === "") {
     ElMessage({
       message: "你还没设置背景封面呢~",
@@ -556,7 +475,7 @@ const submitLove = async () => {
     return
   }
 
-  if (userLove.timing.trim() === "") {
+  if (!userLove.timing?.trim()) {
     ElMessage({
       message: "你还没设置计时时间呢~",
       type: "warning"
@@ -564,28 +483,22 @@ const submitLove = async () => {
     return
   }
 
+  submitting.value = true
   try {
     await familyApi.saveFamily(userLove, 'web')
     ElMessage({
       type: 'success',
       message: '提交成功，待管理员审核！'
     })
-    Object.assign(userLove, {
-      bgCover: "",
-      manCover: "",
-      womanCover: "",
-      manName: "",
-      womanName: "",
-      countdownTitle: "",
-      countdownTime: "",
-      timing: ""
-    })
+    Object.assign(userLove, emptyFamily())
     loveDialogVisible.value = false
   } catch (error) {
     ElMessage({
       message: error.message,
       type: "error"
     })
+  } finally {
+    submitting.value = false
   }
 }
 
@@ -614,29 +527,12 @@ const addFamily = async () => {
 }
 
 const changeFamily = (family) => {
-  Object.assign(love, family)
-}
-
-const getPhotoTitles = async () => {
-  try {
-    const res = await webInfoApi.listAdminLovePhoto()
-    if (!$common.isEmpty(res.data)) {
-      photoTitleList.value = res.data
-      Object.assign(photoPagination, {
-        current: 1,
-        size: 10,
-        total: 0,
-        resourceType: "lovePhoto",
-        classify: photoTitleList.value[0].classify
-      })
-      await changePhoto()
-    }
-  } catch (error) {
-    ElMessage({
-      message: error.message,
-      type: "error"
-    })
-  }
+  if (timingInterval) clearInterval(timingInterval)
+  if (countdownInterval) clearInterval(countdownInterval)
+  Object.keys(timing).forEach(key => { timing[key] = 0 })
+  countdownChange.value = ''
+  Object.assign(love, emptyFamily(), family)
+  getLove()
 }
 
 const getAdminFamily = async () => {
@@ -704,6 +600,7 @@ const startCountdown = () => {
 }
 
 const changeCard = (newCard) => {
+  if (card.value === 4 && newCard === 1) changeFamily(adminLove.value)
   card.value = newCard
 }
 
@@ -721,34 +618,10 @@ const getRandomFamily = async () => {
   }
 }
 
-const changePhotoTitle = (classify) => {
-  if (classify !== photoPagination.classify) {
-    Object.assign(photoPagination, {
-      current: 1,
-      size: 10,
-      total: 0,
-      resourceType: "lovePhoto",
-      classify: classify
-    })
-    photoList.value = []
-    changePhoto()
-  }
-}
-
-const pagePhotos = () => {
-  photoPagination.current += 1
-  changePhoto()
-}
-
-const changePhoto = async () => {
-  // 获取照片实现
-}
-
 // 生命周期
 onMounted(() => {
   card.value = 1
   getAdminFamily()
-  getPhotoTitles()
   getRandomFamily()
 })
 
@@ -816,7 +689,7 @@ onUnmounted(() => {
 /* bannerWave1/2 已随模板删除：规格 §6.5 禁止非首页页面出现波浪接缝 */
 
 .love-content {
-  max-width: 1200px;
+  width: min(100%, 1200px);
   overflow: hidden;
   margin: 20px auto 0;
   user-select: none;
@@ -831,7 +704,7 @@ onUnmounted(() => {
   background-image: linear-gradient(270deg, #ff4500, #ffa500, #ffd700, #90ee90, #00ffff, #1e90ff, #9370db, #ff69b4, #ff4500);
   -webkit-background-clip: text;
   animation: jianBian 60s linear infinite;
-  width: 3000px;
+  background-size: 3000px 100%;
   color: rgba(0, 0, 0, 0);
 }
 
@@ -1057,20 +930,20 @@ onUnmounted(() => {
   align-items: center;
 }
 
-.user-content >>> .el-input__inner {
+.user-content :deep(.el-input__inner) {
   border: none;
   height: 40px;
   width: 250px;
   background: var(--whiteMask);
 }
 
-.user-content >>> .el-textarea__inner {
+.user-content :deep(.el-textarea__inner) {
   border: none;
   width: 250px;
   background: var(--whiteMask);
 }
 
-.user-content >>> .el-input__count {
+.user-content :deep(.el-input__count) {
   background: var(--transparent);
   user-select: none;
 }
@@ -1118,18 +991,35 @@ onUnmounted(() => {
 }
 
 @media screen and (max-width: 600px) {
+  .love-content > div { min-width: 0; padding-inline: 12px; overflow-wrap: anywhere; }
+  .love-time-title1 { font-size: clamp(20px, 6vw, 28px); }
+  .love-time1 { line-height: 2; }
+  .love-title, .family-title { overflow-wrap: anywhere; font-size: 16px; }
+  .love-wrap > div, .family-wrap > div { min-width: 0; text-align: center; }
+  .family-container > div { width: 100%; max-width: 350px; }
+  .family-wrap { box-sizing: border-box; width: 100%; margin: 14px 0; padding: 14px 8px; }
+  .family-avatar { width: min(22vw, 90px); height: min(22vw, 90px); }
+  .family-bottom { width: min(44vw, 150px); }
+  .family-button-car { margin-left: 65%; }
+  .card-content { padding: 16px; align-items: center; }
+  .card-content :deep(.el-avatar) { width: 68px; height: 68px; }
+  .card-right { margin-left: 12px; }
+  .card-title { font-size: 20px; line-height: 1.8; }
+  .card-desc { font-size: 14px; letter-spacing: 1px; }
+  .user-content { width: 100%; min-width: 0; padding: 0 12px; }
+  .user-content :deep(.el-input) { min-width: 0; width: 100%; }
   .love-wrap {
-    padding: 30px 20px 10px 20px;
+    padding: 30px 10px 10px;
   }
 
   .love-avatar {
-    width: 100px;
-    height: 100px;
+    width: min(25vw, 100px);
+    height: min(25vw, 100px);
   }
 
   .love-img {
-    width: 80px;
-    height: 80px;
+    width: min(18vw, 80px);
+    height: min(18vw, 80px);
   }
 
   .love-time1 {
@@ -1144,12 +1034,12 @@ onUnmounted(() => {
     font-size: 1.2rem;
   }
 
-  .user-content >>> .el-textarea__inner {
+  .user-content :deep(.el-textarea__inner) {
     width: 100%;
   }
 
-  .user-content >>> .el-input__inner {
-    width: 190px;
+  .user-content :deep(.el-input__inner) {
+    width: 100%;
   }
 
   .card-container .tree-hole-container {

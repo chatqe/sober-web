@@ -41,12 +41,12 @@
                   </div>
                 </div>
                 <div class="comment-actions comment-actions-inline">
-                  <button type="button" class="comment-action-btn like" :aria-pressed="false" :aria-label="'点赞评论，当前 ' + (item.likeCount || 0) + ' 个赞'">
+                  <button type="button" class="comment-action-btn like"
+                    :disabled="likesLoading || pending.has(item.id)" :aria-pressed="liked.has(item.id)"
+                    :aria-label="likesFailed ? '重试获取点赞状态' : (liked.has(item.id) ? '取消点赞' : '点赞') + '评论，当前 ' + (item.likeCount || 0) + ' 个赞'"
+                    @click="toggleLike(item)">
                     <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M7.845 18.797C8.67 20.152 10.213 21 11.904 21h2.013a6 6 0 0 0 5.919-5.014l.776-4.657A2 2 0 0 0 18.639 9H13.5a.503.503 0 0 1-.5-.5c-.01-1.235-.074-2.65-.499-3.5c-.5-1-1.156-1.5-2-1.5S8.892 4.373 9 5.281c.108.909-.078 2.625-.5 3.719S7 11.961 7 14c0 1.007.113 2.126.262 3.168c.086.598.289 1.146.583 1.63Zm0 0A4.5 4.5 0 0 1 6.5 19C5.12 19 4 17.5 4 14.5S5.12 10 6.5 10c.641 0 1.214-.137 1.718-.333"/></svg>
                     <span class="comment-action-count">{{ item.likeCount || 0 }}</span>
-                  </button>
-                  <button type="button" class="comment-action-btn report" title="举报评论" aria-label="举报评论" @click="onReport">
-                    <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M13.992 16c-.044 1.356-.119 2.762-.872 3.938c-.288.449-.65.857-1.107 1.14c-1.107.686-2.53.522-3.383-.477a2.67 2.67 0 0 1-.639-1.548c-.016-.245.024-.465.035-.708l-.012-.688c-.054-.859-.209-1.719-.537-2.516c-.261-.066-.326-.091-.612-.121c-.29-.03-.602-.01-.89-.064c-.907-.171-1.631-.788-2.1-1.562c-.698-1.152-.876-2.573-.876-3.894c0-1.895.455-4.518 2.469-5.31c.636-.25 1.294-.209 1.955-.108C8.589 2.724 10.093 2.045 11.879 2h2.062c.504.012.816.031 1.313.127c2.917.565 5.012 2.815 5.564 5.699l.787 4.721c.159 1.265-.423 2.512-1.572 3.114c-.428.224-.875.32-1.353.339Zm4.814-2.017c.58-.095.882-.637.813-1.187l-.766-4.594c-.396-2.069-1.878-3.702-3.98-4.109a5 5 0 0 0-.98-.093h-1.964c-1.044.026-2.05.379-2.783 1.145c-.728.762-.876 1.584-.995 2.597c-.148 1.261-.259 2.537.062 3.78c.283 1.095.828 2.075 1.223 3.126c.173.458.295.931.387 1.412c.094.485.156.978.187 1.471l.015.9c-.016.374-.098.776.285 1.002c.545.322 1.1-.483 1.29-.872c.317-.651.346-1.449.378-2.158c.027-.611-.084-1.27.303-1.797c.279-.381.679-.569 1.139-.606h5.179Z"/></svg>
                   </button>
                   <button type="button" class="comment-action-btn reply" title="回复" aria-label="回复" @click="replyDialog(item, item)">
                     <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2" d="M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-3.697a1 1 0 0 0-.555.168l-2.61 1.74a.25.25 0 0 1-.277 0l-2.61-1.74A1 1 0 0 0 8.698 18H5a2 2 0 0 1-2-2z"/></svg>
@@ -98,12 +98,12 @@
                         </div>
                       </div>
                       <div class="comment-actions comment-actions-inline">
-                        <button type="button" class="comment-action-btn like" :aria-label="'点赞回复，当前 ' + (childItem.likeCount || 0) + ' 个赞'">
+                        <button type="button" class="comment-action-btn like"
+                    :disabled="likesLoading || pending.has(childItem.id)" :aria-pressed="liked.has(childItem.id)"
+                    :aria-label="likesFailed ? '重试获取点赞状态' : (liked.has(childItem.id) ? '取消点赞' : '点赞') + '回复，当前 ' + (childItem.likeCount || 0) + ' 个赞'"
+                    @click="toggleLike(childItem)">
                           <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M7.845 18.797C8.67 20.152 10.213 21 11.904 21h2.013a6 6 0 0 0 5.919-5.014l.776-4.657A2 2 0 0 0 18.639 9H13.5a.503.503 0 0 1-.5-.5c-.01-1.235-.074-2.65-.499-3.5c-.5-1-1.156-1.5-2-1.5S8.892 4.373 9 5.281c.108.909-.078 2.625-.5 3.719S7 11.961 7 14c0 1.007.113 2.126.262 3.168c.086.598.289 1.146.583 1.63Zm0 0A4.5 4.5 0 0 1 6.5 19C5.12 19 4 17.5 4 14.5S5.12 10 6.5 10c.641 0 1.214-.137 1.718-.333"/></svg>
                           <span class="comment-action-count">{{ childItem.likeCount || 0 }}</span>
-                        </button>
-                        <button type="button" class="comment-action-btn report" title="举报评论" aria-label="举报评论" @click="onReport">
-                          <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M13.992 16c-.044 1.356-.119 2.762-.872 3.938c-.288.449-.65.857-1.107 1.14c-1.107.686-2.53.522-3.383-.477a2.67 2.67 0 0 1-.639-1.548c-.016-.245.024-.465.035-.708l-.012-.688c-.054-.859-.209-1.719-.537-2.516c-.261-.066-.326-.091-.612-.121c-.29-.03-.602-.01-.89-.064c-.907-.171-1.631-.788-2.1-1.562c-.698-1.152-.876-2.573-.876-3.894c0-1.895.455-4.518 2.469-5.31c.636-.25 1.294-.209 1.955-.108C8.589 2.724 10.093 2.045 11.879 2h2.062c.504.012.816.031 1.313.127c2.917.565 5.012 2.815 5.564 5.699l.787 4.721c.159 1.265-.423 2.512-1.572 3.114c-.428.224-.875.32-1.353.339Zm4.814-2.017c.58-.095.882-.637.813-1.187l-.766-4.594c-.396-2.069-1.878-3.702-3.98-4.109a5 5 0 0 0-.98-.093h-1.964c-1.044.026-2.05.379-2.783 1.145c-.728.762-.876 1.584-.995 2.597c-.148 1.261-.259 2.537.062 3.78c.283 1.095.828 2.075 1.223 3.126c.173.458.295.931.387 1.412c.094.485.156.978.187 1.471l.015.9c-.016.374-.098.776.285 1.002c.545.322 1.1-.483 1.29-.872c.317-.651.346-1.449.378-2.158c.027-.611-.084-1.27.303-1.797c.279-.381.679-.569 1.139-.606h5.179Z"/></svg>
                         </button>
                         <button type="button" class="comment-action-btn reply" :title="'回复 @' + childItem.username" :aria-label="'回复 @' + childItem.username" @click="replyDialog(childItem, item)">
                           <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2" d="M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-3.697a1 1 0 0 0-.555.168l-2.61 1.74a.25.25 0 0 1-.277 0l-2.61-1.74A1 1 0 0 0 8.698 18H5a2 2 0 0 1-2-2z"/></svg>
@@ -177,6 +177,8 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, nextTick, inject } from 'vue'
 import { ElMessage } from 'element-plus'
+import { useUserStore } from '@/stores'
+import { useCommentLikes } from '@/composables/useCommentLikes'
 import { commentApi } from '@/api/index.js'
 import commentBox from './CommentBox.vue'
 import proPage from '../../base/ProPage.vue'
@@ -274,9 +276,9 @@ function hasSource(item: Comment): boolean {
   return !!(cityOf(item.ipLocation) || browserText(item) || deviceText(item))
 }
 
-function onReport(): void {
-  ElMessage.info('举报功能待接入')
-}
+const user = useUserStore()
+const { liked, pending, loading: likesLoading, failed: likesFailed, toggleLike } =
+  useCommentLikes(comments, computed(() => user.currentUser.id))
 
 function hasReplies(item: Comment): boolean {
   return !!(item.childComments && !($common.isEmpty(item.childComments.list)))
@@ -695,6 +697,8 @@ onMounted(() => {
   transition: color 0.2s, opacity 0.2s, transform 0.2s;
 }
 
+.comment-action-btn.like[aria-pressed="true"] { color: var(--el-color-primary); }
+.comment-action-btn:disabled { cursor: wait; opacity: 0.6; }
 .comment-action-btn:hover {
   color: var(--articleFontColor);
 }

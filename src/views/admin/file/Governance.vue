@@ -224,8 +224,8 @@ const coverActionTag = (action: string): 'success' | 'warning' | 'info' | 'prima
   action === 'bound' ? 'success' : action === 'would-bind' ? 'warning' : action === 'unresolved' ? 'info' : 'primary';
 
 /** 七牛 putTime 以 100ns 为单位，本地存储可能为空 */
-const formatPutTime = (value?: number): string =>
-  value ? new Date(value / 10000).toLocaleString() : '-';
+const formatPutTime = (value?: string): string =>
+  value ? new Date(Number(String(value).slice(0, -4))).toLocaleString() : '-';
 
 const handleScan = async (): Promise<void> => {
   scanning.value = true;

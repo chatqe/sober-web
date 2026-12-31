@@ -145,7 +145,7 @@ import Danmaku from "../danmaku/Danmaku.vue"
 import TagCloud from 'TagCloud'
 import SmartImage from '@/components/media/SmartImage.vue'
 import { prefetchCoverVariants } from '@/utils/image/coverVariantCache'
-import type { ArticleDetail } from '@/api/types'
+import type { ArticleVO as ArticleDetail } from '@/types/modules/articleVO'
 
 // 定义注入的类型
 interface CommonUtils {
@@ -160,8 +160,8 @@ interface AppConstants {
 
 // 定义数据接口
 interface Pagination {
-  current: number
-  size: number
+  pageNum: number
+  pageSize: number
   recommendStatus: boolean
 }
 
@@ -195,8 +195,8 @@ const userStore = useUserStore()
 
 // 响应式数据
 const pagination: Ref<Pagination> = ref({
-  current: 1,
-  size: 5,
+  pageNum: 1,
+  pageSize: 5,
   recommendStatus: true
 })
 const recommendArticles: Ref<ArticleDetail[]> = ref([])

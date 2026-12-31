@@ -1,8 +1,8 @@
 <template>
   <div v-if="auth.admin.status === 'verified'" :key="auth.admin.generation" class="admin-container" :data-theme="uiStore.isDarkFor('admin') ? 'dark' : 'light'">
-    <sidebar />
+    <sidebar v-show="!collapsed" />
     <div class="right-panel">
-      <my-header />
+      <my-header @toggle-sidebar="collapsed = !collapsed" />
       <div class="content-box">
         <div
           v-if="uiStore.contentProgressKey > 0"
@@ -36,6 +36,7 @@ const route = useRoute()
 const auth = useAuthStore()
 const tabStore = useAdminTabsStore()
 const uiStore = useUiStore()
+const collapsed = ref(false)
 const contentRef = ref<HTMLElement | null>(null)
 
 // 仅缓存需要跨页签保留编辑态的页面(按组件 name 匹配)；其余页面保持切换即销毁、每次进入拉取最新数据

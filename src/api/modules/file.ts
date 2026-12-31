@@ -7,6 +7,7 @@
  * @since 2026-10-26
  */
 import request from '@/utils/request';
+import { getFileController } from '../generated/file-controller';
 import type { SessionScope } from '@/auth/types';
 import type {
   FileBatchParams,
@@ -64,8 +65,7 @@ export const listMyFiles = async (params: FileListParams = {}): Promise<FilePage
 
 /** 批量反查前台封面变体：公开端点，未登记/外链/回收站 URL 不返回（前端回退原图） */
 export const fetchCoverVariants = async (urls: string[]): Promise<Record<string, FileCoverVariant>> => {
-    const res = await request.post<Record<string, FileCoverVariant>>('/file/coverVariants', { urls });
-    return res.data;
+    return getFileController().coverVariants({ urls }, { authScope: 'anonymous', silent: true });
 };
 
 /** 回收站分页 */

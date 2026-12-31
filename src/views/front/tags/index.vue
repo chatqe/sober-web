@@ -14,7 +14,7 @@
     <!-- 副行：本页统计 + Collections 入口 + 时间线入口 -->
     <div class="page-sub">
       <div class="sub-stat" v-if="!loading">
-        Page {{ pageNum }} - Showing {{ pagedArticles.length }} of {{ filteredArticles.length }} posts
+        Page {{ pageNum }} - Showing {{ pagedArticles.length }} of {{ pageTotal }} posts
       </div>
       <div class="sub-links">
         <span class="text-link" @click="router.push('/collection')">
@@ -53,10 +53,11 @@
           </svg>
         </article>
 
-        <EmptyState v-if="!loading && filteredArticles.length === 0" description="该标签下暂无文章" />
+        <el-button v-if="failed" @click="retry">加载失败，点击重试</el-button>
+        <EmptyState v-else-if="!loading && pageTotal === 0" description="该标签下暂无文章" />
 
-        <div class="pagination-wrap" v-if="filteredArticles.length > pageSize">
-          <el-pagination background layout="prev, pager, next" :total="filteredArticles.length"
+        <div class="pagination-wrap" v-if="pageTotal > pageSize">
+          <ArticlePagination :total="pageTotal"
                          :page-size="pageSize" v-model:current-page="pageNum" />
         </div>
       </div>
@@ -80,7 +81,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import ArticlePagination from '@/components/business/article/ArticlePagination.vue'
+import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowRight, ChatDotRound, PriceTag, View } from '@element-plus/icons-vue'
 import { formatEnDate, useArticleOverview, type OverviewArticle } from '@/composables/useArticleOverview'
@@ -88,43 +90,13 @@ import SmartImage from '@/components/media/SmartImage.vue'
 
 const router = useRouter()
 const route = useRoute()
-const { loading, articles, tags, total, tagCounts, load } = useArticleOverview()
-
-// 标签筛选：null = 全部；ID 按字符串比较
-const activeTagId = ref<string | null>(null)
-const pageNum = ref(1)
-const pageSize = 8
-
-const filteredArticles = computed(() => {
-  if (activeTagId.value === null) return articles.value
-  return articles.value.filter(a => String(a.tagId) === activeTagId.value)
+const activeTagId = computed<string | null>(() => {
+  const id = route.query.t
+  return typeof id === 'string' && /^\d+$/.test(id) ? id : null
 })
-
-const pagedArticles = computed(() => {
-  const start = (pageNum.value - 1) * pageSize
-  return filteredArticles.value.slice(start, start + pageSize)
-})
-
-// 读取 ?t= 标签 ID（全链路字符串，禁止 Number()）；对齐 /category?c=ID 的既有约定
-const readQueryT = (): string | null => {
-  const t = route.query.t
-  return typeof t === 'string' && t !== '' ? t : null
-}
-
-// 用 URL 参数驱动筛选：仅接受存在的标签 ID，脏参数或无参数回落到"全部"
-const applyTagQuery = (): void => {
-  const id = readQueryT()
-  const valid = id !== null && tags.value.some(tag => String(tag.id) === id)
-  const next = valid ? (id as string) : null
-  if (next !== activeTagId.value) selectTag(next)
-}
-
-const selectTag = (id: string | null): void => {
-  activeTagId.value = id
-  pageNum.value = 1
-  // URL 与筛选状态保持同步：选中写 ?t=ID，"全部"清 t
-  router.replace({ query: { ...route.query, t: id === null ? undefined : id } })
-}
+const { loading, articles: pagedArticles, tags, total, counts: tagCounts, pageNum, pageSize, pageTotal, failed, retry } =
+  useArticleOverview('tags', activeTagId)
+const selectTag = (id: string | null) => router.replace({ query: { ...route.query, t: id ?? undefined } })
 
 const goArticle = (article: OverviewArticle): void => {
   router.push({ path: '/article', query: { id: article.id } })
@@ -135,15 +107,6 @@ const goBack = (): void => {
   else router.push('/')
 }
 
-onMounted(async () => {
-  await load()
-  applyTagQuery()
-})
-
-// 浏览器前进/后退或再次从首页点标签（同路由仅 query 变化）时同步筛选；selectTag 写回值与实际选中一致，不会形成循环
-watch(() => route.query.t, () => {
-  if (route.name === 'tags') applyTagQuery()
-})
 </script>
 
 <style scoped>

@@ -81,6 +81,19 @@ describe('SmartImage', () => {
     });
   });
 
+  it('变体加载失败后先重试原图', async () => {
+    const src = url('retry-original')
+    mocked.mockResolvedValue({ [src]: { width: 1800, variants: { card: src + '?width=800' } } })
+    const host = mountImage({ src })
+    const img = host.querySelector('img')!
+    await vi.waitFor(() => expect(img.getAttribute('srcset')).toContain('800w'))
+    img.dispatchEvent(new Event('error'))
+    await nextTick()
+    expect(img.getAttribute('src')).toBe(src)
+    expect(img.getAttribute('srcset')).toBeNull()
+    expect(host.querySelector('img')).toBe(img)
+  })
+
   it('加载失败渲染 error 插槽兜底', async () => {
     const host = mountImage({ src: url('broken') }, {
       error: () => h('div', { class: 'fallback' }, '加载失败')

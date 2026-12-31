@@ -57,7 +57,6 @@
           <li>
             <div>🧰 <span>百宝箱</span></div>
             <div>
-              <div class="sortMenu" @click="navigate({ name: 'favMusic' })">🎧︎ 音乐</div>
               <div class="sortMenu" @click="navigate({ name: 'favCollect' })">收藏夹</div>
               <button v-if="authStore.webIsBoss" class="sortMenu learning-menu" type="button" @click="navigate({ path: '/learning' })">每日单词</button>
               <div class="sortMenu" @click="navigate({ name: 'favFriend' })">💃 友链</div>

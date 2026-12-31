@@ -15,6 +15,8 @@ import type {
   QiniuTokenResponse,
   UploadResponse,
 } from '../types';
+import type { ArticleGroupVO } from '@/types/modules/articleGroupVO';
+import type { GroupsGroup } from '@/types/modules/groupsGroup';
 import { getArticle } from '../generated/article';
 import * as uploadApi from './upload';
 import type { FileCreateReqVO } from '@/types/modules/fileCreateReqVO';
@@ -26,13 +28,12 @@ import type { AdminArticlePageRespVO } from '../../types/modules/adminArticlePag
 /**
  * 根据ID获取文章详情
  * @param {string} id - 文章ID（ID 按字符串透传）
- * @returns {Promise<ArticleDetail>} 文章详情
  */
-export const getArticleById = async (id: string): Promise<ArticleDetail> => {
-    const res = await request.get<ArticleDetail>('/article/getArticleById', {id}, { authScope: 'anonymous' });
-    // ID 全链路字符串：ArticleVO 的 categoryId/tagId 下发字符串，/admin/*/options 的 id 也是字符串，
-    // 两边直接严格相等匹配，不得在此做 Number() 归一（见 CLAUDE.md「ID 序列化与下拉选项契约」）
-    return res.data;
+export const getArticleById = (id: string, password?: string) => {
+    const options = { authScope: 'anonymous', silent: true } as const;
+    return password === undefined
+        ? getArticle().getArticleById({ id }, options)
+        : getArticle().unlock({ id, password }, options);
 };
 
 /**
@@ -44,20 +45,19 @@ export const getAdminArticleById = async (id: string): Promise<ArticleDetail> =>
     return res.data;
 };
 
+export type ArticleGroup = ArticleGroupVO
+export const getArticleGroups = (group: GroupsGroup) =>
+    getArticle().groups({ group }, { authScope: 'anonymous' });
+
 /**
- * 获取文章列表
- * 后端 ArticlePageDTO 只认 categoryId，分类页过来的 sortId 需在此改写
+ * 获取文章列表，查询字段与 ArticlePageDTO 保持一致
  * @param {ArticleListParams} params - 查询参数
  * @returns {Promise<ArticleListResponse>} 文章列表
  */
 export const getArticleList = async (params: ArticleListParams): Promise<ArticleListResponse> => {
-    const {sortId, total, ...rest} = params as Record<string, any>;
-    const payload = {
-        ...rest,
-        categoryId: rest.categoryId ?? sortId ?? undefined
-    };
-    const res = await request.post<ArticleListResponse>('/article/listPage', payload, { authScope: 'anonymous' });
-    return res.data;
+    const { total, ...payload } = params;
+    const page = await getArticle().listPage(payload, { authScope: 'anonymous' });
+    return { list: page.list ?? [], total: page.total ?? 0 };
 };
 
 /**

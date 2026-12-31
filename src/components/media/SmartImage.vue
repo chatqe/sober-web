@@ -10,7 +10,7 @@
        :alt="alt"
        :loading="eager ? 'eager' : 'lazy'"
        decoding="async"
-       @error="hasError = true"/>
+       @error="onError"/>
   <slot v-else name="error"/>
 </template>
 
@@ -41,10 +41,20 @@ const props = withDefaults(defineProps<{
 }>(), { prefer: 'card', alt: '', eager: false })
 
 const hasError = ref(false)
-const attrs = computed(() => coverImageAttrs(props.src, coverVariantOf(props.src), props.prefer))
+const originalOnly = ref(false)
+const attrs = computed(() => coverImageAttrs(props.src, originalOnly.value ? null : coverVariantOf(props.src), props.prefer))
+
+function onError() {
+  if (!originalOnly.value && (attrs.value.srcset || attrs.value.src !== props.src)) {
+    originalOnly.value = true
+    return
+  }
+  hasError.value = true
+}
 
 watch(() => props.src, (url) => {
   hasError.value = false
+  originalOnly.value = false
   if (url) prefetchCoverVariants([url])
 }, { immediate: true })
 </script>

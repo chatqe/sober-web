@@ -19,11 +19,22 @@
         </div>
       </div>
       <div class="header-right">
-        <div class="search-box">
+        <button type="button" class="search-box" @click="searchOpen = true">
           <el-icon class="search-icon"><Search /></el-icon>
           <span class="search-placeholder">搜索</span>
           <kbd>Ctrl K</kbd>
-        </div>
+        </button>
+        <el-dialog v-model="searchOpen" title="搜索后台页面" width="min(92vw, 480px)"
+                   append-to-body @opened="searchInput?.focus()" @closed="keyword = ''">
+          <el-input ref="searchInput" v-model="keyword" placeholder="输入页面名称，回车打开第一项"
+                    clearable @keyup.enter="openPage(results[0]?.index)" />
+          <div class="page-results">
+            <button v-for="page in results" :key="page.index" type="button" @click="openPage(page.index)">
+              {{ page.title }}
+            </button>
+            <p v-if="!results.length" role="status">没有匹配的页面</p>
+          </div>
+        </el-dialog>
         <div class="icon-btn" @click="router.push('/')">
           <el-icon><House /></el-icon>
         </div>
@@ -33,28 +44,6 @@
               <ScaleToOriginal v-if="isFullscreen" />
               <FullScreen v-else />
             </el-icon>
-          </div>
-        </el-tooltip>
-        <el-tooltip content="通知" placement="bottom" :show-timeout="200">
-          <div class="icon-btn notification-btn">
-            <el-icon><Bell /></el-icon>
-            <span class="badge badge-red"></span>
-          </div>
-        </el-tooltip>
-        <el-tooltip content="消息" placement="bottom" :show-timeout="200">
-          <div class="icon-btn message-btn">
-            <el-icon><ChatDotRound /></el-icon>
-            <span class="badge badge-green"></span>
-          </div>
-        </el-tooltip>
-        <el-tooltip content="阅读" placement="bottom" :show-timeout="200">
-          <div class="icon-btn">
-            <el-icon><Reading /></el-icon>
-          </div>
-        </el-tooltip>
-        <el-tooltip content="设置" placement="bottom" :show-timeout="200">
-          <div class="icon-btn">
-            <el-icon><Setting /></el-icon>
           </div>
         </el-tooltip>
         <el-tooltip :content="`主题：${{ light: '浅色', dark: '深色', auto: '跟随系统' }[uiStore.themeModes.admin]}（点击切换）`" placement="bottom" :show-timeout="200">
@@ -145,10 +134,11 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore, useUserStore, useAdminTabsStore, useUiStore } from '@/stores'
 import { ElMessage } from 'element-plus'
 import {
-  House, ArrowDown, Monitor, Bell, FullScreen, Moon, Sunny, Menu, Refresh,
-  ScaleToOriginal, Search, ChatDotRound, Reading, Setting,
+  House, ArrowDown, Monitor, FullScreen, Moon, Sunny, Menu, Refresh,
+  ScaleToOriginal, Search,
 } from '@element-plus/icons-vue'
 import { authApi } from '@/api/index.js'
+import { useAdminMenu } from '../../useAdminMenu'
 import { adminHome } from '@/auth/navigation'
 import TabBar from '../tags-view/index.vue'
 
@@ -165,6 +155,30 @@ const authStore = useAuthStore()
 const userStore = useUserStore()
 const tabStore = useAdminTabsStore()
 const uiStore = useUiStore()
+
+const emit = defineEmits<{ 'toggle-sidebar': [] }>()
+const menu = useAdminMenu()
+const searchOpen = ref(false)
+const keyword = ref('')
+const searchInput = ref<{ focus: () => void }>()
+type Page = { index: string; title: string }
+const results = computed<Page[]>(() => {
+  const pages: Page[] = menu.value.flatMap(item => item.subs?.length
+    ? item.subs.map((sub: Page) => ({ index: sub.index, title: item.title + ' / ' + sub.title }))
+    : [item])
+  return pages.filter(page => page.title.includes(keyword.value.trim()))
+})
+function openPage(path?: string) {
+  if (!path) return
+  searchOpen.value = false
+  router.push(path)
+}
+function shortcut(event: KeyboardEvent) {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault()
+    searchOpen.value = true
+  }
+}
 
 const currentAdmin = computed(() => userStore.currentAdmin)
 // 后台卡片只读取后台会话，前台可能登录的是另一个账号。
@@ -207,6 +221,7 @@ const handleRefresh = (): void => {
 
 onBeforeUnmount(() => {
   if (refreshTimer) clearTimeout(refreshTimer)
+  document.removeEventListener('keydown', shortcut)
   document.removeEventListener('fullscreenchange', syncFullscreen)
 })
 
@@ -216,6 +231,7 @@ const syncFullscreen = (): void => {
   isFullscreen.value = document.fullscreenElement === document.documentElement
 }
 onMounted(() => {
+  document.addEventListener('keydown', shortcut)
   document.addEventListener('fullscreenchange', syncFullscreen)
 })
 
@@ -228,7 +244,7 @@ const toggleFullscreen = (): void => {
 }
 
 const toggleSidebar = (): void => {
-  // TODO: 实现侧边栏折叠逻辑
+  emit('toggle-sidebar')
 }
 
 const logout = async (): Promise<void> => {
@@ -340,6 +356,12 @@ const logout = async (): Promise<void> => {
   margin: 0 4px;
 }
 
+.page-results { max-height: 48vh; overflow: auto; margin-top: 12px; }
+.page-results button {
+  display: block; width: 100%; text-align: left; border: 0; background: transparent;
+  color: inherit; padding: 12px; cursor: pointer;
+}
+.page-results button:hover, .page-results button:focus-visible { background: var(--el-fill-color); }
 /* 搜索框 */
 .search-box {
   display: flex;
@@ -351,7 +373,7 @@ const logout = async (): Promise<void> => {
   border-radius: 8px;
   color: var(--admin-text-muted);
   font-size: 13px;
-  cursor: text;
+  cursor: pointer;
   transition: border-color 0.15s;
   margin-right: 4px;
 }

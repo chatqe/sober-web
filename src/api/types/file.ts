@@ -169,7 +169,7 @@ export interface FileOrphanScanItem {
   key: string;
   size?: number;
   mimeType?: string;
-  putTime?: number;
+  putTime?: string;
 }
 
 export interface FileOrphanScanResult {

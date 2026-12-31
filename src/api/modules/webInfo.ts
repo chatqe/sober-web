@@ -8,13 +8,13 @@
 import request from '@/utils/request';
 import type {
   WebInfoDetail,
-  LovePhoto,
   ResourcePathListParams,
   ResourcePathListResponse,
   HistoryInfo,
-  FunnyContent,
-  CollectContent
+  FunnyContent
 } from '../types';
+import { getPictureController } from '../generated/picture-controller';
+import { getCollect } from '../generated/collect';
 import { getAdminCategory } from '../generated/admin-category';
 import { getAdminTag } from '../generated/admin-tag';
 import { getCategory } from '../generated/category';
@@ -40,9 +40,15 @@ export const updateWebInfo = async (webInfoData: WebInfoDetail): Promise<WebInfo
 };
 
 // 获取爱情照片列表
-export const listAdminLovePhoto = async (webInfoData: any = {}): Promise<LovePhoto[]> => {
-    const res = await request.get<LovePhoto[]>('/webInfo/listAdminLovePhoto', webInfoData, { authScope: 'anonymous' });
-    return res.data;
+export const listAdminLovePhoto = async () => {
+    const res = await request.get<Array<{ classify: string; count: number }>>(
+        '/webInfo/listAdminLovePhoto', {}, { authScope: 'anonymous' });
+    return res.data ?? [];
+};
+
+export const listAlbumPhotos = async (classify: string, pageNum: number) => {
+    const page = await getPictureController().albumPhotos({ classify, pageNum }, { authScope: 'anonymous' });
+    return { list: page.list ?? [], total: page.total ?? 0 };
 };
 
 // 获取网站信息（前台）
@@ -70,12 +76,9 @@ export const listFunny = async (params: any = {}): Promise<FunnyContent[]> => {
 };
 
 // 获取收藏内容
-export const listCollect = async (params: any = {}): Promise<CollectContent[]> => {
-    const res = await request.get<CollectContent[]>('/collect/list', params, { authScope: 'anonymous' });
-    return res.data;
-};
+export const listCollect = () => getCollect().listCollect({ authScope: 'anonymous' });
 
-// ===== 分类（Sort）管理 API =====
+// ===== 分类// ===== 分类（Sort）管理 API =====
 
 // 获取分类信息（管理后台分页列表）
 export const getSortInfo = async (params?: any): Promise<any> => {

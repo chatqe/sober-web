@@ -73,13 +73,13 @@
 
         <hr>
 
-        <h2 style="margin-top: 60px">♥️青出于蓝</h2>
-        <card :resourcePathList="friendList['♥️青出于蓝']" @clickResourcePath="clickFriend"></card>
-
-        <hr>
-
-        <h2 style="margin-top: 60px">🥇友情链接</h2>
-        <card :resourcePathList="friendList['🥇友情链接']" @clickResourcePath="clickFriend"></card>
+        <div v-if="loading" role="status">正在加载友情链接…</div>
+        <el-button v-else-if="failed" @click="getFriends">加载失败，点击重试</el-button>
+        <div v-else-if="!Object.keys(friendList).length">暂无友情链接</div>
+        <template v-else v-for="(links, group) in friendList" :key="group">
+          <h2 style="margin-top: 60px">{{ group }}</h2>
+          <card :resourcePathList="links" @clickResourcePath="clickFriend" />
+        </template>
       </div>
     </div>
 
@@ -87,15 +87,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, inject } from 'vue'
+import { ref, inject } from 'vue'
 import type { Ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores'
 import { webApi } from '@/api/index.js'
 import card from '../../../components/business/resource/Card.vue'
 import proButton from '../../../components/base/ProButton.vue'
-import Favorite from "@/views/front/favorite/index.vue"
-import type { CommonUtils, AppConstants, ResourcePath } from '@/types';
+import { useGroupedLinks } from '@/composables/useGroupedLinks'
+import type { CommonUtils, AppConstants } from '@/types';
 
 // 获取注入的全局属性
 const $common: CommonUtils = inject('$common')!
@@ -118,12 +118,7 @@ interface Friend {
   url: string
 }
 
-interface FriendData {
-  [key: string]: ResourcePath[]
-}
-
-// 响应式数据
-const friendList: Ref<FriendData> = ref({})
+const { groups: friendList, loading, failed, load: getFriends } = useGroupedLinks(webApi.listFriend)
 const friend: Ref<Friend> = ref({
   title: "",
   introduction: "",
@@ -194,24 +189,9 @@ async function submitFriend(): Promise<void> {
 }
 
 function clickFriend(path: string): void {
-  window.open(path)
+  if (path) window.open(path, '_blank', 'noopener,noreferrer')
 }
 
-async function getFriends(): Promise<void> {
-  try {
-    const res = await webApi.listFriend()
-    if (!res) return
-    if (!res.length) return
-    friendList.value = res as FriendData
-  } catch {
-    // 错误提示由请求拦截器统一发出
-  }
-}
-
-// 生命周期
-onMounted(() => {
-  getFriends()
-})
 </script>
 
 <style scoped>

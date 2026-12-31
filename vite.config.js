@@ -15,6 +15,19 @@ export default defineConfig({
             '@': fileURLToPath(new URL('./src', import.meta.url))
         },
     },
+    build: {
+        rollupOptions: {
+            output: {
+                // 仅拆出编辑器内核，代码块的语言包继续按需加载。
+                onlyExplicitManualChunks: true,
+                manualChunks(id) {
+                    if (/\/node_modules\/(?:@codemirror\/(?:state|view|language)|@lezer\/(?:common|lr|highlight)|style-mod|w3c-keyname|crelt|@marijn\/find-cluster-break)\//.test(id)) {
+                        return 'editor-core'
+                    }
+                },
+            },
+        },
+    },
     plugins: [
         vue({
             template: {

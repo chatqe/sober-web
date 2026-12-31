@@ -26,6 +26,11 @@ export interface ResourcePathDetail extends ResourcePathBase {
 
 // 资源路径列表查询参数
 export interface ResourcePathListParams {
+  status?: boolean | null;
+  classify?: string;
+  resourceType?: string;
+  current?: number;
+  size?: number;
   page?: number;
   pageSize?: number;
   keyword?: string;

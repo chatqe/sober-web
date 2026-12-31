@@ -43,10 +43,30 @@
 
 ```bash
 pnpm install
+pnpm orval        # 首次安装或接口变化后执行，需启动对应版本后端，离线步骤见下文
 pnpm dev          # http://localhost:5173
 ```
 
 需要后台页面时，使用管理员账号登录（见下方测试账号），后台入口为导航栏后台按钮或 `/admin` 路由。
+
+### 从本地后端生成 API 客户端
+
+Git 忽略了生成的客户端和模型。未启动后端时，可在安装依赖后按下面的 PowerShell 示例生成，按实际目录调整仓库路径。Orval 会清理并重建 `src/api/generated` 和 `src/types/modules`，手写封装请放在 `src/api/modules`。
+
+```powershell
+Set-Location E:/idea/qs-blog
+mvn -pl qsblog-server "-Dmaven.test.skip=false" "-DskipTests=false" "-Dmaven.test.skip.exec=false" "-Dtest=AuthOpenApiExportTest" test
+if ($LASTEXITCODE -ne 0) { throw '导出接口定义失败' }
+$env:OPENAPI_INPUT = (Resolve-Path ./qsblog-server/target/auth-openapi.json).Path
+Set-Location E:/web/qs-web
+try {
+    pnpm orval
+    if ($LASTEXITCODE -ne 0) { throw '生成 API 客户端失败' }
+} finally {
+    Remove-Item Env:OPENAPI_INPUT
+}
+pnpm type-check
+```
 
 ### 测试账号
 
