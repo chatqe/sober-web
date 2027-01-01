@@ -71,6 +71,9 @@ export function installSessionPolicy(client: AxiosInstance) {
     const snapshot = response.config.authSnapshot
     if (snapshot && !useAuthStore().matches(snapshot)) throw new CanceledError('已忽略旧会话响应')
     const body = response.data
+    // 图片读接口仍校验发起时的会话。错误信封和非图片响应不得作为预览资源使用。
+    if (response.config.responseType === 'blob' && body instanceof Blob && body.size > 0 &&
+        /^image\/(png|jpeg|gif|webp|avif|bmp)$/i.test(body.type)) return response
     if (body && typeof body === 'object' && body.code === 200) return response
     return fail(response.config, body?.code, body?.msg || '请求失败')
   }, (error: AxiosError<{ msg?: string; code?: number }>) => {

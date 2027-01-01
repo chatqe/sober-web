@@ -78,8 +78,14 @@ export interface MomentMediaVO {
   fileId: string;
   mediaType: number;
   sortOrder: number;
-  url: string;
+  url?: string;
+  thumbnailUrl?: string;
+  protectedImage?: boolean;
 }
+
+/** 非公开图片不能直接用 img 带认证头。通过会话请求读取后，仅在当前卡片内使用临时地址。 */
+export const getMomentImage = (id: string, fileId: string, signal: AbortSignal) =>
+  request.image(`/moment/${id}/images/${fileId}`, { authScope: 'web', sessionActivity: 'passive', silent: true, signal });
 
 export interface MomentDetailItem extends MomentItem {
   content: string;
@@ -106,7 +112,14 @@ export const getMyTimeline = async (params: { pageNum: number; pageSize: number 
 };
 
 // 发布动态：后端返回 R<Long>，经全局约定新动态 ID 为字符串
-export const publishMoment = async (data: { content: string; visibility?: number; mediaIds?: string[] }): Promise<string> => {
+export interface PublishMoment {
+  content: string;
+  visibility?: number;
+  mediaList?: Pick<MomentMediaVO, 'fileId' | 'mediaType' | 'sortOrder'>[];
+  mediaIds?: string[];
+}
+
+export const publishMoment = async (data: PublishMoment): Promise<string> => {
   const res = await request.post<string>('/moment/publish', data, { authScope: 'web' });
   return res.data;
 };

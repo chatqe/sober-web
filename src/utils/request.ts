@@ -25,6 +25,10 @@ const externalUpload = axios.create({ timeout: 60000, withCredentials: false })
 
 /** 默认匿名；业务包装必须显式指定 authScope，不按 URL 或当前页面推断身份。 */
 export default {
+  async image(url: string, options: RequestOptions): Promise<Blob> {
+    const res = await request.get<Blob>(url, { ...options, responseType: 'blob' })
+    return res.data
+  },
   async post<T = any>(url: string, params: Record<string, any> = {},
     options: RequestOptions = {}, json = true): Promise<ApiResponse<T>> {
     const config = { ...options, headers: { ...options.headers } }

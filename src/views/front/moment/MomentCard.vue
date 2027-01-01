@@ -9,28 +9,12 @@
     <div class="moment-body">
       <div class="moment-author">{{ moment.authorName || '匿名' }}</div>
 
-      <!-- 文字内容 -->
-      <div v-if="moment.content || moment.contentSummary" class="moment-content">
-        <MomentText :content="moment.content || moment.contentSummary" />
+      <div v-if="text" class="moment-content">
+        <MomentText :content="text" />
+        <button v-if="hasMore" class="text-toggle" type="button" :aria-expanded="expanded"
+                @click="expanded = !expanded">{{ expanded ? '收起' : '展开全文' }}</button>
       </div>
-
-      <!-- 图片网格 -->
-      <div v-if="imageList.length" class="moment-images" :class="getGridClass(imageList.length)">
-        <el-image
-          v-for="(img, idx) in imageList"
-          :key="idx"
-          :src="img.url"
-          :preview-src-list="imageList.map(i => i.url)"
-          :initial-index="idx"
-          fit="cover"
-          lazy
-          class="moment-img"
-        />
-      </div>
-      <div v-else-if="moment.hasImages" class="moment-images-placeholder">
-        <span class="placeholder-icon">🖼️</span>
-        <span>含图片</span>
-      </div>
+      <MomentGallery :moment="moment" />
 
       <!-- 时间 + 操作胶囊（···） -->
       <div class="moment-meta">
@@ -124,6 +108,7 @@ import type { MomentItem } from '@/api/modules/moment'
 import * as momentApi from '@/api/modules/moment'
 import MomentThread from './MomentThread.vue'
 import MomentText from './MomentText.vue'
+import MomentGallery from './MomentGallery.vue'
 
 const props = defineProps<{
   moment: MomentItem
@@ -144,12 +129,12 @@ const canManage = computed(() => authStore.webIsBoss)
 
 const defaultAvatar = 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png'
 
-// 图片列表
-const imageList = computed(() =>
-  (props.moment.mediaList ?? [])
-    .filter(m => m.mediaType === 1 && m.url)
-    .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
-)
+const expanded = ref(false)
+const hasMore = computed(() => !!props.moment.content && !!props.moment.contentSummary
+  && props.moment.content !== props.moment.contentSummary)
+const text = computed(() => hasMore.value && !expanded.value
+  ? props.moment.contentSummary : props.moment.content || props.moment.contentSummary)
+watch(() => props.moment.id, () => { expanded.value = false })
 
 const likeUsers = ref<momentApi.MomentLikeUser[]>([])
 const thread = ref<InstanceType<typeof MomentThread>>()
@@ -160,13 +145,6 @@ let itemVersion = 0
 // ··· 弹层引用与小心心特效队列
 const popRef = ref()
 const heartBursts = ref<number[]>([])
-
-// 图片网格类名：1 张窄列、2/4 张两列、其余三列（微信九宫格规则）
-function getGridClass(count: number) {
-  if (count === 1) return 'grid-1'
-  if (count === 2 || count === 4) return 'grid-2'
-  return 'grid-3'
-}
 
 // 时间格式化
 function formatTime(timeStr: string) {
@@ -336,61 +314,16 @@ async function handleDelete() {
   margin-bottom: 10px;
 }
 
-/* ── 图片九宫格：整体限宽，贴近微信比例 ── */
-.moment-images {
-  display: grid;
-  gap: 5px;
-  max-width: 420px;
-  margin-bottom: 10px;
-}
-
-.grid-1 {
-  grid-template-columns: 128px;
-}
-
-.grid-2 {
-  grid-template-columns: repeat(2, 128px);
-}
-
-.grid-3 {
-  grid-template-columns: repeat(3, 128px);
-}
-
-.moment-img {
-  width: 128px;
-  height: 128px;
-  border-radius: 4px;
+.text-toggle {
+  display: block;
+  border: 0;
+  background: none;
+  padding: 4px 0;
+  color: var(--primary-blue);
+  font-size: 14px;
   cursor: pointer;
-  overflow: hidden;
-  background: #f5f5f5;
 }
-
-.moment-img:hover {
-  opacity: 0.92;
-}
-
-.moment-img :deep(.el-image__inner) {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-/* 图片占位符 */
-.moment-images-placeholder {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 14px;
-  background: var(--favoriteBg);
-  border-radius: 4px;
-  font-size: 13px;
-  color: #999;
-  margin-bottom: 10px;
-}
-
-.placeholder-icon {
-  font-size: 16px;
-}
+.text-toggle:hover { text-decoration: underline; }
 
 /* ── 时间 + ··· 操作胶囊 ── */
 .moment-meta {
@@ -529,30 +462,6 @@ async function handleDelete() {
   color: var(--primary-blue);
 }
 
-/* ── 响应式：小屏九宫格按容器等分 ── */
-@media (max-width: 560px) {
-  .moment-images {
-    max-width: 100%;
-  }
-
-  .grid-1 {
-    grid-template-columns: minmax(0, 160px);
-  }
-
-  .grid-2 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .grid-3 {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .moment-img {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 1;
-  }
-}
 </style>
 
 <style>

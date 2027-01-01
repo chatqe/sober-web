@@ -14,19 +14,15 @@
 
     <!-- 白色动态流：全宽铺满，内容居中限宽 -->
     <div class="moment-feed">
-      <!-- Tab 切换：右上角胶囊分段 -->
       <div class="moment-tabs">
-        <span
-          class="tab-item"
-          :class="{ active: activeTab === 'public' }"
-          @click="switchTab('public')"
-        >公开动态</span>
-        <span
-          v-if="isOwner"
-          class="tab-item"
-          :class="{ active: activeTab === 'my' }"
-          @click="switchTab('my')"
-        >我的动态</span>
+        <button v-if="isOwner" class="moment-publish-btn" type="button" aria-label="发布动态"
+                title="发布动态" @click="showPublish = true">
+          <el-icon><Plus /></el-icon><span>发动态</span>
+        </button>
+        <button type="button" class="tab-item" :class="{ active: activeTab === 'public' }"
+                :aria-pressed="activeTab === 'public'" @click="switchTab('public')">公开动态</button>
+        <button v-if="isOwner" type="button" class="tab-item" :class="{ active: activeTab === 'my' }"
+                :aria-pressed="activeTab === 'my'" @click="switchTab('my')">我的动态</button>
       </div>
 
       <ContentState v-if="loading" loading text="正在加载动态…" />
@@ -58,58 +54,12 @@
       </div>
     </div>
 
-    <!-- 发布按钮（浮动，仅站长可见） -->
-    <el-button
-      v-if="isOwner"
-      class="moment-publish-btn"
-      aria-label="发布动态"
-      title="发布动态"
-      circle
-      size="large"
-      @click="showPublish = true"
-    >
-      <el-icon><Plus /></el-icon>
-    </el-button>
-
-    <!-- 发布弹窗 -->
-    <el-dialog
-      v-if="isOwner"
-      v-model="showPublish"
-      title="发布动态"
-      width="min(520px, 92vw)"
-      :close-on-click-modal="false"
-      destroy-on-close
-      class="moment-publish-dialog"
-    >
-      <div class="publish-box">
-        <div class="publish-visible">
-          <span>可见范围</span>
-          <el-radio-group v-model="publishForm.visibility">
-            <el-radio :label="2">公开</el-radio>
-            <el-radio :label="1">仅好友</el-radio>
-            <el-radio :label="0">私密</el-radio>
-          </el-radio-group>
-        </div>
-        <el-input
-          v-model="publishForm.content"
-          type="textarea"
-          :rows="4"
-          placeholder="分享此刻..."
-          :maxlength="500"
-          show-word-limit
-        />
-      </div>
-      <template #footer>
-        <el-button @click="showPublish = false">取消</el-button>
-        <el-button type="primary" :loading="publishing" @click="handlePublish">发布</el-button>
-      </template>
-    </el-dialog>
+    <MomentComposer v-if="isOwner" :key="userStore.currentUser?.id" v-model="showPublish" @published="onPublished" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, inject, watch } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ref, reactive, computed, onMounted, inject, watch, defineAsyncComponent } from 'vue'
 import { Plus } from '@element-plus/icons-vue'
 import { useAuthStore, useUiStore, useUserStore } from '@/stores'
 import * as momentApi from '@/api/modules/moment'
@@ -120,6 +70,7 @@ import ContentState from '@/components/base/ContentState.vue'
 import MomentCard from './MomentCard.vue'
 import proPage from '@/components/base/ProPage.vue'
 
+const MomentComposer = defineAsyncComponent(() => import('./MomentComposer.vue'))
 const userStore = useUserStore()
 const authStore = useAuthStore()
 const uiStore = useUiStore()
@@ -143,20 +94,11 @@ const pagination = reactive({ pageNum: 1, pageSize: 10, total: 0 })
 
 // 发布
 const showPublish = ref(false)
-const publishing = ref(false)
-const publishForm = reactive({ content: '', visibility: 2 })
 
-// 身份切换时只刷新一次，避免旧的“我的动态”请求覆盖当前列表。
-let identity = 0
-watch([isOwner, () => userStore.currentUser?.id], ([allowed, id], [, oldId]) => {
-  identity++
-  if (!allowed || id !== oldId) {
-    showPublish.value = false
-    publishing.value = false
-    publishForm.content = ''
-    publishForm.visibility = 2
-    activeTab.value = 'public'
-  }
+// 切换账号销毁原有发布框，防止草稿和图片跨账号保留。
+watch([isOwner, () => userStore.currentUser?.id], () => {
+  showPublish.value = false
+  activeTab.value = 'public'
   moments.value = []
   pagination.total = 0
   pagination.pageNum = 1
@@ -199,35 +141,11 @@ function handlePageChange(page: number) {
   window.scrollTo({ top: 200, behavior: 'smooth' })
 }
 
-async function handlePublish() {
-  if (publishing.value) return
-  if (!isOwner.value) {
-    showPublish.value = false
-    ElMessage.warning('仅 Boss 可发布动态')
-    return
-  }
-  if (!publishForm.content.trim()) {
-    ElMessage.warning('请输入内容')
-    return
-  }
-  const version = identity
-  publishing.value = true
-  try {
-    await momentApi.publishMoment({
-      content: publishForm.content,
-      visibility: publishForm.visibility
-    })
-    if (version !== identity) return
-    publishForm.content = ''
-    showPublish.value = false
-    ElMessage.success('发布成功')
-    pagination.pageNum = 1
-    loadMoments()
-  } catch {
-    // 保留正文，便于重试。
-  } finally {
-    if (version === identity) publishing.value = false
-  }
+function onPublished(visibility: number) {
+  if (!isOwner.value) return
+  if (visibility !== 2) activeTab.value = 'my'
+  pagination.pageNum = 1
+  void loadMoments()
 }
 
 // 动态主键是字符串（后端 Long → 全局字符串契约），事件与过滤都不得按数字处理
@@ -319,6 +237,7 @@ onMounted(() => {
 }
 
 .tab-item {
+  border: none;
   padding: 6px 16px;
   font-size: 13px;
   color: var(--articleGreyFontColor);
@@ -362,11 +281,14 @@ onMounted(() => {
   padding: 16px 0;
 }
 
-/* Floating publish button */
 .moment-publish-btn {
+  cursor: pointer;
+  border: none;
+  font-size: 20px;
   position: fixed;
-  bottom: 80px;
-  right: 24px;
+  /* 给全站悬浮工具的设置和回到顶部按钮留出空间。 */
+  bottom: calc(3vh + 96px + env(safe-area-inset-bottom, 0px));
+  right: max(12px, calc(6vh - 6px));
   width: 56px;
   height: 56px;
   border-radius: 50%;
@@ -380,46 +302,27 @@ onMounted(() => {
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.moment-publish-btn:hover {
-  transform: scale(1.1) rotate(90deg);
-  box-shadow: 0 6px 24px rgba(238, 119, 82, 0.55);
+.moment-publish-btn span { display: none; }
+
+@media (min-width: 961px) and (hover: hover) {
+  .moment-publish-btn:hover { transform: scale(1.08) rotate(90deg); }
 }
 
-/* Publish dialog */
-.publish-box {
-  padding: 8px 4px;
-}
-
-.publish-visible {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
-  font-size: 13px;
-  color: #888;
-}
-
-.publish-visible :deep(.el-radio-group) {
-  font-size: 13px;
-}
-
-:deep(.moment-publish-dialog .el-dialog) {
-  border-radius: 12px;
-  overflow: hidden;
-}
-
-:deep(.moment-publish-dialog .el-dialog__header) {
-  padding: 16px 20px 12px;
-  border-bottom: 1px solid #f0f0f0;
-}
-
-:deep(.moment-publish-dialog .el-dialog__body) {
-  padding: 16px 20px;
-}
-
-:deep(.moment-publish-dialog .el-dialog__footer) {
-  padding: 12px 20px 16px;
-  border-top: 1px solid #f0f0f0;
+@media (max-width: 960px) {
+  .moment-publish-btn {
+    position: static;
+    width: auto;
+    height: 34px;
+    padding: 0 12px;
+    margin-right: auto;
+    font-size: 14px;
+    gap: 4px;
+    border-radius: 8px;
+    box-shadow: none;
+    scroll-margin-top: 90px;
+  }
+  .moment-publish-btn span { display: inline; }
+  .tab-item { padding: 6px 12px; }
 }
 
 /* ── 响应式 ── */
@@ -449,11 +352,5 @@ onMounted(() => {
     width: calc(100% - 24px);
   }
 
-  .moment-publish-btn {
-    bottom: 60px;
-    right: 16px;
-    width: 48px;
-    height: 48px;
-  }
 }
 </style>

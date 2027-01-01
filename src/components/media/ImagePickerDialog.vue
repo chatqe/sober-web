@@ -2,14 +2,14 @@
   <el-dialog
     :model-value="modelValue"
     :title="title"
-    width="880px"
+    width="min(880px, 94vw)"
     top="6vh"
     append-to-body
     destroy-on-close
     class="image-picker"
     @update:model-value="emit('update:modelValue', $event)">
     <!-- 工具栏：类型筛选 + 关键词搜索 + 上传 + 总数 -->
-    <div class="toolbar">
+    <div class="toolbar" :class="{ 'pick-many': multiple }">
       <el-select v-if="!lockScene" v-model="scene" class="scene-select" placeholder="全部类型" @change="search">
         <el-option label="全部类型" value="" />
         <el-option v-for="s in FILE_SCENES" :key="s.value" :label="s.label" :value="s.value" />
@@ -26,47 +26,52 @@
         </template>
       </el-input>
       <el-button type="primary" plain @click="search">搜索</el-button>
-      <el-input
-        v-model="uploadName"
-        class="name-input"
-        placeholder="上传命名(可选)"
-        clearable />
-      <el-tooltip
-        :disabled="canUpload"
-        content="请先选择图片类型再上传"
-        placement="top">
-        <el-upload
-          class="upload-trigger"
-          :class="{ 'is-ready': canUpload }"
-          :disabled="!canUpload"
-          :show-file-list="false"
-          :accept="accept"
-          :multiple="false"
-          :before-upload="beforeUpload"
-          :http-request="doUpload">
-          <el-button :loading="uploading" :disabled="!canUpload" :class="{ 'is-ready': canUpload }">
-            <el-icon class="mr-4"><Upload /></el-icon>上传
+      <template v-if="!multiple">
+        <el-input
+          v-model="uploadName"
+          class="name-input"
+          placeholder="上传命名(可选)"
+          clearable />
+        <el-tooltip
+          :disabled="canUpload"
+          content="请先选择图片类型再上传"
+          placement="top">
+          <el-upload
+            class="upload-trigger"
+            :class="{ 'is-ready': canUpload }"
+            :disabled="!canUpload"
+            :show-file-list="false"
+            :accept="accept"
+            :multiple="false"
+            :before-upload="beforeUpload"
+            :http-request="doUpload">
+            <el-button :loading="uploading" :disabled="!canUpload" :class="{ 'is-ready': canUpload }">
+              <el-icon class="mr-4"><Upload /></el-icon>上传
+            </el-button>
+          </el-upload>
+        </el-tooltip>
+        <!-- 批量上传入口：仅预留 UI，功能尚未接入 -->
+        <el-tooltip content="批量上传功能即将上线，当前可逐张上传" placement="top">
+          <el-button class="batch-trigger" @click="onBatchEntry">
+            <el-icon class="mr-4"><Files /></el-icon>批量上传
+            <span class="batch-badge">规划中</span>
           </el-button>
-        </el-upload>
-      </el-tooltip>
-      <!-- 批量上传入口：仅预留 UI，功能尚未接入 -->
-      <el-tooltip content="批量上传功能即将上线，当前可逐张上传" placement="top">
-        <el-button class="batch-trigger" @click="onBatchEntry">
-          <el-icon class="mr-4"><Files /></el-icon>批量上传
-          <span class="batch-badge">规划中</span>
-        </el-button>
-      </el-tooltip>
+        </el-tooltip>
+      </template>
       <span class="total-tip">共 {{ total }} 张</span>
     </div>
 
     <!-- 图片卡片网格 -->
     <div v-loading="loading" class="picker-body">
       <div v-if="list.length" class="pic-grid">
-        <div
+        <button
+          type="button"
           v-for="item in list"
           :key="item.id"
           class="pic-card"
-          :class="{ 'is-active': selected?.id === item.id }"
+          :class="{ 'is-active': isSelected(item) }"
+          :aria-pressed="isSelected(item)"
+          :disabled="excludedIds?.includes(item.id)"
           @click="select(item)">
           <div class="pic-thumb">
             <el-image v-if="isImage(item)" :src="cardSrc(item)" fit="cover" lazy @error="onThumbError(item.id)">
@@ -77,12 +82,12 @@
             <div v-else class="thumb-error"><el-icon><Document /></el-icon></div>
           </div>
           <div class="pic-name" :title="item.originalName || item.storagePath">{{ item.originalName || item.storagePath }}</div>
-          <span v-if="selected?.id === item.id" class="pic-check">
+          <span v-if="isSelected(item)" class="pic-check">
             <el-icon><Check /></el-icon>
           </span>
-        </div>
+        </button>
       </div>
-      <el-empty v-else description="没有匹配的图片，可点击右上角上传" :image-size="80" />
+      <el-empty v-else :description="multiple ? '暂无可选图片' : '没有匹配的图片，可点击右上角上传'" :image-size="80" />
     </div>
 
     <div class="pager">
@@ -90,7 +95,8 @@
         v-model:current-page="current"
         v-model:page-size="pageSize"
         background
-        layout="sizes, prev, pager, next"
+        :layout="multiple ? 'prev, pager, next' : 'sizes, prev, pager, next'"
+        :pager-count="multiple ? 5 : 7"
         :page-sizes="[12, 24, 48]"
         :total="total"
         @current-change="load"
@@ -100,14 +106,15 @@
     <template #footer>
       <div class="picker-footer">
         <span class="picked-tip">
-          <template v-if="selected">
-            已选：<b>{{ selected.originalName || selected.storagePath }}</b>
+          <template v-if="multiple">已选 {{ selected.length }} / {{ multipleLimit }}</template>
+          <template v-else-if="selected[0]">
+            已选：<b>{{ selected[0].originalName || selected[0].storagePath }}</b>
           </template>
           <template v-else>未选择图片</template>
         </span>
         <div>
           <el-button @click="emit('update:modelValue', false)">取消</el-button>
-          <el-button type="primary" :disabled="!selected" @click="confirm">使用该图片</el-button>
+          <el-button type="primary" :disabled="!selected.length" @click="confirm">{{ multiple ? '添加图片' : '使用该图片' }}</el-button>
         </div>
       </div>
     </template>
@@ -148,6 +155,9 @@ interface PickerProps {
   uploadPrefix?: string;
   accept?: string;
   maxSize?: number;
+  /** 传入剩余张数时启用跨页多选。批量上传由调用方处理。 */
+  multipleLimit?: number;
+  excludedIds?: string[];
 }
 
 const props = withDefaults(defineProps<PickerProps>(), {
@@ -164,6 +174,7 @@ const props = withDefaults(defineProps<PickerProps>(), {
 const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void;
   (e: 'confirm', file: FileItem, url: string): void;
+  (e: 'confirmMany', files: FileItem[]): void;
 }>();
 
 interface AppConstants {
@@ -182,7 +193,9 @@ const pageSize = ref(24);
 const scene = ref(props.scene);
 const keyword = ref('');
 const uploadName = ref('');
-const selected = ref<FileItem | null>(null);
+const selected = ref<FileItem[]>([]);
+const multiple = computed(() => props.multipleLimit !== undefined);
+const isSelected = (item: FileItem) => selected.value.some(file => file.id === item.id);
 const failedThumbs = ref(new Set<string>());
 
 /**
@@ -228,7 +241,8 @@ const load = async (): Promise<void> => {
       : await fileApi.listFiles(params);
     if (version !== loadVersion || !props.modelValue) return;
     // 选图容器只展示图片：媒体库里可能混有音视频
-    list.value = (page.list || []).filter(isImage);
+    list.value = (page.list || []).filter(file => isImage(file)
+      && (!multiple.value || (file.status === 1 && isImageFile(file))));
     total.value = page.total || 0;
   } catch {
     if (version === loadVersion) {
@@ -254,13 +268,13 @@ const onBatchEntry = (): void => {
 watch(() => props.modelValue, visible => {
   if (!visible) {
     loadVersion += 1;
-    selected.value = null;
+    selected.value = [];
     return;
   }
   scene.value = props.scene;
   keyword.value = '';
   uploadName.value = '';
-  selected.value = null;
+  selected.value = [];
   list.value = [];
   total.value = 0;
   failedThumbs.value = new Set();
@@ -269,12 +283,22 @@ watch(() => props.modelValue, visible => {
 }, { immediate: true });
 
 const select = (item: FileItem): void => {
-  selected.value = selected.value?.id === item.id ? null : item;
+  if (isSelected(item)) {
+    selected.value = selected.value.filter(file => file.id !== item.id);
+  } else if (!multiple.value) {
+    selected.value = [item];
+  } else if (selected.value.length >= props.multipleLimit!) {
+    ElMessage.warning(`最多还能选择 ${props.multipleLimit} 张图片`);
+  } else {
+    selected.value.push(item);
+  }
 };
 
 const confirm = (): void => {
-  if (!selected.value) return;
-  emit('confirm', selected.value, fileUrl(selected.value));
+  const first = selected.value[0];
+  if (!first) return;
+  if (multiple.value) emit('confirmMany', selected.value);
+  else emit('confirm', first, fileUrl(first));
   emit('update:modelValue', false);
 };
 
@@ -420,6 +444,8 @@ const doUpload = async (options: UploadRequestOptions): Promise<void> => {
 }
 
 .pic-card {
+  padding: 0;
+  min-width: 0;
   position: relative;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 8px;
@@ -429,7 +455,8 @@ const doUpload = async (options: UploadRequestOptions): Promise<void> => {
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.pic-card:hover {
+.pic-card:disabled { opacity: .45; cursor: default; }
+.pic-card:not(:disabled):hover {
   border-color: var(--el-color-primary-light-5);
   box-shadow: var(--el-box-shadow-light);
 }
@@ -510,6 +537,16 @@ const doUpload = async (options: UploadRequestOptions): Promise<void> => {
 .picked-tip b {
   color: var(--el-text-color-regular);
   font-weight: 500;
+}
+
+.pick-many .search-input { flex: 1 1 135px; min-width: 0; }
+
+@media (max-width: 520px) {
+  .pick-many .scene-select { width: 100%; }
+  .pick-many .total-tip { display: none; }
+  .picker-footer { flex-wrap: wrap; gap: 8px; }
+  .picker-body { min-height: 140px; max-height: 38vh; }
+  .pager { max-width: 100%; overflow-x: auto; justify-content: flex-start; }
 }
 
 @media (max-width: 960px) {

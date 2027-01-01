@@ -13,6 +13,7 @@ import { ElMessage } from 'element-plus';
 import { compressImage } from '@/utils/image/compressImage';
 import type { FileCreateReqVO } from '@/types/modules/fileCreateReqVO';
 import type { FileRespVO } from '@/types/modules/fileRespVO';
+import type { FileConfigVO } from '@/types/modules/fileConfigVO';
 import type {
   QiniuTokenResponse,
   UploadOptions,
@@ -127,7 +128,7 @@ export const saveFile = async (file: FileRegisterPayload, scope: SessionScope): 
  */
 export const proxyUpload = async (
     data: FormData, scope: SessionScope, options: UploadOptions = {}
-): Promise<{ url: string }> => {
+): Promise<{ url: string; fileId?: string }> => {
     const auth = useAuthStore();
     auth.readStorage(scope);
     const res = await request.upload<FileRespVO>('/file/proxyUpload', data, { authScope: scope }, options);
@@ -135,7 +136,7 @@ export const proxyUpload = async (
     const cdn = (file.cdnDomain || '').replace(/\/+$/, '');
     const path = (file.storagePath || '').replace(/^\/+/, '');
     const url = cdn ? `${cdn}/${path}` : (file.storagePath || '');
-    return { url };
+    return { url, fileId: file.id };
 };
 
 /**
@@ -149,7 +150,11 @@ export type FileRegisterPayload = FileCreateReqVO;
 
 /** 业务场景(scene)由调用方直接给定，与后端 FileSceneEnum 取值一致；不再做前缀→场景映射，避免失配落 unknown。 */
 
-export interface MediaUploadResult { url: string; snapshot: SessionSnapshot; registered: boolean }
+export interface MediaUploadResult { url: string; fileId?: string; snapshot: SessionSnapshot; registered: boolean }
+
+export async function getUploadConfig(): Promise<FileConfigVO> {
+    return (await request.get<FileConfigVO>('/file/config', {}, { authScope: 'anonymous' })).data;
+}
 
 /** 上传链始终绑定发起时的身份，异步步骤之间不允许切换账号。 */
 export async function uploadMedia(file: File, scope: SessionScope, scene: string,
@@ -191,9 +196,9 @@ export async function uploadMedia(file: File, scope: SessionScope, scene: string
         data.append('originalName', displayName);
         data.append('mimeType', mimeType);
         data.append('fileSize', String(payload.size));
-        const { url } = await proxyUpload(data, scope, options);
+        const { url, fileId } = await proxyUpload(data, scope, options);
         check();
-        return { url, snapshot, registered: true };
+        return { url, fileId, snapshot, registered: true };
     }
     const credential = await getUploadToken({
         scene,
@@ -209,6 +214,7 @@ export async function uploadMedia(file: File, scope: SessionScope, scene: string
     check();
 
     let url: string;
+    let fileId: string | undefined;
     // 是否已成功登记到媒体库：本地存储不落 file_info，七牛登记失败时保持 false，供调用方如实反馈
     let registered = false;
     if (storeType === 'local') {
@@ -238,10 +244,11 @@ export async function uploadMedia(file: File, scope: SessionScope, scene: string
         url = cdnDomain ? `${cdnDomain}/${storedKey.replace(/^\/+/, '')}` : storedKey;
         // 每次成功上传都登记元数据：后台直接写 admin，C 端走 /file/register。
         try {
-            await saveFile({ originalName: displayName, storagePath: storedKey,
+            const saved = await saveFile({ originalName: displayName, storagePath: storedKey,
                 fileSize: payload.size, mimeType, thirdPartyName: 3,
                 cdnDomain: cdnDomain ? `${cdnDomain}/` : '', scene,
                 ...(fileHash ? { fileHash } : {}) }, scope);
+            fileId = saved?.id;
             registered = true;
         } catch (error) {
             check();
@@ -251,7 +258,7 @@ export async function uploadMedia(file: File, scope: SessionScope, scene: string
         throw new Error('未配置可用的上传方式');
     }
     check();
-    return { url, snapshot, registered };
+    return { url, fileId, snapshot, registered };
 }
 
 export default {

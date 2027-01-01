@@ -11,6 +11,7 @@ import { ElMessage } from 'element-plus'
 import request from '@/utils/request'
 import { handleResponse } from '@/api/client/responseHandler'
 import { uploadMedia, sha256Hex } from '@/api/modules/upload'
+import { getMomentImage } from '@/api/modules/moment'
 import { installSessionLifecycle } from './lifecycle'
 import { useAdminTabsStore } from '@/stores/modules/adminTabs'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -562,6 +563,29 @@ describe('实际路由守卫与跨标签页同步', () => {
   })
 })
 
+describe('非公开动态配图', () => {
+  it('使用前台会话被动读取图片，URL 不包含令牌', async () => {
+    both()
+    const blob = new Blob(['png'], { type: 'image/png' })
+    transport.mockImplementationOnce(async config => ({ ...response(config, null), data: blob }))
+    const result = await getMomentImage('10', '9007199254740993', new AbortController().signal)
+    expect(result).toBe(blob)
+    const req = transport.mock.calls[0][0]
+    expect(req.url).toBe('/moment/10/images/9007199254740993')
+    expect(req.headers.get('Authorization')).toBe('w'.repeat(64))
+    expect(req.headers.get('X-Session-Activity')).toBe('passive')
+    expect(req.responseType).toBe('blob')
+  })
+
+  it('拒绝用错误信封或 HTML 作为图片', async () => {
+    both()
+    for (const type of ['text/html', 'application/json', 'image/svg+xml']) {
+      transport.mockImplementationOnce(async config => ({ ...response(config, null), data: new Blob(['error'], { type }) }))
+      await expect(getMomentImage('10', '20', new AbortController().signal)).rejects.toThrow()
+    }
+  })
+})
+
 describe('上传身份链', () => {
   const file = () => new File(['image'], 'image.png', { type: 'image/png' })
   const KEY = 'cover/22/202610/01HX8Z3Q4K5M6N7P8R9S0T2VW3.png'
@@ -597,7 +621,9 @@ describe('上传身份链', () => {
     both()
     transport.mockImplementationOnce(async config => credential(config))
     transport.mockImplementationOnce(async config => ({ ...response(config, null), data: { key: KEY } }))
+    transport.mockImplementationOnce(async config => response(config, { id: '9007199254740993' }))
     const result = await uploadMedia(file(), 'admin', 'article-cover', 'qiniu', 'https://upload.example.invalid', 'https://cdn.example.invalid/')
+    expect(result.fileId).toBe('9007199254740993')
     expect(result.url).toBe(`https://cdn.example.invalid/${KEY}`)
     expect(tokenPayload().scene).toBe('article-cover')
     const config = transport.mock.calls[2][0]
@@ -686,6 +712,7 @@ describe('上传身份链', () => {
       response(config, { id: '1', storagePath: 'article-cover/202611/abc.png',
         cdnDomain: 'https://img.soberup.top/file/', thirdPartyName: 7 }))
     const result = await uploadMedia(file(), 'web', 'article-cover', 'cfbed', '', '')
+    expect(result.fileId).toBe('1')
     // 只发一次请求：绝不先申请七牛 uptoken，也绝不直连 cfbed 主机
     expect(transport).toHaveBeenCalledTimes(1)
     const req = transport.mock.calls[0][0]
