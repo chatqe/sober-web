@@ -164,7 +164,12 @@ qs-web/
 2. 网易云音乐、QQ 音乐和 Spotify 可填歌单 ID 或完整歌单链接。自管音频可填写可访问的文件地址或上传有权分享的音频。新建资源默认不公开，打开“在音乐页显示”并提交后可在 `/favorite/music` 查看。
 3. 网易云和 Spotify 在访客点击“加载歌单播放器”后载入。QQ 音乐通过原站打开。平台播放范围取决于平台授权和访客账号。自管音频使用浏览器播放器，默认不预加载或自动播放。
 
-`/about` 的贡献日历读取 `GET /about/github/contributions`。GitHub 账号和令牌只在后端配置。首次接入新接口后按上文执行 `pnpm orval` 更新本地客户端。
+`/about` 按上海自然年匿名读取 `GET /about/github/contributions?year=YYYY`，可切换当年及前三年。首次接入新接口后用更新后的后端 OpenAPI 执行 `pnpm orval`，再运行 `pnpm type-check` 和 `pnpm test:auth`。
+
+- Worker 模式显示指定仓库的代码提交、活跃天数、最长连续天数和北京时间同步时间。选择仓库或提交类型只在浏览器重算。日历支持悬停、点选、方向键和窄屏横向滚动。
+- 后端配置 `QS_GITHUB_REPOS` 后才展示分仓统计。默认仅显示汇总和按类型筛选。Worker 地址、读密钥和 GitHub 令牌均无需配置到前端。
+- 灰色实心格表示已知零次，空框表示尚无数据。接口返回空数据时可以重试。原 GraphQL 响应没有 `syncedAt` 和 `repositories`，继续显示 GitHub 贡献日历。
+- 组件入口为 `src/components/business/about/ContribHeatmap.vue`，日历布局与键盘操作在 `HeatmapCalendar.vue`，统计逻辑在 `heatmap.ts`。后端迁移与变量见 `qs-blog/docs/github-heatmap.md`。
 
 ---
 

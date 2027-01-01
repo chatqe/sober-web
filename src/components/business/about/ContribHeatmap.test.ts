@@ -78,3 +78,72 @@ it('窄屏下让最后一个已知日期留在右侧，左边保留以往记录'
   const host = mount()
   await vi.waitFor(() => expect(host.querySelector('.contrib-scroll')?.scrollLeft).toBe(120))
 })
+
+function workerCalendar(year: number) {
+  const date = (day: string) => year + '-01-' + day
+  return {
+    login: 'demo', year, total: 12, syncedAt: date('09') + 'T01:04:00Z',
+    weeks: [{ date: date('05'), counts: [3, 6, 0, 1, 2, null, null] }],
+    repositories: [
+      { alias: 'frontend', days: { [date('05')]: { feat: 2, fix: 1 }, [date('06')]: { feat: 1 }, [date('09')]: { fix: 2 } } },
+      { alias: 'backend', days: { [date('06')]: { fix: 2, feat: 3 }, [date('08')]: { docs: 1 } } },
+    ],
+  }
+}
+
+it('切换仓库和类型在本地重算统计，悬停展示单日明细，切年重置筛选', async () => {
+  http.mockImplementation(({ params }) => Promise.resolve(workerCalendar(params.year)))
+  const host = mount()
+  const stats = () => Array.from(host.querySelectorAll('.stats strong'), el => el.textContent)
+  const press = async (group: string, label: string) => {
+    const match = Array.from(host.querySelectorAll<HTMLButtonElement>(group + ' button'))
+      .find(btn => btn.textContent?.includes(label))
+    expect(match).toBeTruthy()
+    match!.click()
+    await nextTick()
+  }
+  await vi.waitFor(() => expect(stats()).toEqual(['12', '4', '2']))
+  expect(host.textContent).toContain('09:04')
+  expect(host.querySelector('a')?.getAttribute('href')).toBe('https://github.com/demo')
+  const day = host.querySelector<HTMLButtonElement>('[data-date$="-01-06"]')!
+  day.dispatchEvent(new MouseEvent('mouseenter'))
+  await nextTick()
+  expect(host.querySelector('.day-detail')?.textContent).toContain('前端 1 · 后端 5')
+  await press('.repo-picker', '前端')
+  expect(stats()).toEqual(['6', '3', '2'])
+  expect(host.querySelector('.day-detail')?.textContent).not.toContain('后端')
+  await press('.types', '修复')
+  expect(stats()).toEqual(['3', '2', '1'])
+  expect(day.classList.contains('lv0')).toBe(true)
+  await press('.types', '全部类型')
+  expect(stats()).toEqual(['6', '3', '2'])
+  await press('.repo-picker', '后端')
+  expect(stats()).toEqual(['6', '2', '1'])
+  expect(http).toHaveBeenCalledTimes(1)
+  host.querySelector<HTMLButtonElement>('[aria-label="上一年"]')!.click()
+  await vi.waitFor(() => expect(stats()).toEqual(['12', '4', '2']))
+  expect(http).toHaveBeenCalledTimes(2)
+})
+
+it('合并展示不暴露仓库选择器，零数据保留日历，未同步日期不可点击', async () => {
+  http.mockImplementation(({ params }) => Promise.resolve({
+    ...workerCalendar(params.year), total: 0, repositories: [{ alias: '', days: {} }],
+    weeks: [{ date: params.year + '-01-05', counts: [0, 0, 0, 0, 0, null, null] }],
+  }))
+  const host = mount()
+  await vi.waitFor(() => expect(host.textContent).toContain('所选范围暂无提交'))
+  expect(host.querySelector('.repo-picker')).toBeNull()
+  expect(host.querySelector('.distribution')).toBeNull()
+  expect(host.querySelectorAll('.contrib-chart button:disabled')).toHaveLength(2)
+  expect(host.querySelectorAll('.contrib-chart button[tabindex="0"]')).toHaveLength(1)
+})
+
+it('仓库合计与日历不一致时拒绝数据，重试后恢复', async () => {
+  http.mockImplementationOnce(({ params }) => Promise.resolve({
+    ...workerCalendar(params.year), repositories: [{ alias: 'frontend', days: {} }],
+  })).mockImplementation(({ params }) => Promise.resolve(workerCalendar(params.year)))
+  const host = mount()
+  await vi.waitFor(() => expect(host.textContent).toContain('暂时无法'))
+  host.querySelector<HTMLButtonElement>('.state-retry')!.click()
+  await vi.waitFor(() => expect(host.textContent).toContain('代码提交'))
+})
