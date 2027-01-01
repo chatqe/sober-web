@@ -34,7 +34,8 @@ export interface CommentDetail extends CommentBase {
   createTime: string;
   username: string;
   avatar?: string;
-  childComments?: CommentDetail[];
+  reportCount?: number;
+  childComments?: CommentListResponse;
   [key: string]: any;
 }
 
@@ -43,6 +44,9 @@ export interface CommentListParams {
   pageNum?: number;
   pageSize?: number;
   order?: string;
+  reportedOnly?: boolean;
+  current?: number;
+  size?: number;
   desc?: boolean;
   bizId?: string;
   commentType?: string;

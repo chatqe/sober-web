@@ -6,8 +6,7 @@
         <template v-if="item.parentId && item.parentId !== '0'">
           回复 <span class="comment-author">{{ item.parentUsername || '匿名' }}</span>
         </template>：<MomentText :content="item.content" />
-        <button v-if="!item.parentId || item.parentId === '0'" type="button" class="reply-link"
-                :disabled="sending" @click="open(item)">回复</button>
+        <CommentActions :actions="actions" :item="item" :disabled="sending" @reply="open(item)" />
       </div>
     </div>
     <ContentState v-if="loading" loading compact text="正在加载评论…" />
@@ -32,6 +31,9 @@
           <el-icon><Picture /></el-icon>
         </button>
         <span>{{ draft.length }} / 200</span>
+      </div>
+      <div class="comment-toolbar send-row">
+        <label class="notify"><input v-model="notifyReply" type="checkbox" :disabled="sending" /> 回复时邮件通知我</label>
         <button type="button" class="ct-send" :disabled="sending || !draft.trim()" @click="submitComment">
           {{ sending ? '发送中…' : '发送' }}
         </button>
@@ -51,7 +53,9 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { useUserStore } from '@/stores'
 import { getComments, postComment, type MomentComment, type MomentItem } from '@/api/modules/moment'
 import ContentState from '@/components/base/ContentState.vue'
-import MomentText from './MomentText.vue'
+import MomentText from '@/components/business/comment/CommentText.vue'
+import CommentActions from '@/components/business/comment/CommentActions.vue'
+import { useCommentActions } from '@/composables/useCommentActions'
 
 const EmojiPicker = defineAsyncComponent(() => import('@/components/business/comment/EmojiPicker.vue'))
 const UploadPicture = defineAsyncComponent(() => import('@/components/media/UploadPicture.vue'))
@@ -65,6 +69,7 @@ const failed = ref(false)
 const sending = ref(false)
 const expanded = ref(false)
 const draft = ref('')
+const notifyReply = ref(false)
 const reply = ref<MomentComment>()
 const emoji = ref(false)
 const picture = ref(false)
@@ -105,6 +110,7 @@ function close() {
   picture.value = false
   reply.value = undefined
   draft.value = ''
+  notifyReply.value = false
 }
 
 function insertToken(token: string) {
@@ -138,7 +144,7 @@ async function submitComment(event?: KeyboardEvent | MouseEvent) {
   sending.value = true
   emoji.value = false
   try {
-    await postComment(props.moment.id, text, reply.value?.id)
+    await postComment(props.moment.id, text, reply.value?.id, notifyReply.value)
     if (version !== generation) return
     close()
     emit('count', ++total.value)
@@ -154,6 +160,7 @@ async function submitComment(event?: KeyboardEvent | MouseEvent) {
 
 async function outside(event: PointerEvent) {
   if (confirming || sending.value || picture.value || !box.value || box.value.contains(event.target as Node)) return
+  if (event.target instanceof Element && event.target.closest('.comment-actions, .el-message-box')) return
   if (!draft.value.trim()) return close()
   const version = generation
   confirming = true
@@ -180,9 +187,14 @@ watch([() => props.moment, () => user.currentUser?.id], () => {
   close()
   sending.value = loading.value = failed.value = false
   total.value = props.moment.commentsCount || 0
-  comments.value = props.moment.commentPreview ?? []
+  comments.value = props.moment.commentPreview?.map(item => ({ ...item })) ?? []
   if (total.value && !props.moment.commentPreview) void loadComments()
 }, { immediate: true })
+const actions = useCommentActions(comments, () => props.moment.id, () => emit('login'), () => {
+  if (reply.value) close()
+  comments.value = []
+  void loadComments()
+})
 onBeforeUnmount(() => {
   generation++
   requestId++
@@ -206,7 +218,9 @@ defineExpose({ open })
 .comment-author { color: var(--primary-blue); font-weight: 600; }
 button { color: var(--primary-blue); font: inherit; padding: 4px; border: 0; background: transparent; cursor: pointer; }
 button:disabled { opacity: .55; cursor: default; }
-.reply-link, .reply-label, .more-comments { font-size: 13px; }
+.notify { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; cursor: pointer; }
+.notify input { accent-color: var(--primary-blue); }
+.reply-label, .more-comments { font-size: 13px; }
 .reply-label { overflow-wrap: anywhere; }
 .comment-box {
   margin-top: 10px;
@@ -219,6 +233,7 @@ button:disabled { opacity: .55; cursor: default; }
 .comment-box:focus-within { border-color: var(--primary-blue); }
 .comment-textarea {
   width: 100%;
+  font-size: 16px;
   border: none;
   outline: none;
   resize: vertical;
@@ -231,5 +246,6 @@ button:disabled { opacity: .55; cursor: default; }
 .comment-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .comment-toolbar span { font-size: 12px; color: var(--greyFont); margin-left: auto; }
 .comment-toolbar button { font-size: 20px; display: inline-flex; }
-.comment-toolbar .ct-send { background: var(--primary-blue); color: white; font-size: 13px; padding: 6px 14px; border-radius: 18px; }
+.send-row { justify-content: space-between; gap: 6px; }
+.comment-toolbar .ct-send { background: var(--primary-blue); color: white; font-size: 13px; padding: 8px 14px; margin-left: auto; border-radius: 18px; }
 </style>

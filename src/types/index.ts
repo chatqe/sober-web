@@ -159,6 +159,9 @@ export interface Comment {
   commentContent: string;
   commentInfo: string;
   createTime: string;
+  username?: string;
+  parentUsername?: string;
+  childComments?: import('@/api/modules/comment').CommentPage;
   [key: string]: any;
 }
 

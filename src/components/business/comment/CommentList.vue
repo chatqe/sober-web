@@ -1,930 +1,156 @@
 <template>
-  <div class="comment-section article-comments">
-    <!-- 评论框 -->
-    <commentBox @showGraffiti="isGraffiti = !isGraffiti"
-                @submitComment="submitComment">
-    </commentBox>
+  <section class="comment-section article-comments" aria-label="评论区">
+    <CommentBox :key="sourceKey" :send="publish" :busy="sending" />
 
-    <!-- 评论内容 -->
-    <template v-if="comments.length > 0">
-      <!-- 工具栏：数量 + 排序切换 -->
-      <div class="comment-list-toolbar">
-        <span class="comment-count">{{ total }} 条评论</span>
-        <div class="comment-sort-switch">
-          <button type="button" class="comment-sort-btn" :class="{ active: sortMode === 'oldest' }" @click="setSort('oldest')">按正序</button>
-          <button type="button" class="comment-sort-btn" :class="{ active: sortMode === 'newest' }" @click="setSort('newest')">按倒序</button>
-          <button type="button" class="comment-sort-btn" :class="{ active: sortMode === 'hot' }" @click="setSort('hot')">按热度</button>
+    <div ref="toolbar" class="comment-list-toolbar">
+      <button v-if="countFailed" type="button" class="retry" @click="loadCount">重试获取评论数</button>
+      <span v-else class="comment-count">{{ count == null ? '评论' : count + ' 条评论' }}</span>
+      <div class="comment-sort-switch" role="group" aria-label="评论排序">
+        <button v-for="sort in sorts" :key="sort.id" type="button" class="comment-sort-btn"
+                :disabled="sending" :aria-pressed="order === sort.id" @click="setOrder(sort.id)">
+          {{ sort.label }}
+        </button>
+      </div>
+    </div>
+    <ContentState v-if="loading" loading compact text="正在加载评论…" />
+    <ContentState v-else-if="loadFailed" compact retry text="评论暂时无法加载" @retry="refresh()" />
+    <div v-else-if="!comments.length" class="comment-empty">还没有评论，来分享你的想法吧。</div>
+    <div v-else class="comment-list-wrap">
+      <CommentRow v-for="item in comments" :key="item.id" :item="item" :owner="userId" :actions="actions"
+                  :disabled="sending" @reply="openReply(item, item)">
+        <div class="comment-replies" v-if="item.childComments && (item.childComments.total || failedReplies.has(item.id) || loadingReplies.has(item.id))">
+          <CommentRow v-for="reply in item.childComments.list" :key="reply.id" :item="reply" :owner="userId"
+                      :actions="actions" reply :disabled="sending" @reply="openReply(reply, item)" />
+          <button v-if="failedReplies.has(item.id) || loadingReplies.has(item.id) || remaining(item) > 0"
+                  type="button" class="comment-reply-toggle" :disabled="loadingReplies.has(item.id) || sending"
+                  @click="readReplies(item, failedReplies.get(item.id))">
+            {{ loadingReplies.has(item.id) ? '加载中…' : failedReplies.has(item.id) ? '重试加载回复' : '展开更多回复（' + remaining(item) + '）' }}
+          </button>
+          <CommentRow v-for="reply in recent.get(item.id)" :key="reply.id" :item="reply" :owner="userId"
+                      :actions="actions" reply :disabled="sending" @reply="openReply(reply, item)" />
         </div>
-      </div>
-
-      <div class="comment-list-wrap">
-        <article class="comment-thread"
-                 :class="{ 'has-replies': hasReplies(item) }"
-                 v-for="(item, index) in sortedComments"
-                 :key="index">
-          <div class="comment-card">
-            <!-- 头像 -->
-            <div class="comment-avatar comment-avatar-image" v-if="item.avatar && !avatarFailed.has(item.id)">
-              <img :src="item.avatar" :alt="item.username" @error="markAvatarFailed(item.id)" />
-            </div>
-            <div class="comment-avatar guest-avatar" v-else>
-              <span class="guest-avatar-mark">{{ (item.username || '?').slice(0, 1) }}</span>
-            </div>
-
-            <div class="comment-content-area">
-              <div class="comment-topline">
-                <div class="comment-head-content">
-                  <div class="comment-author-line">
-                    <span class="comment-author">{{ item.username }}</span>
-                    <span class="comment-master" v-if="item.userId === userId">主人翁</span>
-                    <span class="comment-time">{{ formatDate(item.createTime) }}</span>
-                  </div>
-                </div>
-                <div class="comment-actions comment-actions-inline">
-                  <button type="button" class="comment-action-btn like"
-                    :disabled="likesLoading || pending.has(item.id)" :aria-pressed="liked.has(item.id)"
-                    :aria-label="likesFailed ? '重试获取点赞状态' : (liked.has(item.id) ? '取消点赞' : '点赞') + '评论，当前 ' + (item.likeCount || 0) + ' 个赞'"
-                    @click="toggleLike(item)">
-                    <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M7.845 18.797C8.67 20.152 10.213 21 11.904 21h2.013a6 6 0 0 0 5.919-5.014l.776-4.657A2 2 0 0 0 18.639 9H13.5a.503.503 0 0 1-.5-.5c-.01-1.235-.074-2.65-.499-3.5c-.5-1-1.156-1.5-2-1.5S8.892 4.373 9 5.281c.108.909-.078 2.625-.5 3.719S7 11.961 7 14c0 1.007.113 2.126.262 3.168c.086.598.289 1.146.583 1.63Zm0 0A4.5 4.5 0 0 1 6.5 19C5.12 19 4 17.5 4 14.5S5.12 10 6.5 10c.641 0 1.214-.137 1.718-.333"/></svg>
-                    <span class="comment-action-count">{{ item.likeCount || 0 }}</span>
-                  </button>
-                  <button type="button" class="comment-action-btn reply" title="回复" aria-label="回复" @click="replyDialog(item, item)">
-                    <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2" d="M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-3.697a1 1 0 0 0-.555.168l-2.61 1.74a.25.25 0 0 1-.277 0l-2.61-1.74A1 1 0 0 0 8.698 18H5a2 2 0 0 1-2-2z"/></svg>
-                  </button>
-                </div>
-              </div>
-
-              <div class="comment-text-wrap" :class="{ 'is-collapsible': isLong(item), 'is-collapsed': isLong(item) && !isExpanded(item) }">
-                <div class="comment-text comment-markdown"><span v-html="item.commentContent"></span></div>
-              </div>
-              <button v-if="isLong(item)" type="button" class="comment-fold-btn" @click="toggleExpand(item)">
-                {{ isExpanded(item) ? '收起' : '展开' }}
-              </button>
-
-              <!-- 来源信息：城市 / 浏览器+版本 / 设备+系统版本（复刻 ragnote 三徽标，缺数据不渲染） -->
-              <span class="comment-meta-line comment-source-line" v-if="hasSource(item)">
-                <span class="comment-source-badge" v-if="cityOf(item.ipLocation)" :title="item.ipLocation">
-                  <svg class="badge-icon" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M15 11a3 3 0 1 1-6 0a3 3 0 0 1 6 0Z"/><path fill="none" stroke="currentColor" stroke-width="2" d="M20 11c0 5.396-5.896 9.108-7.565 10.05a.87.87 0 0 1-.87 0C9.895 20.108 4 16.396 4 11a8 8 0 1 1 16 0Z"/></svg>
-                  {{ cityOf(item.ipLocation) }}
-                </span>
-                <span class="comment-source-badge" v-if="browserText(item)">
-                  <svg class="badge-icon" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.6 2.7 3.6 5.8 3.6 9s-1 6.3-3.6 9c-2.6-2.7-3.6-5.8-3.6-9s1-6.3 3.6-9Z"/></g></svg>
-                  {{ browserText(item) }}
-                </span>
-                <span class="comment-source-badge" v-if="deviceText(item)">
-                  <svg v-if="item.deviceType === 'Mobile' || item.deviceType === 'Pad'" class="badge-icon" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path fill="none" stroke="currentColor" stroke-width="2" d="M11 18h2"/></svg>
-                  <svg v-else class="badge-icon" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 5h18a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/><path fill="none" stroke="currentColor" stroke-width="2" d="M8 20h8M12 16v4"/></svg>
-                  {{ deviceText(item) }}
-                </span>
-              </span>
-
-              <!-- 回复 -->
-              <div class="comment-replies" v-if="hasReplies(item)">
-                <article class="comment-reply" v-for="(childItem, i) in item.childComments.list" :key="i">
-                  <div class="comment-avatar reply-avatar comment-avatar-image" v-if="childItem.avatar && !avatarFailed.has(childItem.id)">
-                    <img :src="childItem.avatar" :alt="childItem.username" @error="markAvatarFailed(childItem.id)" />
-                  </div>
-                  <div class="comment-avatar reply-avatar guest-avatar" v-else>
-                    <span class="guest-avatar-mark">{{ (childItem.username || '?').slice(0, 1) }}</span>
-                  </div>
-                  <div class="comment-content-area reply-content-area">
-                    <div class="comment-topline">
-                      <div class="comment-head-content">
-                        <div class="comment-author-line">
-                          <span class="comment-author">{{ childItem.username }}</span>
-                          <span class="comment-master" v-if="childItem.userId === userId">主人翁</span>
-                          <span class="comment-time">{{ formatDate(childItem.createTime) }}</span>
-                          <span class="comment-reply-label" v-if="childItem.parentUsername"> @{{ childItem.parentUsername }}</span>
-                        </div>
-                      </div>
-                      <div class="comment-actions comment-actions-inline">
-                        <button type="button" class="comment-action-btn like"
-                    :disabled="likesLoading || pending.has(childItem.id)" :aria-pressed="liked.has(childItem.id)"
-                    :aria-label="likesFailed ? '重试获取点赞状态' : (liked.has(childItem.id) ? '取消点赞' : '点赞') + '回复，当前 ' + (childItem.likeCount || 0) + ' 个赞'"
-                    @click="toggleLike(childItem)">
-                          <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M7.845 18.797C8.67 20.152 10.213 21 11.904 21h2.013a6 6 0 0 0 5.919-5.014l.776-4.657A2 2 0 0 0 18.639 9H13.5a.503.503 0 0 1-.5-.5c-.01-1.235-.074-2.65-.499-3.5c-.5-1-1.156-1.5-2-1.5S8.892 4.373 9 5.281c.108.909-.078 2.625-.5 3.719S7 11.961 7 14c0 1.007.113 2.126.262 3.168c.086.598.289 1.146.583 1.63Zm0 0A4.5 4.5 0 0 1 6.5 19C5.12 19 4 17.5 4 14.5S5.12 10 6.5 10c.641 0 1.214-.137 1.718-.333"/></svg>
-                          <span class="comment-action-count">{{ childItem.likeCount || 0 }}</span>
-                        </button>
-                        <button type="button" class="comment-action-btn reply" :title="'回复 @' + childItem.username" :aria-label="'回复 @' + childItem.username" @click="replyDialog(childItem, item)">
-                          <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2" d="M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-3.697a1 1 0 0 0-.555.168l-2.61 1.74a.25.25 0 0 1-.277 0l-2.61-1.74A1 1 0 0 0 8.698 18H5a2 2 0 0 1-2-2z"/></svg>
-                        </button>
-                      </div>
-                    </div>
-                    <div class="comment-text-wrap">
-                      <div class="comment-text comment-markdown"><span v-html="childItem.commentContent"></span></div>
-                    </div>
-                    <!-- 回复来源徽标 -->
-                    <span class="comment-meta-line comment-source-line" v-if="hasSource(childItem)">
-                      <span class="comment-source-badge" v-if="cityOf(childItem.ipLocation)" :title="childItem.ipLocation">
-                        <svg class="badge-icon" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M15 11a3 3 0 1 1-6 0a3 3 0 0 1 6 0Z"/><path fill="none" stroke="currentColor" stroke-width="2" d="M20 11c0 5.396-5.896 9.108-7.565 10.05a.87.87 0 0 1-.87 0C9.895 20.108 4 16.396 4 11a8 8 0 1 1 16 0Z"/></svg>
-                        {{ cityOf(childItem.ipLocation) }}
-                      </span>
-                      <span class="comment-source-badge" v-if="browserText(childItem)">
-                        <svg class="badge-icon" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.6 2.7 3.6 5.8 3.6 9s-1 6.3-3.6 9c-2.6-2.7-3.6-5.8-3.6-9s1-6.3 3.6-9Z"/></g></svg>
-                        {{ browserText(childItem) }}
-                      </span>
-                      <span class="comment-source-badge" v-if="deviceText(childItem)">
-                        <svg v-if="childItem.deviceType === 'Mobile' || childItem.deviceType === 'Pad'" class="badge-icon" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path fill="none" stroke="currentColor" stroke-width="2" d="M11 18h2"/></svg>
-                        <svg v-else class="badge-icon" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 5h18a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/><path fill="none" stroke="currentColor" stroke-width="2" d="M8 20h8M12 16v4"/></svg>
-                        {{ deviceText(childItem) }}
-                      </span>
-                    </span>
-                  </div>
-                </article>
-
-                <button type="button" class="comment-reply-toggle"
-                        v-if="item.childComments.list.length < item.childComments.total"
-                        @click="toChildPage(item)">
-                  展开更多回复
-                </button>
-              </div>
-            </div>
-          </div>
-        </article>
-      </div>
-
-      <!-- 分页 -->
-      <proPage :current="pagination.current"
-               :size="pagination.size"
-               :total="pagination.total"
-               :buttonSize="6"
-               :color="$constant.commentPageColor"
-               @toPage="toPage">
-      </proPage>
-    </template>
-
-    <div v-else class="comment-empty">
-      <i>来发第一个留言啦~</i>
+      </CommentRow>
+      <nav v-if="page.total > page.size" class="comment-pagination" aria-label="评论分页">
+        <button type="button" :disabled="page.current <= 1 || sending" @click="toPage(page.current - 1)">上一页</button>
+        <span>{{ page.current }} / {{ pageCount }}</span>
+        <button type="button" :disabled="page.current >= pageCount || sending" @click="toPage(page.current + 1)">下一页</button>
+      </nav>
     </div>
 
-    <el-dialog title="留言"
-               v-model="replyDialogVisible"
-               width="30%"
-               :before-close="handleClose"
-               :append-to-body="true"
-               :close-on-click-modal="false"
-               destroy-on-close
-               center>
-      <div>
-        <commentBox :disableGraffiti="true"
-                    @submitComment="submitReply">
-        </commentBox>
-      </div>
+    <el-dialog v-model="dialog" width="min(520px, 94vw)" :title="'回复 @' + (target?.parent.username || '匿名')"
+               class="comment-reply-dialog" append-to-body destroy-on-close :close-on-click-modal="false" :close-on-press-escape="!sending"
+               :show-close="!sending" @opened="replyBox?.focus()" @closed="target = undefined">
+      <div class="reply-quote" v-if="target">{{ target.parent.commentContent }}</div>
+      <CommentBox v-if="target" ref="replyBox" reply :busy="sending" :send="sendReply" />
     </el-dialog>
-  </div>
+  </section>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, nextTick, inject } from 'vue'
-import { ElMessage } from 'element-plus'
-import { useUserStore } from '@/stores'
-import { useCommentLikes } from '@/composables/useCommentLikes'
-import { commentApi } from '@/api/index.js'
-import commentBox from './CommentBox.vue'
-import proPage from '../../base/ProPage.vue'
-import { getCommentTotal } from '@/api/modules/comment.js'
+import { computed, ref, shallowRef, watch } from 'vue'
+import { useUiStore, useUserStore } from '@/stores'
+import { useCommentThreads, type ReplyTarget } from '@/composables/useCommentThreads'
+import { useCommentActions } from '@/composables/useCommentActions'
+import type { CommentOrder } from '@/api/modules/comment'
+import type { Comment } from '@/types'
+import CommentBox from './CommentBox.vue'
+import CommentRow from './CommentRow.vue'
+import ContentState from '@/components/base/ContentState.vue'
 
-// 导入类型
-import type { CommonUtils, AppConstants, Comment } from '@/types'
-
-// 注入全局属性
-const $common = inject<CommonUtils>('$common')!
-const $constant = inject<AppConstants>('$constant')!
-
-// Props定义
-// source/userId 是业务主键与用户主键（后端 Long），ID 全链路字符串，不得在组件内做数字归一
-const props = defineProps<{
-  source: string
-  type: string
-  userId: string
-}>()
-
-// 响应式数据
-const isGraffiti = ref(false)
-const total = ref<number>(0)
-const replyDialogVisible = ref(false)
-const floorComment = reactive<Comment>({id: '', source: '', type: '', userId: '', likeCount: 0, commentContent: '', commentInfo: '', createTime: ''})
-const replyComment = reactive<Comment>({id: '', source: '', type: '', userId: '', likeCount: 0, commentContent: '', commentInfo: '', createTime: ''})
-const comments = ref<Comment[]>([])
-const commentContentRef = ref<HTMLElement | null>(null)
-
-type SortMode = 'default' | 'newest' | 'oldest' | 'hot'
-const sortMode = ref<SortMode>('default')
-
-function setSort(mode: SortMode): void {
-  sortMode.value = mode
-}
-
-const sortedComments = computed<Comment[]>(() => {
-  if (sortMode.value === 'default') return comments.value
-  const arr = [...comments.value]
-  const t = (c: Comment) => new Date((c.createTime || '').replace(/-/g, '/')).getTime() || 0
-  if (sortMode.value === 'hot') {
-    arr.sort((a, b) => (b.likeCount || 0) - (a.likeCount || 0))
-  } else {
-    arr.sort((a, b) => sortMode.value === 'newest' ? t(b) - t(a) : t(a) - t(b))
-  }
-  return arr
-})
-
-// 折叠展开
-const expandedIds = ref<Set<string>>(new Set())
-function plainLen(html: string): number {
-  return (html || '').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim().length
-}
-function isLong(item: Comment): boolean {
-  return plainLen(item.commentContent) > 160
-}
-function isExpanded(item: Comment): boolean {
-  return !item.id || expandedIds.value.has(item.id)
-}
-function toggleExpand(item: Comment): void {
-  if (!item.id) return
-  const s = new Set(expandedIds.value)
-  s.has(item.id) ? s.delete(item.id) : s.add(item.id)
-  expandedIds.value = s
-}
-
-// 头像加载失败回退到游客渐变头像
-const avatarFailed = ref<Set<string>>(new Set())
-function markAvatarFailed(id?: string): void {
-  if (!id) return
-  const s = new Set(avatarFailed.value)
-  s.add(id)
-  avatarFailed.value = s
-}
-
-function formatDate(t?: string): string {
-  return (t || '').slice(0, 16)
-}
-
-// 来源徽标：城市 / 浏览器+版本 / 设备+系统版本（后端提交时解析落库下发，缺数据不渲染）
-function cityOf(loc?: string): string {
-  if (!loc) return ''
-  const parts = loc.split('|').map(s => s.trim()).filter(s => s && s !== '0')
-  return parts.length ? parts[parts.length - 1] : ''
-}
-function browserText(item: Comment): string {
-  // browser 已是"名称 版本"合并串（如 Chrome 120）
-  return item.browser || ''
-}
-function deviceText(item: Comment): string {
-  // 仅展示操作系统（含版本，如 Windows 10 / Android 13），不显示设备类型文字（PC/Mobile/Pad）
-  return item.os || ''
-}
-function hasSource(item: Comment): boolean {
-  return !!(cityOf(item.ipLocation) || browserText(item) || deviceText(item))
-}
-
+const props = defineProps<{ source: string; type: string; userId: string }>()
+const emit = defineEmits<{ count: [value: number] }>()
 const user = useUserStore()
-const { liked, pending, loading: likesLoading, failed: likesFailed, toggleLike } =
-  useCommentLikes(comments, computed(() => user.currentUser.id))
+const ui = useUiStore()
+const toolbar = ref<HTMLElement>()
+const dialog = ref(false)
+const target = shallowRef<ReplyTarget>()
+const replyBox = ref<InstanceType<typeof CommentBox>>()
+const sorts = [
+  { id: 'oldest', label: '按正序' },
+  { id: 'newest', label: '按倒序' },
+  { id: 'hot', label: '按热度' },
+] as const
+const {
+  comments, order, page, count, loading, loadFailed, countFailed, sending, sourceKey, recent,
+  loadingReplies, failedReplies, loadCount, loadPage, refresh, readReplies, publish,
+} = useCommentThreads(props, () => user.currentUser?.id, value => emit('count', value))
 
-function hasReplies(item: Comment): boolean {
-  return !!(item.childComments && !($common.isEmpty(item.childComments.list)))
+const pageCount = computed(() => Math.ceil(page.total / page.size))
+const visible = computed(() => [...comments.value, ...Array.from(recent.values()).flat()])
+const actions = useCommentActions(visible, () => sourceKey.value, () => ui.openAuthModal(), () => { void refresh() })
+
+function remaining(root: Comment) {
+  const child = root.childComments
+  return child ? child.total - child.list.length - (recent.get(root.id)?.length ?? 0) : 0
 }
 
-// 分页类型定义
-interface Pagination {
-  current: number
-  size: number
-  total: number
-  source: string
-  commentType: string
-  floorCommentId: string | null
+function setOrder(value: CommentOrder) {
+  if (order.value === value) return
+  order.value = value
+  void loadPage(1)
 }
 
-const pagination = reactive<Pagination>({
-  current: 1,
-  size: 10,
-  total: 0,
-  source: props.source,
-  commentType: props.type,
-  floorCommentId: null
-})
-
-// 方法
-defineExpose({
-  toPage,
-  getTotal,
-  toChildPage,
-  emoji,
-  getComments,
-  addGraffitiComment,
-  submitComment,
-  submitReply,
-  replyDialog,
-  handleClose
-})
-
-function toPage(page: number): void {
-  pagination.current = page
-  window.scrollTo({
-    top: commentContentRef.value?.offsetTop || 0
-  })
-  getComments(pagination)
+function toPage(next: number) {
+  if (sending.value) return
+  toolbar.value?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  void loadPage(next)
 }
 
-function getTotal(): void {
-  getCommentTotal(props.source, props.type)
-    .then((res) => {
-      // getCommentTotal 已返回后端 data 中的评论数，不能再取 res.data
-      total.value = typeof res === 'number' ? res : 0
-    })
-    .catch((error: any) => {
-      ElMessage.error(error.message || '获取评论数量失败')
-    })
+function openReply(parent: Comment, root: Comment) {
+  if (!user.currentUser?.id) return ui.openAuthModal()
+  target.value = { parent, root }
+  dialog.value = true
 }
 
-function toChildPage(comment: Comment): void {
-  if (!comment.childComments) comment.childComments = { current: 0 }
-  comment.childComments.current += 1
-  const pageData: Pagination = {
-    current: comment.childComments.current,
-    size: 5,
-    total: 0,
-    source: props.source,
-    commentType: props.type,
-    floorCommentId: comment.id
-  }
-  getComments(pageData, comment, true)
+async function sendReply(text: string, notify: boolean) {
+  if (!target.value) return false
+  const saved = await publish(text, notify, target.value)
+  if (saved) dialog.value = false
+  return saved
 }
 
-function emoji(commentsList: Comment[], flag: boolean): void {
-  commentsList.forEach(c => {
-    c.commentContent = c.commentContent.replace(/\n/g, '<br/>')
-    c.commentContent = $common.faceReg(c.commentContent)
-    c.commentContent = $common.pictureReg(c.commentContent)
-    if (flag) {
-      if (!c.childComments || !c.childComments.list) return
-      if ($common.isEmpty(c.childComments) || $common.isEmpty(c.childComments.list)) return
-      c.childComments.list.forEach(cc => {
-        // 修复这里的错误，应该是cc.commentContent而不是c.commentContent
-        cc.commentContent = cc.commentContent.replace(/\n/g, '<br/>')
-        cc.commentContent = $common.faceReg(cc.commentContent)
-        cc.commentContent = $common.pictureReg(cc.commentContent)
-      })
-    }
-  })
-}
-
-function getComments(pageData: Pagination, comment: Comment = {id: '', source: '', type: '', userId: '', likeCount: 0, commentContent: '', commentInfo: '', createTime: ''}, isToPage: boolean = false): void {
-  commentApi.listComment(pageData)
-    .then((res) => {
-      if (!res || !res.list) return
-      if ($common.isEmpty(res) || $common.isEmpty(res.list)) return
-
-      if (!comment || !comment.id) {
-        comments.value = res.list
-        pageData.total = res.total
-        emoji(comments.value, true)
-      } else {
-        if (isToPage === false) {
-          comment.childComments = res
-        } else {
-          comment.childComments.total = res.total
-          if (!comment.childComments.list) comment.childComments.list = []
-          comment.childComments.list = comment.childComments.list.concat(res.list)
-        }
-        emoji(comment.childComments.list, false)
-      }
-
-      nextTick(() => {
-        $common.imgShow(".comment-section .pictureReg")
-      })
-    })
-    .catch((error: any) => {
-      ElMessage.error(error.message || '获取评论失败')
-    })
-}
-
-function addGraffitiComment(graffitiComment: string): void {
-  submitComment(graffitiComment)
-}
-
-function submitComment(commentContent: string): void {
-  const comment = {
-    source: props.source,
-    type: props.type,
-    commentContent: commentContent
-  }
-
-  commentApi.saveComment(comment)
-    .then((res) => {
-      ElMessage.success('保存成功！')
-      Object.assign(pagination, {
-        current: 1,
-        size: 10,
-        total: 0,
-        source: props.source,
-        commentType: props.type,
-        floorCommentId: null
-      })
-      getComments(pagination)
-      getTotal()
-    })
-    .catch((error: any) => {
-      ElMessage.error(error.message || '保存评论失败')
-    })
-}
-
-function submitReply(commentContent: string): void {
-  const comment = {
-    source: props.source,
-    type: props.type,
-    floorCommentId: floorComment.id,
-    commentContent: commentContent,
-    parentCommentId: replyComment.id,
-    parentUserId: replyComment.userId
-  }
-
-  const currentFloorComment = { ...floorComment }
-
-  commentApi.saveComment(comment)
-    .then((res) => {
-      const pageData: Pagination = {
-        current: 1,
-        size: 5,
-        total: 0,
-        source: props.source,
-        commentType: props.type,
-        floorCommentId: currentFloorComment.id
-      }
-      getComments(pageData, currentFloorComment)
-      getTotal()
-    })
-    .catch((error: any) => {
-      ElMessage.error(error.message || '保存回复失败')
-    })
-  handleClose()
-}
-
-function replyDialog(comment: Comment, floorCommentData: Comment): void {
-  Object.assign(replyComment, comment)
-  Object.assign(floorComment, floorCommentData)
-  replyDialogVisible.value = true
-}
-
-function handleClose(): void {
-  replyDialogVisible.value = false
-  Object.keys(floorComment).forEach(key => delete floorComment[key])
-  Object.keys(replyComment).forEach(key => delete replyComment[key])
-}
-
-// 生命周期钩子
-onMounted(() => {
-  getComments(pagination)
-  getTotal()
+watch(sourceKey, () => {
+  dialog.value = false
+  target.value = undefined
 })
 </script>
 
 <style scoped>
-.article-comments {
-  margin-top: 15px;
-  padding-top: 20px;
-  border-top: 1px solid var(--borderColor);
-}
-
-/* 工具栏 */
+.article-comments { margin-top: 15px; padding-top: 20px; border-top: 1px solid var(--borderColor); min-width: 0; }
 .comment-list-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 20px;
-  margin: 28px 0 18px;
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+  margin: 26px 0 8px; scroll-margin-top: 85px; color: var(--articleFontColor);
 }
-
-.comment-count {
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--articleFontColor);
+.comment-count { font-size: 20px; font-weight: 700; }
+.comment-sort-switch { display: inline-flex; background: var(--favoriteBg); border-radius: 9px; padding: 3px; }
+.comment-sort-btn, .comment-reply-toggle, .retry {
+  border: none; border-radius: 7px; background: transparent; font-size: 13px; cursor: pointer;
+  min-height: 32px; padding: 4px 12px; color: var(--greyFont);
 }
-
-.comment-sort-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 18px;
-  margin-left: auto;
+.comment-sort-btn[aria-pressed="true"] { background: var(--card-bg); color: var(--primary-blue); font-weight: 600; }
+.comment-replies { margin: 8px 0 0 2px; padding-left: 13px; border-left: 1px solid var(--borderColor); }
+.comment-reply-toggle, .retry { margin-top: 8px; color: var(--primary-blue); background: var(--favoriteBg); }
+.comment-pagination { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; align-items: center; font-size: 14px; }
+.comment-pagination button { color: var(--primary-blue); padding: 10px; background: var(--favoriteBg); border-radius: 6px; border: 0; cursor: pointer; }
+.comment-pagination button:disabled { color: var(--greyFont); opacity: .65; cursor: default; }
+.comment-empty { padding: 28px 0; text-align: center; color: var(--greyFont); }
+.reply-quote {
+  margin-bottom: 14px; padding: 8px 12px; border-left: 3px solid var(--primary-blue);
+  background: var(--favoriteBg); color: var(--greyFont); font-size: 13px; line-height: 1.6;
+  max-height: 5em; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap;
 }
-
-.comment-sort-btn {
-  border: 0;
-  background: transparent;
-  color: var(--greyFont);
-  font-size: 15px;
-  font-weight: 400;
-  padding: 0;
-  cursor: pointer;
-  transition: color 0.2s, opacity 0.2s;
-}
-
-.comment-sort-btn:hover {
-  color: var(--articleFontColor);
-}
-
-.comment-sort-btn.active {
-  color: var(--articleFontColor);
-  font-weight: 500;
-}
-
-/* 线程卡片 */
-.comment-thread {
-  --thread-root-size: 48px;
-  --thread-reply-size: 30px;
-  --thread-branch-width: 14px;
-  --thread-replies-gap: 14px;
-  --thread-line-color: color-mix(in srgb, var(--greyFont) 38%, var(--borderColor));
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  padding: 18px 0;
-}
-
-.comment-thread + .comment-thread {
-  margin-top: 6px;
-  padding-top: 22px;
-  border-top: 1px solid var(--borderColor);
-}
-
-.comment-card {
-  display: flex;
-  gap: 16px;
-  position: relative;
-}
-
-.comment-thread.has-replies .comment-card::before {
-  content: '';
-  position: absolute;
-  left: calc(var(--thread-root-size) / 2 - 1px);
-  top: calc(var(--thread-root-size) + 4px);
-  bottom: calc(-1 * var(--thread-replies-gap));
-  width: 2px;
-  background: var(--thread-line-color);
-  pointer-events: none;
-}
-
-/* 头像 */
-.comment-avatar {
-  width: var(--thread-root-size);
-  height: var(--thread-root-size);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 14px;
-  font-weight: 800;
-  flex-shrink: 0;
-  overflow: hidden;
-}
-
-.comment-avatar-image img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-/* 游客头像：蓝色渐变 + 装饰眼睛（复刻 ragnote guest-avatar） */
-.guest-avatar {
-  position: relative;
-  overflow: hidden;
-  background: radial-gradient(circle at 68% 30%, rgba(255, 255, 255, 0.28) 0, rgba(255, 255, 255, 0.28) 19%, transparent 20%),
-    linear-gradient(145deg, #4f6fe5 0%, #4265d1 58%, #3657bd 100%);
-  color: #fff;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18) inset;
-}
-
-.guest-avatar::before,
-.guest-avatar::after {
-  content: '';
-  position: absolute;
-  inset: 25% 33.33%;
-  border: 2px solid rgba(255, 255, 255, 0.88);
-  border-radius: 999px;
-}
-
-.guest-avatar::after {
-  inset: 25% 45.83%;
-  border-left: 0;
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
-}
-
-.guest-avatar-mark {
-  position: relative;
-  z-index: 1;
-  font-size: 0;
-}
-
-.comment-content-area {
-  flex: 1 1 0;
-  min-width: 0;
-  width: 100%;
-}
-
-.comment-topline {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 4px;
-}
-
-.comment-head-content {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.comment-author-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.comment-author {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--articleFontColor);
-}
-
-.comment-master {
-  color: #16a34a;
-  border: 1px solid #16a34a;
-  border-radius: 0.2rem;
-  font-size: 12px;
-  padding: 1px 5px;
-}
-
-.comment-time {
-  font-size: 13px;
-  color: var(--greyFont);
-  flex-shrink: 0;
-}
-
-/* 操作按钮 */
-.comment-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-  margin-top: 10px;
-}
-
-.comment-actions-inline {
-  flex: 0 0 auto;
-  width: auto;
-  margin: 0 0 0 auto;
-  justify-content: flex-end;
-  flex-wrap: nowrap;
-  gap: 10px;
-}
-
-.comment-action-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  min-width: 18px;
-  min-height: 22px;
-  border: 0;
-  background: transparent;
-  color: color-mix(in srgb, var(--greyFont) 82%, var(--articleFontColor));
-  padding: 0;
-  font-size: 14px;
-  cursor: pointer;
-  transition: color 0.2s, opacity 0.2s, transform 0.2s;
-}
-
-.comment-action-btn.like[aria-pressed="true"] { color: var(--el-color-primary); }
-.comment-action-btn:disabled { cursor: wait; opacity: 0.6; }
-.comment-action-btn:hover {
-  color: var(--articleFontColor);
-}
-
-.comment-action-count {
-  line-height: 1;
-}
-
-/* 正文 */
-.comment-text-wrap {
-  position: relative;
-}
-
-.comment-text-wrap.is-collapsed {
-  line-height: 1.68;
-  max-height: 141.12px;
-  overflow: hidden;
-}
-
-.comment-text {
-  font-size: 14px;
-  line-height: 1.68;
-  color: var(--articleFontColor);
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.comment-markdown {
-  white-space: normal;
-}
-
-.comment-markdown p {
-  margin: 0 0 8px;
-}
-
-.comment-markdown p:last-child {
-  margin-bottom: 0;
-}
-
-.comment-fold-btn {
-  display: block;
-  margin: 2px 0 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--themeBackground);
-  font-size: 14px;
-  line-height: 1.68;
-  text-align: left;
-  cursor: pointer;
-}
-
-/* 来源信息 */
-.comment-meta-line {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  min-width: 0;
-  margin-top: 4px;
-}
-
-.comment-source-line {
-  display: flex;
-  align-items: center;
-  gap: 4px 14px;
-  flex-wrap: wrap;
-  margin: 8px 0 0;
-}
-
-.comment-source-badge {
-  display: inline-flex;
-  align-items: center;
-  max-width: 220px;
-  color: var(--greyFont);
-  font-size: 12px;
-  line-height: 1.4;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.comment-source-badge .badge-icon {
-  flex-shrink: 0;
-  margin-right: 4px;
-  vertical-align: -0.15em;
-}
-
-/* 回复 */
-.comment-replies {
-  margin-left: calc(var(--thread-root-size) / 2 - 1px);
-  margin-top: var(--thread-replies-gap);
-  padding-left: var(--thread-branch-width);
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-
-.comment-reply {
-  --thread-node-top-inset: 0px;
-  position: relative;
-  display: flex;
-  gap: 10px;
-  padding: 0 0 10px;
-}
-
-.comment-reply + .comment-reply {
-  --thread-node-top-inset: 10px;
-  padding-top: 10px;
-}
-
-.comment-reply::before,
-.comment-reply::after {
-  content: '';
-  position: absolute;
-  left: calc(-1 * var(--thread-branch-width));
-  top: 0;
-  pointer-events: none;
-}
-
-.comment-reply::before {
-  bottom: 0;
-  width: 2px;
-  background: var(--thread-line-color);
-}
-
-.comment-reply::after {
-  box-sizing: border-box;
-  width: calc(var(--thread-branch-width) - 4px);
-  height: calc(var(--thread-reply-size) / 2 + var(--thread-node-top-inset));
-  border-left: 2px solid var(--thread-line-color);
-  border-bottom: 2px solid var(--thread-line-color);
-  border-bottom-left-radius: 10px;
-}
-
-.comment-reply:last-of-type::before {
-  display: none;
-}
-
-.reply-avatar {
-  width: var(--thread-reply-size);
-  height: var(--thread-reply-size);
-  font-size: 12px;
-}
-
-.reply-avatar.guest-avatar::before {
-  inset: 8px 11px;
-  border-width: 2px;
-}
-
-.reply-avatar.guest-avatar::after {
-  inset: 8px 15px;
-  border-width: 2px;
-}
-
-.reply-content-area {
-  flex: 1 1 0;
-  min-width: 0;
-}
-
-.comment-reply-label {
-  margin: 0;
-  font-size: 12px;
-  color: var(--greyFont);
-  opacity: 0.82;
-}
-
-.comment-reply-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  align-self: flex-start;
-  width: fit-content;
-  max-width: 100%;
-  margin: 12px 0 4px;
-  min-height: 36px;
-  padding: 8px 20px;
-  border: 1px solid var(--borderColor);
-  background: transparent;
-  color: var(--greyFont);
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  opacity: 0.92;
-  transition: color 0.2s, opacity 0.2s, background 0.2s, border-color 0.2s, transform 0.12s;
-}
-
-.comment-reply-toggle:hover {
-  color: var(--articleFontColor);
-  opacity: 1;
-}
-
-.comment-reply-toggle:active {
-  transform: scale(0.97);
-}
-
-.comment-empty {
-  text-align: center;
-  color: var(--greyFont);
-  padding: 24px 0;
-}
-
-/* 评论正文里的表情/图片尺寸约束 */
-.comment-text :deep(img.faceReg),
-.comment-text :deep(img.comment-emoji-img) {
-  width: 24px;
-  height: 24px;
-  vertical-align: -0.35em;
-  margin: 0 2px;
-  object-fit: contain;
-  display: inline-block;
-}
-
-.comment-text :deep(img.pictureReg) {
-  border-radius: 8px;
-  max-width: 250px;
-  cursor: pointer;
-}
-
 @media (max-width: 640px) {
-  .comment-thread {
-    --thread-root-size: 40px;
-  }
+  .comment-sort-btn, .comment-reply-toggle, .retry { min-height: 40px; }
+  .comment-count { font-size: 18px; }
+  .comment-sort-btn { padding: 4px 10px; }
+  .comment-replies { margin-left: -20px; }
+}
+</style>
+
+<style>
+.comment-reply-dialog .el-dialog__title { overflow-wrap: anywhere; }
+.comment-reply-dialog .el-dialog__header { padding-right: 32px; }
+@media (max-width: 640px) {
+  .comment-reply-dialog { margin-top: 6vh; margin-bottom: 6vh; }
 }
 </style>

@@ -145,6 +145,7 @@ export interface MomentComment {
   username: string;
   parentId: string;
   parentUsername?: string;
+  likeCnt?: number;
   content: string;
   createTime: string;
 }
@@ -168,8 +169,8 @@ export const getLikeUsers = async (id: string): Promise<MomentLikeUser[]> => {
 };
 
 // 发表评论
-export const postComment = async (id: string, content: string, parentId = '0'): Promise<void> => {
-  await request.post<void>(`/moment/${id}/comment`, { content, parentId }, { authScope: 'web' });
+export const postComment = async (id: string, content: string, parentId = '0', notifyReply = false): Promise<void> => {
+  await request.post<void>(`/moment/${id}/comment`, { content, parentId, notifyReply }, { authScope: 'web' });
 };
 
 

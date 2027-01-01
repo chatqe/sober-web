@@ -8,6 +8,7 @@
  * @since 2025-10-29 19:30
  */
 import request from '@/utils/request';
+import type { Comment } from '@/types';
 import { getComment } from '../generated/comment';
 import type {
   CommentListParams,
@@ -90,30 +91,35 @@ function normalizeComment(item: any): any {
   return normalized;
 }
 
-// 保存评论
-export const saveComment = async (comment: any): Promise<any> => {
-  const replyToUserId = comment.replyToUserId ?? comment.parentUserId;
-  const payload: {
-    bizId: string;
-    bizType: number;
-    content: string;
-    parentId: string;
-    rootId: string;
-    replyToUserId?: string;
-  } = {
-    bizId: comment.bizId ?? comment.source,
-    bizType: toCommentType(comment.bizType ?? comment.type),
-    content: comment.content ?? comment.commentContent ?? '',
-    // 后端以 parentId="0" 标识根评论（Long 0 经全局序列化为字符串 "0"），传 null 会导致根评论列表查不到
-    parentId: comment.parentId ?? comment.parentCommentId ?? '0',
-    rootId: comment.rootId ?? comment.floorCommentId ?? '0'
+// 只传入实际父评论 ID，楼层和收件人由服务端查得。
+export const saveComment = async (comment: {
+  source: string;
+  type: string;
+  content: string;
+  parentId?: string;
+  notifyReply?: boolean;
+}): Promise<void> => {
+  const payload = {
+    bizId: comment.source,
+    bizType: toCommentType(comment.type),
+    content: comment.content,
+    parentId: comment.parentId ?? '0',
+    notifyReply: comment.notifyReply === true
   };
-  if (replyToUserId !== null && replyToUserId !== undefined) {
-    payload.replyToUserId = replyToUserId;
-  }
-  return commentGenerated.saveComment(payload, { authScope: 'web' });
+  await commentGenerated.saveComment(payload, { authScope: 'web' });
 };
 
+export const reportComment = async (id: string): Promise<void> => {
+  await request.post<void>(`/comment/${id}/report`, {}, { authScope: 'web' });
+};
+
+export const dismissCommentReports = async (id: string): Promise<void> => {
+  await request.post<void>(`/admin/comment/${id}/dismiss-reports`, {}, { authScope: 'admin' });
+};
+
+export const deleteOwnComment = async (id: string): Promise<void> => {
+  await commentGenerated.delComment({ id }, { authScope: 'web' });
+};
 
 // 获取评论列表（管理员）
 export const bossCommentList = async (params: CommentListParams): Promise<CommentListResponse> => {
@@ -141,22 +147,30 @@ export const delAdminComment = async (params: CommentDeleteParams): Promise<bool
 };
 
 // 获取评论列表（公共），返回已归一化的分页对象
-// 返回类型为 any：后端 CommentVO 与本组件使用的 Comment 字段名不同，已在 normalizeComment 中统一
-export const listComment = async (params: any): Promise<any> => {
+export type CommentOrder = 'newest' | 'oldest' | 'hot';
+export interface CommentPage {
+  list: Comment[];
+  total: number;
+  pageNum: number;
+  pageSize: number;
+  pages: number;
+}
+
+export const listComment = async (params: CommentListParams): Promise<CommentPage> => {
   const payload: Record<string, any> = {
     bizId: params.bizId ?? params.source,
-    // 后端按 current/size 分页；commentType 传数字字符串，与保存后清理计数缓存的 key 保持一致
+    // 后端按 current/size 分页，排序作用于所有楼层。
     commentType: String(toCommentType(params.commentType ?? params.type)),
     current: params.current ?? params.pageNum ?? 1,
-    size: params.size ?? params.pageSize ?? 10
+    size: params.size ?? params.pageSize ?? 10,
+    order: params.order ?? 'newest'
   };
   const rootId = params.rootId ?? params.floorCommentId;
   if (rootId !== null && rootId !== undefined) {
     payload.rootId = rootId;
   }
-  const res = await request.post<any>('/comment/list', payload, { authScope: 'anonymous' });
-  const data = res.data || {};
-  return { ...data, list: (data.list || []).map(normalizeComment) };
+  const { data } = await request.post<CommentPage>('/comment/list', payload, { authScope: 'anonymous' });
+  return { ...data, list: data.list.map(normalizeComment) };
 };
 
 // 获取评论总数（后端返回 Integer，request.get 已剥掉 R 信封）

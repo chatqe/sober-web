@@ -107,7 +107,7 @@ import { useAuthStore, useUserStore } from '@/stores'
 import type { MomentItem } from '@/api/modules/moment'
 import * as momentApi from '@/api/modules/moment'
 import MomentThread from './MomentThread.vue'
-import MomentText from './MomentText.vue'
+import MomentText from '@/components/business/comment/CommentText.vue'
 import MomentGallery from './MomentGallery.vue'
 
 const props = defineProps<{

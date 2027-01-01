@@ -15,6 +15,7 @@
           <el-option label="动态评论" value="4" />
         </el-select>
         <el-input v-model="pagination.bizId" placeholder="来源ID(bizId)" class="filter-input" clearable />
+        <el-checkbox v-if="isAdmin" v-model="pagination.reportedOnly" @change="searchComments">只看待处理举报</el-checkbox>
         <el-button type="primary" @click="searchComments()">搜索</el-button>
         <el-button @click="clearSearch()">清除</el-button>
       </template>
@@ -31,16 +32,22 @@
         <el-table-column label="点赞" align="center" width="80">
           <template #default="{ row }">{{ row.likeCnt ?? row.likeCount ?? 0 }}</template>
         </el-table-column>
+        <el-table-column v-if="isAdmin" label="待处理举报" align="center" width="108">
+          <template #default="{ row }">
+            <el-tag v-if="row.reportCount" type="warning">{{ row.reportCount }} 人</el-tag>
+            <span v-else>—</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="content" label="评论内容" min-width="220" align="left" show-overflow-tooltip />
         <el-table-column prop="ipLocation" label="来源地" width="110" align="center" show-overflow-tooltip />
         <el-table-column label="创建时间" align="center" width="170">
           <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="80" align="center" fixed="right">
+        <el-table-column label="操作" :width="isAdmin ? 142 : 80" align="center" fixed="right">
           <template #default="scope">
-            <TableActions :items="[
-              { action: 'delete', onClick: () => handleDelete(scope.row) },
-            ]" />
+            <el-button v-if="isAdmin && scope.row.reportCount" link type="primary"
+                       :disabled="pending.has(scope.row.id)" @click="moderate(scope.row, 'dismiss')">忽略举报</el-button>
+            <el-button link type="danger" :disabled="pending.has(scope.row.id)" @click="moderate(scope.row, 'delete')">删除</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -49,7 +56,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, inject, computed } from 'vue'
+import { ref, onMounted, reactive, computed } from 'vue'
 import type { Ref } from 'vue'
 import { useAuthStore } from '@/stores'
 import ContentState from '@/components/base/ContentState.vue'
@@ -69,6 +76,7 @@ interface Comment {
   username?: string;
   likeCnt?: number;
   likeCount?: number;
+  reportCount?: number;
   content: string;
   ipLocation?: string;
   createTime: string;
@@ -81,18 +89,10 @@ interface Pagination {
   total: number;
   bizId: string;
   commentType: string;
+  reportedOnly: boolean;
 }
 
-interface CommentDeleteRequest {
-  id: string;
-}
-
-// 从全局注入获取公共工具函数
-interface CommonUtils {
-  isEmpty: (obj: any) => boolean;
-}
-
-const $common = inject<CommonUtils>('$common')!
+const pending = reactive(new Set<string>())
 const authStore = useAuthStore();
 
 // 站长与管理员都走后台全量评论接口
@@ -105,7 +105,8 @@ const pagination: Ref<Pagination> = ref({
   size: 10,
   total: 0,
   bizId: '',
-  commentType: ""
+  commentType: "",
+  reportedOnly: false
 });
 const comments: Ref<Comment[]> = ref([]);
 const loading = ref(false);
@@ -132,7 +133,8 @@ const clearSearch = (): void => {
     size: 10,
     total: 0,
     bizId: '',
-    commentType: ""
+    commentType: "",
+    reportedOnly: false
   };
   getComments();
 };
@@ -151,7 +153,8 @@ const getComments = async (): Promise<void> => {
       current: pagination.value.current,
       size: pagination.value.size,
       bizId: pagination.value.bizId || undefined,
-      commentType: pagination.value.commentType || undefined
+      commentType: pagination.value.commentType || undefined,
+      reportedOnly: isAdmin.value && pagination.value.reportedOnly
     }
     let res: any = {};
     if (isAdmin.value) {
@@ -160,9 +163,10 @@ const getComments = async (): Promise<void> => {
       res = await commentApi.userCommentList(params);
     }
 
-    if (version === requestId && !$common.isEmpty(res)) {
+    if (version === requestId) {
       comments.value = res.list ?? [];
       pagination.value.total = res.total ?? 0;
+      pagination.value.current = res.pageNum || 1;
     }
   } catch {
     if (version === requestId) failed.value = true;
@@ -182,41 +186,32 @@ const searchComments = (): void => {
   getComments();
 };
 
-const handleDelete = async (item: Comment): Promise<void> => {
+async function moderate(item: Comment, action: 'dismiss' | 'delete') {
+  const dismiss = action === 'dismiss'
+  if (pending.has(item.id) || (dismiss && !isAdmin.value)) return
+  const version = requestId
+  pending.add(item.id)
   try {
     await ElMessageBox.confirm(
-      '删除评论后，所有该评论的回复均不可见。确认删除？',
-      '提示',
-      {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: 'success',
-        center: true
-      }
-    );
-    // 发送请求
-    const deleteRequest: CommentDeleteRequest = { id: item.id };
-    if (isAdmin.value) {
-      await commentApi.delAdminComment(deleteRequest);
-    } else {
-      await commentApi.delUserComment(deleteRequest);
+      dismiss ? '保留这条评论并忽略当前举报。其他用户的新举报仍会显示。' : '删除后这条评论及其所有回复将从前台隐藏。',
+      dismiss ? '忽略举报' : '删除评论',
+      { confirmButtonText: dismiss ? '忽略举报' : '删除', cancelButtonText: '取消', type: 'warning' },
+    )
+    if (version !== requestId) return
+    if (dismiss) await commentApi.dismissCommentReports(item.id)
+    else if (isAdmin.value) await commentApi.delAdminComment({ id: item.id })
+    else await commentApi.delUserComment({ id: item.id })
+    ElMessage.success(dismiss ? '已忽略举报' : '评论已删除')
+    if (requestId === version && comments.value.length === 1 && (!dismiss || pagination.value.reportedOnly)) {
+      pagination.value.current = Math.max(1, pagination.value.current - 1)
     }
-    ElMessage({
-      message: "删除成功！",
-      type: "success"
-    });
-    // 重新获取评论列表
-    getComments();
-  } catch (error: any) {
-    if (error === 'cancel') {
-      ElMessage({
-        type: 'warning',
-        message: '已取消删除!'
-      });
-    }
-    // API 删除失败提示由请求拦截器统一发出
+    await getComments()
+  } catch {
+    // 取消时不改变列表，请求错误由拦截器提示。
+  } finally {
+    pending.delete(item.id)
   }
-};
+}
 </script>
 
 <style scoped>

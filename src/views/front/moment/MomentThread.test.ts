@@ -4,10 +4,12 @@ import MomentThread from './MomentThread.vue'
 import type { MomentComment, MomentItem } from '@/api/modules/moment'
 
 const api = vi.hoisted(() => ({
-  get: vi.fn(), post: vi.fn(), success: vi.fn(), confirm: vi.fn(), login: vi.fn(), count: vi.fn(),
+  likes: vi.fn(), like: vi.fn(), report: vi.fn(), get: vi.fn(), post: vi.fn(), success: vi.fn(), confirm: vi.fn(), login: vi.fn(), count: vi.fn(),
 }))
 const user = reactive({ currentUser: { id: '9007199254740999' } })
 vi.mock('@/stores', () => ({ useUserStore: () => user }))
+vi.mock('@/api/modules/behavior', () => ({ getLikedComments: api.likes, likeBehavior: api.like, unlikeBehavior: vi.fn() }))
+vi.mock('@/api/modules/comment', () => ({ reportComment: api.report, deleteOwnComment: vi.fn() }))
 vi.mock('@/api/modules/moment', () => ({ getComments: api.get, postComment: api.post }))
 vi.mock('element-plus', () => ({ ElMessage: { success: api.success, warning: vi.fn() }, ElMessageBox: { confirm: api.confirm } }))
 vi.mock('@/components/business/comment/EmojiPicker.vue', () => ({
@@ -47,7 +49,7 @@ function mount(total = 1) {
   thread = app.mount(host) as unknown as typeof thread
 }
 
-beforeEach(() => { vi.resetAllMocks(); user.currentUser.id = '9007199254740999' })
+beforeEach(() => { vi.resetAllMocks(); api.likes.mockResolvedValue([]); user.currentUser.id = '9007199254740999' })
 afterEach(() => { app.unmount() })
 
 it('游客可读预览与回复，点击回复要求登录，不重复获取预览', async () => {
@@ -77,7 +79,7 @@ it('Ctrl+Enter 与点击同时触发只发一次，失败保留草稿，重试�
   editor().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true }))
   button('.ct-send').click()
   expect(api.post).toHaveBeenCalledOnce()
-  expect(api.post).toHaveBeenCalledWith('9007199254741023', '我也这么想', comment.id)
+  expect(api.post).toHaveBeenCalledWith('9007199254741023', '我也这么想', comment.id, false)
   await nextTick()
   expect(button('.ct-send').disabled).toBe(true)
   reject()
@@ -150,4 +152,39 @@ it('用户变化时清理上一会话评论草稿', async () => {
   thread.open()
   await nextTick()
   expect(editor().value).toBe('')
+})
+
+it('可以直接回复子评论，订阅的选择只用于本次提交', async () => {
+  const child = { ...comment, id: '9007199254741113', parentId: comment.id, username: '读者B' }
+  api.get.mockResolvedValue([child, comment])
+  mount(2)
+  button('.more-comments').click()
+  await vi.waitFor(() => expect(host.textContent).toContain('读者B'))
+  button('[aria-label="回复 读者B"]').click()
+  await nextTick()
+  const checkbox = host.querySelector<HTMLInputElement>('.notify input')!
+  checkbox.checked = true
+  checkbox.dispatchEvent(new Event('change'))
+  setDraft('收到')
+  await nextTick()
+  button('.ct-send').click()
+  await vi.waitFor(() => expect(api.post).toHaveBeenCalledWith('9007199254741023', '收到', child.id, true))
+  thread.open()
+  await nextTick()
+  expect(host.querySelector<HTMLInputElement>('.notify input')!.checked).toBe(false)
+})
+
+it('动态评论可以点赞和确认举报，同一条不会重复提交', async () => {
+  api.confirm.mockResolvedValue('confirm')
+  mount()
+  await vi.waitFor(() => expect(api.likes).toHaveBeenCalledWith([comment.id]))
+  await vi.waitFor(() => expect(button('.like').disabled).toBe(false))
+  button('.like').click()
+  await vi.waitFor(() => expect(button('.like').getAttribute('aria-pressed')).toBe('true'))
+  expect(api.like).toHaveBeenCalledWith({ bizType: 3, bizId: comment.id })
+  expect(button('.like').textContent).toContain('1')
+  button('.moderate').click()
+  button('.moderate').click()
+  await vi.waitFor(() => expect(button('.moderate').textContent).toContain('已举报'))
+  expect(api.report).toHaveBeenCalledExactlyOnceWith(comment.id)
 })

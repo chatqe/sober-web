@@ -114,7 +114,7 @@
 
         <!-- 评论 -->
         <div class="ad-comment" v-if="article.commentStatus === true">
-          <comment :type="'article'" :source="article.id" :userId="article.userId"></comment>
+          <comment :type="'article'" :source="article.id" :userId="article.userId" @count="article.commentCount = $event"></comment>
         </div>
       </main>
 

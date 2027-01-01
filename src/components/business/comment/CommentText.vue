@@ -3,6 +3,7 @@
     <img v-if="part.emoji" :src="part.emoji" :alt="part.text" class="inline-emoji" loading="lazy" />
     <el-image v-else-if="part.image" lazy :src="part.image" :alt="part.text" class="inline-image"
               :preview-src-list="[part.image]" preview-teleported />
+    <strong v-else-if="part.bold">{{ part.text }}</strong>
     <template v-else>{{ part.text }}</template>
   </template></span>
 </template>
@@ -12,8 +13,8 @@ import { computed } from 'vue'
 import { APP_CONSTANTS } from '@/utils/constant'
 import { resolveEmojiImageUrl } from '@/utils/emojiRegistry'
 
-const props = defineProps<{ content: string }>()
-type Part = { text: string; emoji?: string; image?: string }
+const props = defineProps<{ content: string; formatting?: boolean }>()
+type Part = { text: string; emoji?: string; image?: string; bold?: boolean }
 
 // 以文本和组件渲染已有 [表情] / [名称,图片地址] 格式，保留换行。
 const parts = computed<Part[]>(() => (props.content || '').split(/(\[[^\[\]\r\n]+\])/g).map(text => {
@@ -28,6 +29,10 @@ const parts = computed<Part[]>(() => (props.content || '').split(/(\[[^\[\]\r\n]
   if (typeof url === 'string' && url) return { text, emoji: url }
   const idx = (APP_CONSTANTS.emojiList as readonly string[]).indexOf(token)
   return idx < 0 ? { text } : { text, emoji: `${APP_CONSTANTS.fileEmojiUrl}emoji/q${idx + 1}.gif` }
+}).flatMap((part: Part) => {
+  if (!props.formatting || part.emoji || part.image) return [part]
+  return part.text.split(/(\*\*[^*\r\n]+\*\*)/g).map((text, index) =>
+    index % 2 ? { text: text.slice(2, -2), bold: true } : { text })
 }))
 </script>
 
