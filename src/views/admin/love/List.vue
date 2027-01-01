@@ -2,7 +2,9 @@
   <div class="page-container">
     <ProTable
       v-model:page="pagination.current"
-      :page-size="pagination.size"
+      v-model:page-size="pagination.size"
+      :loading="loading"
+      @size-change="search"
       :total="pagination.total"
       @page-change="handlePageChange"
     >
@@ -19,9 +21,10 @@
         </el-select>
         <el-button type="primary" @click="search()">搜索</el-button>
       </template>
-      <el-table :data="loves" border class="table" stripe header-cell-class-name="table-header">
-        <el-table-column prop="id" label="ID" width="80" align="center" />
-        <el-table-column prop="userId" label="用户ID" align="center" width="90" />
+      <ContentState v-if="failed" retry text="表白墙加载失败" @retry="getLoves" />
+      <el-table v-else :data="loves" border class="table" stripe header-cell-class-name="table-header">
+        <el-table-column prop="id" label="ID" width="108" align="center" show-overflow-tooltip />
+        <el-table-column prop="userId" label="用户ID" align="center" width="108" show-overflow-tooltip />
         <el-table-column prop="manName" label="男生昵称" align="left" width="110" show-overflow-tooltip />
         <el-table-column prop="womanName" label="女生昵称" align="left" width="110" show-overflow-tooltip />
         <el-table-column label="背景" align="center" width="70">
@@ -44,7 +47,7 @@
             <el-tag :type="scope.row.status === false ? 'danger' : 'success'" disable-transitions size="small">
               {{ scope.row.status === false ? '禁用' : '启用' }}
             </el-tag>
-            <el-switch @change="() => changeStatus(scope.row)" v-model="scope.row.status" size="small" />
+            <el-switch :disabled="changing.has(scope.row.id)" @change="() => changeStatus(scope.row)" v-model="scope.row.status" size="small" />
           </template>
         </el-table-column>
         <el-table-column prop="timing" label="计时" align="center" width="110" />
@@ -72,7 +75,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import ContentState from '@/components/base/ContentState.vue'
+import { ref, onMounted, onBeforeUnmount } from 'vue'
 import type { Ref } from 'vue'
 import {ElMessage, ElMessageBox} from 'element-plus'
 import { Sugar } from '@element-plus/icons-vue'
@@ -107,13 +111,17 @@ const pagination: Ref<Pagination> = ref({
 })
 
 const loves: Ref<Love[]> = ref([])
-const loading: Ref<boolean> = ref(false)
+const loading = ref(false)
+const failed = ref(false)
+const changing = ref(new Set<string>())
+let version = 0
+onBeforeUnmount(() => { version++ })
 
 // 方法
 const handleDelete = async (item: Love): Promise<void> => {
   if (!item.id) return
   try {
-    await ElMessageBox.confirm('确认删除资源？', '提示', {
+    await ElMessageBox.confirm('确认删除这张表白墙卡片？', '提示', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
       type: 'warning',
@@ -121,8 +129,9 @@ const handleDelete = async (item: Love): Promise<void> => {
     })
 
     const deleteRequest: DeleteLoveRequest = {id: item.id};
+    const request = version
     await familyApi.deleteFamily(deleteRequest, 'admin')
-    pagination.value.current = 1
+    if (request === version && loves.value.length === 1 && pagination.value.current > 1) pagination.value.current--
     await getLoves()
     ElMessage.success('删除成功！')
   } catch {
@@ -136,6 +145,8 @@ const search = (): void => {
 }
 
 const getLoves = async (): Promise<void> => {
+  const request = ++version
+  failed.value = false
   try {
     loading.value = true
     const res = await familyApi.listFamily({
@@ -145,18 +156,21 @@ const getLoves = async (): Promise<void> => {
       status: pagination.value.status === null ? null : (pagination.value.status ? 1 : 0)
     }, 'admin')
 
+    if (request !== version) return
     const records: Love[] = res?.list || []
     pagination.value.total = res?.total || 0
     loves.value = records
   } catch {
-    // 错误提示由请求拦截器统一发出
+    if (request === version) failed.value = true
   } finally {
-    loading.value = false
+    if (request === version) loading.value = false
   }
 }
 
 const changeStatus = async (item: Love): Promise<void> => {
-  if (!item.id || item.status == null) return
+  if (!item.id || item.status == null || changing.value.has(item.id)) return
+  const request = version
+  changing.value.add(item.id)
   try {
     const statusRequest: ChangeStatusRequest = {
       id: item.id,
@@ -164,12 +178,14 @@ const changeStatus = async (item: Love): Promise<void> => {
     };
     await familyApi.changeLoveStatus(statusRequest, 'admin')
     ElMessage.success('修改成功！')
-    if (pagination.value.status !== null) {
+    if (request === version && pagination.value.status !== null) {
       if (loves.value.length === 1 && pagination.value.current > 1) pagination.value.current--
       await getLoves()
     }
   } catch {
     item.status = !item.status
+  } finally {
+    changing.value.delete(item.id)
   }
 }
 

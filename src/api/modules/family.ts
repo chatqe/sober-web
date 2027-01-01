@@ -3,7 +3,7 @@
  *
  * 后端已在 Family 模块重构中移除 /family/* 系列端点，改为：
  * - 公开端：FamilyWebController  /api/families/list、/api/families/{id}
- * - 登录端：AdminFamilyController /admin/families/*（@LoginCheck 仅要求登录，不要求管理员）
+ * - 登录端：AdminFamilyController /admin/families/*（前台本人申请，后台审核）
  *
  * @author sjq
  * @since 2025-10-29 19:30
@@ -12,7 +12,7 @@ import { handleResponse } from '../client/responseHandler';
 import { getFamily as getFamilyGenerated } from '../generated/family';
 import { getAdminFamily as getAdminFamilyGenerated } from '../generated/admin-family';
 import { useAuthStore } from '@/stores/modules/auth';
-import { isCancel } from 'axios';
+import type { FamilySaveReqDTO } from '@/types/modules/familySaveReqDTO';
 import type { SessionScope } from '@/auth/types';
 import type { RPageResultFamilyListVO } from '@/types/modules/rPageResultFamilyListVO';
 import type { FamilyBase, FamilyDeleteParams } from '../types';
@@ -20,29 +20,14 @@ import type { FamilyBase, FamilyDeleteParams } from '../types';
 const publicFamilyApi = getFamilyGenerated();
 const adminFamilyApi = getAdminFamilyGenerated();
 
-/** 站点所有者（站长）的用户 ID，与 utils/constant.ts 的 $constant.userId 保持一致（ID 按字符串消费） */
-const OWNER_USER_ID = '1';
-
-/** 一次拉取的最大条数，用于在前端按 userId 匹配自己的卡片（分页接口不支持 userId 过滤） */
-const MAX_PAGE_SIZE = 200;
-
-/**
- * 是否已登录：/admin/families/* 未登录会返回 300，responseHandler 会直接跳转登录页，
- * 因此未登录时必须跳过管理端请求
- */
-const isLogin = (scope: SessionScope): boolean => {
-  const authStore = useAuthStore();
-  authStore.readStorage(scope);
-  return authStore.state(scope).status === 'verified';
-};
-
 /**
  * 公开列表：只返回启用中的卡片
  * @param {number} size - 返回条数
  */
-export async function listRandomFamily(size: number = MAX_PAGE_SIZE): Promise<FamilyBase[]> {
+export async function listRandomFamily(size: number = 11): Promise<FamilyBase[]> {
   const list = await publicFamilyApi.list9({size}, { authScope: 'anonymous' });
-  return list || [];
+  if (!Array.isArray(list)) throw new Error('表白墙数据不完整');
+  return list;
 }
 
 /**
@@ -54,7 +39,7 @@ export async function getPublicFamily(id: string): Promise<FamilyBase> {
 }
 
 /**
- * 管理端分页查询（登录即可访问）
+ * 本人申请或管理端分页查询（按会话范围返回）
  * Orval 生成的 PageList2Params 把参数包成了 { query: {...} }，后端按扁平参数绑定，故此处手写传参
  * @param params.pageNum 页码
  * @param params.pageSize 每页条数
@@ -77,7 +62,8 @@ export async function listFamily(
     params: query,
     authScope: scope
   });
-  return data || {list: [], total: 0};
+  if (!Array.isArray(data?.list) || typeof data.total !== 'number') throw new Error('申请列表数据不完整');
+  return data;
 }
 
 /**
@@ -88,56 +74,29 @@ export async function getFamilyDetail(id: string, scope: SessionScope): Promise<
   return adminFamilyApi.getDetail3(id, { authScope: scope });
 }
 
-/**
- * 按用户查卡片：先取回列表按 userId 匹配，再取详情
- * @param {string} userId - 用户 ID
- * @returns 未登录或该用户没有卡片时返回 null
- */
-export async function getFamilyByUserId(userId: string, scope: SessionScope): Promise<FamilyBase | null> {
-  if (!isLogin(scope)) {
-    return null;
-  }
-  const page = await listFamily({pageNum: 1, pageSize: MAX_PAGE_SIZE}, scope);
-  const mine = (page.list || []).find((item: FamilyBase) => item.userId === userId);
-  return mine && mine.id ? getFamilyDetail(mine.id, scope) : null;
+/** WEB 的列表只包含本人记录。即使旧服务返回全站列表，也不拿其他人的资料回填。 */
+export async function getMyFamily(): Promise<FamilyBase | null> {
+  const auth = useAuthStore();
+  const applicant = auth.web.status === 'verified' ? auth.web.session?.user.id : undefined;
+  if (!applicant) throw new Error('请先登录');
+  const page = await listFamily({ pageNum: 1, pageSize: 1 }, 'web');
+  const mine = page.list?.[0];
+  if (mine && mine.userId !== applicant) throw new Error('未读取到本人的申请');
+  return mine ?? null;
 }
 
-/**
- * 获取当前用户的家庭卡片（用于回填编辑表单）
- * @param {string} userId - 用户 ID，缺省为站长
- */
-export async function getFamily(userId: string, scope: SessionScope): Promise<FamilyBase | null> {
-  return getFamilyByUserId(userId, scope);
-}
-
-/**
- * 获取站长（主人）的家庭卡片
- * 已登录时走管理端详情（字段完整）；未登录时退回公开列表首条，保证匿名访问也能渲染
- */
+/** 未发布时保留空状态，不从随机访客卡片里选择站长。 */
 export async function getAdminFamily(): Promise<FamilyBase | null> {
-  if (isLogin('web')) {
-    try {
-      const owner = await getFamilyByUserId(OWNER_USER_ID, 'web');
-      if (owner) {
-        return owner;
-      }
-    } catch (error) {
-      if (isCancel(error)) throw error;
-      // 站长的卡片可能不存在，继续走公开兜底
-    }
-  }
-  const list = await listRandomFamily(MAX_PAGE_SIZE);
-  if (!list.length || !list[0].id) {
-    return null;
-  }
-  return getPublicFamily(list[0].id);
+  const rows = await publicFamilyApi.list9({ size: 1, ownerOnly: true }, { authScope: 'anonymous' });
+  if (!Array.isArray(rows)) throw new Error('站长卡片数据不完整');
+  return rows[0] ?? null;
 }
 
 /**
  * 保存家庭信息：后端按当前登录用户 upsert，传 id 时为更新
- * @param {FamilyBase} family - 家庭信息对象
+ * @param {FamilySaveReqDTO} family - 家庭信息对象
  */
-export async function saveFamily(family: FamilyBase, scope: SessionScope): Promise<any> {
+export async function saveFamily(family: FamilySaveReqDTO, scope: SessionScope): Promise<any> {
   return adminFamilyApi.save5(family, { authScope: scope });
 }
 
