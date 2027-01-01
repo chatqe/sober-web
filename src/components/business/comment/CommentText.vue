@@ -13,7 +13,7 @@ import { computed } from 'vue'
 import { APP_CONSTANTS } from '@/utils/constant'
 import { resolveEmojiImageUrl } from '@/utils/emojiRegistry'
 
-const props = defineProps<{ content: string; formatting?: boolean }>()
+const props = defineProps<{ content: string; formatting?: boolean; emojiOnly?: boolean }>()
 type Part = { text: string; emoji?: string; image?: string; bold?: boolean }
 
 // 以文本和组件渲染已有 [表情] / [名称,图片地址] 格式，保留换行。
@@ -22,6 +22,7 @@ const parts = computed<Part[]>(() => (props.content || '').split(/(\[[^\[\]\r\n]
   const token = text.slice(1, -1)
   const comma = token.indexOf(',')
   if (comma > 0) {
+    if (props.emojiOnly) return { text }
     const image = token.slice(comma + 1)
     return /^(https?:\/\/|\/(?!\/))[^\s<>"'\\]+$/i.test(image) ? { text: token.slice(0, comma), image } : { text }
   }

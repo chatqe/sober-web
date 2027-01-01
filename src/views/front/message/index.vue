@@ -1,224 +1,77 @@
 <template>
   <div>
-    <!-- 两句诗 -->
-    <div class="my-animation-slide-top">
-      <twoPoem></twoPoem>
-    </div>
-
+    <div class="my-animation-slide-top"><TwoPoem /></div>
     <div class="my-animation-slide-bottom message-container">
-      <!-- 留言列表区域 -->
-      <div class="message-wrap shadow-box">
-        <!-- 空状态 -->
-        <div v-if="comments.length === 0" class="message-empty">
-          <span>还没有留言，来做第一个留言的人吧~</span>
-        </div>
+      <div class="message-wrap shadow-box" :aria-busy="loading">
+        <ContentState v-if="loading" loading :compact="loaded" text="正在加载留言…" />
+        <ContentState v-else-if="failedPage" retry :compact="loaded" text="留言加载失败" @retry="loadPage(failedPage)" />
+        <div v-else-if="!comments.length" class="message-empty">还没有留言，来做第一个留言的人吧~</div>
 
-        <!-- 留言卡片列表 -->
-        <div v-for="item in comments" :key="item.id" class="message-card">
-          <!-- 卡片头部 -->
+        <article v-for="item in comments" :key="item.id" class="message-card">
           <div class="message-card-header">
             <el-avatar :size="40" :src="item.avatar" class="message-avatar" />
             <div class="message-card-info">
               <span class="message-username">{{ item.nickname }}</span>
-              <span class="message-time">{{ $common.getDateDiff(item.createTime) }}</span>
+              <span v-if="item.createTime" class="message-time">{{ $common.getDateDiff(item.createTime) }}</span>
             </div>
             <div class="message-card-meta">
               <span v-if="item.isTop === 1" class="message-top-tag">置顶</span>
-              <span class="message-reply-count" @click="toggleReplies(item)">
+              <button type="button" class="message-reply-count" :aria-expanded="!!threads[item.id]?.open"
+                      :aria-label="`${threads[item.id]?.open ? '收起' : '查看'} ${item.replyCount || 0} 条回复`"
+                      @click="toggleReplies(item)">
                 💬 {{ item.replyCount || 0 }}
-              </span>
+              </button>
             </div>
           </div>
+          <div class="message-card-content"><CommentText :content="item.content || ''" emoji-only /></div>
 
-          <!-- 留言内容 -->
-          <div class="message-card-content" v-html="item.content"></div>
-
-          <!-- 回复列表 -->
-          <div v-if="item.showReplies && replyMap[item.id]" class="message-replies">
-            <div v-for="reply in replyMap[item.id].slice(0, visibleReplies[item.id])" :key="reply.id" class="message-reply">
+          <div v-if="threads[item.id]?.open" class="message-replies">
+            <ContentState v-if="threads[item.id].loading" loading compact text="正在加载回复…" />
+            <ContentState v-else-if="threads[item.id].failed" retry compact text="回复加载失败" @retry="loadReplies(item)" />
+            <ContentState v-else-if="!threads[item.id].replies?.length" compact text="暂无回复" />
+            <div v-for="reply in threads[item.id].replies?.slice(0, threads[item.id].expanded ? undefined : 3)"
+                 :key="reply.id" class="message-reply">
               <el-avatar :size="32" :src="reply.avatar" class="message-reply-avatar" />
               <div class="message-reply-content">
                 <div class="message-reply-header">
                   <span class="message-reply-username">{{ reply.nickname }}</span>
                   <span v-if="reply.isAdmin === 1" class="message-admin-tag">管理员</span>
-                  <span class="message-reply-time">{{ $common.getDateDiff(reply.createTime) }}</span>
+                  <span v-if="reply.createTime" class="message-reply-time">{{ $common.getDateDiff(reply.createTime) }}</span>
                 </div>
                 <div v-if="reply.replyToName" class="message-reply-to-user">
                   回复 <span class="highlight">@{{ reply.replyToName }}</span>：
                 </div>
-                <div class="message-reply-text" v-html="reply.content"></div>
+                <div class="message-reply-text"><CommentText :content="reply.content || ''" emoji-only /></div>
               </div>
             </div>
-            <!-- 展开更多回复 -->
-            <div
-              v-if="visibleReplies[item.id] < replyMap[item.id].length"
-              class="message-expand"
-              @click="visibleReplies[item.id] = replyMap[item.id].length"
-            >
-              展开 {{ replyMap[item.id].length - visibleReplies[item.id] }} 条回复
-            </div>
-            <div v-if="replyMap[item.id].length > 0" class="message-reply-divider" />
+            <button v-if="!threads[item.id].expanded && (threads[item.id].replies?.length ?? 0) > 3" type="button"
+                    class="message-expand" @click="threads[item.id].expanded = true">
+              展开 {{ (threads[item.id].replies?.length ?? 0) - 3 }} 条回复
+            </button>
           </div>
-        </div>
+        </article>
 
-        <!-- 分页 -->
-        <div class="pagination-wrap">
-          <proPage
-            v-if="pagination.total > pagination.size"
-            :current="pagination.current"
-            :size="pagination.size"
-            :total="pagination.total"
-            :buttonSize="6"
-            :color="$constant.commentPageColor"
-            @toPage="toPage"
-          />
-          <div v-else style="user-select: none; text-align: center; color: var(--greyFont); padding: 20px 0;">
-            ~~暂无留言~~
-          </div>
-        </div>
+        <ProPage v-bind="pagination" :color="$constant.commentPageColor" @to-page="loadPage" />
       </div>
-
-      <!-- 留言输入区域 -->
-      <div class="message-input-wrap shadow-box">
-        <div class="message-input-header">
-          <span class="message-input-title">💬 说点什么吧</span>
-          <span class="message-total">{{ pagination.total }} 条留言</span>
-        </div>
-        <textarea
-          v-model="commentContent"
-          class="message-textarea"
-          placeholder="写下你的留言..."
-          maxlength="1000"
-        ></textarea>
-        <div class="message-input-footer">
-          <div class="message-input-tools">
-            <span class="message-emoji-btn" @click="showEmoji = !showEmoji">😊</span>
-          </div>
-          <button class="message-submit-btn" :disabled="saving" @click="submitComment">{{ saving ? '提交中…' : '发布留言' }}</button>
-        </div>
-        <!-- 表情选择 -->
-        <div v-if="showEmoji" class="message-emoji-panel">
-          <Emoji @addEmoji="addEmoji" :showEmoji="showEmoji" />
-        </div>
-      </div>
+      <MessageEditor :total="loaded ? pagination.total : undefined" @saved="loadPage(1)" />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, inject, defineAsyncComponent } from 'vue'
-import { ElMessage } from 'element-plus'
-import { messageApi } from '@/api/modules'
+import { defineAsyncComponent, inject } from 'vue'
 import type { CommonUtils, AppConstants } from '@/types'
-import type { MessageReplyVO } from '@/types/modules/messageReplyVO'
-import proPage from '@/components/base/ProPage.vue'
+import ContentState from '@/components/base/ContentState.vue'
+import ProPage from '@/components/base/ProPage.vue'
+import CommentText from '@/components/business/comment/CommentText.vue'
+import MessageEditor from '@/components/business/message/MessageEditor.vue'
+import { useMessageBoard, useMessageReplies } from '@/composables/useMessageBoard'
 
 const $common = inject<CommonUtils>('$common')!
 const $constant = inject<AppConstants>('$constant')!
-
-const twoPoem = defineAsyncComponent(() => import('@/components/business/two-poem/TwoPoem.vue'))
-const Emoji = defineAsyncComponent(() => import('@/components/business/comment/Emoji.vue'))
-
-// 状态
-const comments = ref<any[]>([])
-const commentContent = ref('')
-const showEmoji = ref(false)
-
-// 回复状态
-const replyMap = ref<Record<string, MessageReplyVO[]>>({})
-const visibleReplies = ref<Record<string, number>>({})
-const fetching = new Set<string>()
-const saving = ref(false)
-
-// 分页
-const pagination = reactive({
-  current: 1,
-  size: 10,
-  total: 0,
-})
-
-// 加载留言列表
-const loadComments = async () => {
-  try {
-    const res = await messageApi.list({
-      pageNum: pagination.current,
-      pageSize: pagination.size,
-      sortBy: 'latest',
-    })
-    if (res) {
-      comments.value = res.list || []
-      pagination.total = res.total || 0
-    }
-  } catch {
-    // 错误提示由请求拦截器统一发出（见 README 错误提示唯一来源契约）
-  }
-}
-
-// 提交留言
-const submitComment = async () => {
-  if (saving.value) return
-  if (!commentContent.value.trim()) {
-    ElMessage.warning('你还没写呢~')
-    return
-  }
-
-  const currentUser = (window as any).__user
-  const payload: any = {
-    content: commentContent.value.trim(),
-    nickname: currentUser?.nickname || '访客',
-    email: currentUser?.email || '',
-  }
-  if (currentUser?.avatar) {
-    payload.avatar = currentUser.avatar
-  }
-
-  try {
-    saving.value = true
-    await messageApi.save(payload)
-    ElMessage.success('留言成功！')
-    commentContent.value = ''
-    showEmoji.value = false
-    pagination.current = 1
-    await loadComments()
-  } catch {
-    // 失败时保留输入，错误由拦截器提示。
-  } finally {
-    saving.value = false
-  }
-}
-
-// 接口一次返回整楼回复。先展示三条，展开时复用已加载的数据。
-const toggleReplies = async (item: { id: string; showReplies?: boolean; replyCount?: number }) => {
-  const id = item.id
-  item.showReplies = !item.showReplies
-  if (!item.showReplies || fetching.has(id)) return
-  visibleReplies.value[id] = 3
-  if (replyMap.value[id]?.length === item.replyCount) return
-  fetching.add(id)
-  try {
-    replyMap.value[id] = await messageApi.getReplies(id) ?? []
-    item.replyCount = replyMap.value[id].length
-  } catch {
-    item.showReplies = false
-  } finally {
-    fetching.delete(id)
-  }
-}
-
-// 分页跳转
-const toPage = (page: number) => {
-  pagination.current = page
-  loadComments()
-}
-
-// 添加表情
-const addEmoji = (emoji: string) => {
-  commentContent.value += emoji
-}
-
-onMounted(() => {
-  loadComments()
-})
+const TwoPoem = defineAsyncComponent(() => import('@/components/business/two-poem/TwoPoem.vue'))
+const { comments, pagination, loading, loaded, failedPage, loadPage } = useMessageBoard()
+const { threads, toggleReplies, loadReplies } = useMessageReplies(comments)
 </script>
 
 <style scoped>
@@ -228,29 +81,29 @@ onMounted(() => {
 }
 
 .message-wrap {
-  background: var(--cntr-bg);
+  box-sizing: border-box;
+  background: var(--card-bg);
   width: 75%;
   max-width: 780px;
   margin: 0 auto 40px;
   padding: 30px 40px;
   border-radius: 15px;
-  min-height: 300px;
 }
 
 .message-empty {
   text-align: center;
   padding: 60px 20px;
-  color: var(--greyFont);
+  color: var(--articleFontColor);
   font-size: 14px;
 }
 
 /* 留言卡片 */
 .message-card {
-  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  border-bottom: 1px solid var(--lightGray);
   padding: 20px 0;
 }
 
-.message-card:last-child {
+.message-card:last-of-type {
   border-bottom: none;
 }
 
@@ -281,7 +134,7 @@ onMounted(() => {
 
 .message-time {
   font-size: 12px;
-  color: var(--greyFont);
+  color: var(--articleFontColor);
 }
 
 .message-card-meta {
@@ -293,15 +146,19 @@ onMounted(() => {
 
 .message-top-tag {
   background: var(--themeBackground);
-  color: #fff;
+  color: #33230a;
+  font-weight: 600;
   font-size: 11px;
   padding: 2px 6px;
   border-radius: 4px;
 }
 
 .message-reply-count {
+  background: transparent;
+  border: none;
+  padding: 6px 0;
   font-size: 12px;
-  color: var(--greyFont);
+  color: var(--articleFontColor);
   cursor: pointer;
   user-select: none;
   transition: color 0.2s;
@@ -314,7 +171,6 @@ onMounted(() => {
 .message-card-content {
   padding: 12px 0;
   line-height: 1.6;
-  /* 旧 var(--black) 不随主题翻转，深色下黑字压在暗底上不可读；改用正文语义色 */
   color: var(--articleFontColor);
   word-break: break-word;
 }
@@ -339,7 +195,7 @@ onMounted(() => {
 .message-reply-content {
   flex: 1;
   font-size: 13px;
-  background: var(--comment-day-bg);
+  background: var(--background);
   padding: 10px 14px;
   border-radius: 10px;
 }
@@ -358,20 +214,21 @@ onMounted(() => {
 
 .message-admin-tag {
   background: var(--blue);
-  color: #fff;
-  font-size: 10px;
+  color: #0a253c;
+  font-weight: 600;
+  font-size: 11px;
   padding: 1px 4px;
   border-radius: 3px;
 }
 
 .message-reply-time {
   font-size: 11px;
-  color: var(--greyFont);
+  color: var(--articleFontColor);
 }
 
 .message-reply-to-user {
   font-size: 12px;
-  color: var(--greyFont);
+  color: var(--articleFontColor);
   margin-bottom: 2px;
 }
 
@@ -381,22 +238,19 @@ onMounted(() => {
 }
 
 .message-reply-text {
-  /* 同上：回复文字压在 --comment-day-bg（深色下已翻暗底）上，黑字不可读 */
   color: var(--articleFontColor);
   line-height: 1.5;
   word-break: break-word;
 }
 
-.message-reply-divider {
-  height: 1px;
-  background: rgba(0, 0, 0, 0.06);
-  margin-top: 4px;
-}
-
 .message-expand {
+  background: none;
+  border: none;
+  display: block;
+  margin: 0 auto;
   text-align: center;
   font-size: 12px;
-  color: var(--themeBackground);
+  color: var(--articleFontColor);
   cursor: pointer;
   padding: 6px;
 }
@@ -405,114 +259,20 @@ onMounted(() => {
   text-decoration: underline;
 }
 
-.pagination-wrap {
-  display: flex;
-  justify-content: center;
-  margin-top: 30px;
-  padding-top: 20px;
-  border-top: 1px solid rgba(0, 0, 0, 0.06);
+.message-card-info, .message-reply-header {
+  flex-wrap: wrap;
+  row-gap: 4px;
 }
-
-/* 输入区域 */
-.message-input-wrap {
-  background: var(--cntr-bg);
-  width: 75%;
-  max-width: 780px;
-  margin: 0 auto 60px;
-  padding: 30px 40px;
-  border-radius: 15px;
+.message-card-info, .message-reply-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-
-.message-input-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
+@media (max-width: 900px) {
+  .message-wrap { width: 90%; padding: 16px 20px; margin-bottom: 20px; }
 }
-
-.message-input-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--fontColor);
-}
-
-.message-total {
-  font-size: 13px;
-  color: var(--greyFont);
-}
-
-.message-textarea {
-  width: 100%;
-  min-height: 120px;
-  padding: 12px;
-  border: 1px solid var(--lightGray);
-  border-radius: 8px;
-  resize: none;
-  font-size: 14px;
-  line-height: 1.6;
-  outline: none;
-  transition: border-color 0.2s;
-  box-sizing: border-box;
-  background: var(--card-bg);
-  color: var(--fontColor);
-}
-
-.message-textarea:focus {
-  border-color: var(--themeBackground);
-}
-
-.message-textarea::placeholder {
-  color: var(--greyFont);
-}
-
-.message-input-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 12px;
-}
-
-.message-input-tools {
-  display: flex;
-  gap: 12px;
-}
-
-.message-emoji-btn {
-  font-size: 20px;
-  cursor: pointer;
-  transition: transform 0.3s;
-}
-
-.message-emoji-btn:hover {
-  transform: scale(1.2);
-}
-
-.message-submit-btn {
-  background: var(--themeBackground);
-  color: #fff;
-  border: none;
-  padding: 8px 24px;
-  border-radius: 20px;
-  font-size: 14px;
-  cursor: pointer;
-  transition: opacity 0.2s;
-}
-
-.message-submit-btn:hover {
-  opacity: 0.85;
-}
-
-.message-emoji-panel {
-  margin-top: 12px;
-}
-
-@media screen and (max-width: 900px) {
-  .message-wrap {
-    width: 90%;
-  }
-
-  .message-input-wrap {
-    width: 90%;
-  }
+@media (max-width: 480px) {
+  .message-card-info { align-items: flex-start; flex-direction: column; }
+  .message-card-meta { gap: 6px; }
+  .message-reply-content { padding: 9px 10px; }
 }
 </style>

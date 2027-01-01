@@ -61,13 +61,15 @@
     </ProTable>
 
     <!-- 回复管理抽屉 -->
-    <el-dialog v-model="replyVisible" title="留言回复" width="600px" class="pro-dialog" destroy-on-close>
+    <el-dialog v-model="replyVisible" title="留言回复" width="min(92vw, 600px)" class="pro-dialog" destroy-on-close @close="closeReply">
       <div class="reply-current" v-if="current">
         <span class="reply-current-name">{{ current.nickname }}：</span>
         <span class="reply-current-content">{{ current.content }}</span>
       </div>
       <div class="reply-list">
-        <el-empty v-if="!replies.length" description="暂无回复" :image-size="60" />
+        <ContentState v-if="replyLoading" loading compact text="正在加载回复…" />
+        <ContentState v-else-if="replyFailed" compact retry text="回复加载失败" @retry="loadReplies" />
+        <el-empty v-else-if="!replies.length" description="暂无回复" :image-size="60" />
         <div v-for="r in replies" :key="r.id" class="reply-item">
           <div class="reply-item-main">
             <span class="reply-item-name">{{ r.nickname }}</span>
@@ -75,11 +77,11 @@
             <span class="reply-item-content">{{ r.content }}</span>
           </div>
           <span class="reply-item-time">{{ formatDateTime(r.createTime) }}</span>
-          <el-button size="small" type="danger" plain @click="handleDeleteReply(r)">删除</el-button>
+          <el-button size="small" type="danger" plain :disabled="replySubmitting" @click="handleDeleteReply(r)">删除</el-button>
         </div>
       </div>
       <div class="reply-add">
-        <el-input v-model="replyContent" type="textarea" :rows="3" maxlength="2000" show-word-limit placeholder="输入回复内容" />
+        <el-input v-model="replyContent" :disabled="replySubmitting" type="textarea" :rows="3" maxlength="2000" show-word-limit placeholder="输入回复内容" />
         <el-button type="primary" :loading="replySubmitting" @click="handleAddReply">发布回复</el-button>
       </div>
     </el-dialog>
@@ -87,13 +89,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import ContentState from '@/components/base/ContentState.vue'
 import { Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { messageApi } from '@/api/modules'
-import { useUserStore } from '@/stores'
 import type { AdminMessageVO } from '@/types/modules/adminMessageVO'
 import type { MessageReplyVO } from '@/types/modules/messageReplyVO'
 import { formatDateTime } from '@/utils/time/timeFormat'
@@ -124,7 +125,6 @@ const pagination = reactive<Pagination>({
   status: route.query.status === '2' ? 2 : undefined
 })
 
-const userStore = useUserStore()
 
 const statusTag = (value?: number) => ({
   label: statusNames[value ?? 0] || '未知',
@@ -232,46 +232,77 @@ const replyContent = ref('')
 const current = ref<AdminMessageVO | null>(null)
 const replies = ref<MessageReplyVO[]>([])
 
-const loadReplies = async (id: string): Promise<void> => {
+const replyLoading = ref(false)
+const replyFailed = ref(false)
+let dialogVersion = 0
+let replyRequest = 0
+
+async function loadReplies() {
+  const id = current.value?.id
+  if (!id || !replyVisible.value) return
+  const version = ++replyRequest
+  replyLoading.value = true
+  replyFailed.value = false
   try {
-    replies.value = await messageApi.adminGetReplies(id) ?? []
+    const rows = await messageApi.adminGetReplies(id)
+    if (version !== replyRequest) return
+    if (!Array.isArray(rows)) throw new Error('回复列表不完整')
+    replies.value = rows
+    const row = messages.value.find(item => item.id === id)
+    if (row) row.replyCount = rows.length
   } catch {
-    // 错误提示由请求拦截器统一发出
+    if (version === replyRequest) replyFailed.value = true
+  } finally {
+    if (version === replyRequest) replyLoading.value = false
   }
 }
 
-const openReply = (item: AdminMessageVO): void => {
+function closeReply() {
+  dialogVersion++
+  replyRequest++
+  replySubmitting.value = false
+  replyLoading.value = false
+}
+
+onBeforeUnmount(closeReply)
+
+function openReply(item: AdminMessageVO) {
+  if (!item.id) return
+  closeReply()
   current.value = item
   replyContent.value = ''
   replies.value = []
   replyVisible.value = true
-  if (item.id) loadReplies(item.id)
+  void loadReplies()
 }
 
-const handleAddReply = async (): Promise<void> => {
-  if (!current.value?.id || !replyContent.value.trim()) {
+async function handleAddReply() {
+  const id = current.value?.id
+  if (!id || replySubmitting.value) return
+  const content = replyContent.value.trim()
+  if (!content) {
     ElMessage.warning('请输入回复内容')
     return
   }
+  const version = dialogVersion
   replySubmitting.value = true
   try {
-    await messageApi.adminReply({
-      messageId: current.value.id,
-      parentId: '0',
-      nickname: userStore.currentAdmin.username || '管理员',
-      content: replyContent.value.trim()
-    })
+    await messageApi.adminReply({ messageId: id, parentId: '0', content })
+    if (version !== dialogVersion) return
     replyContent.value = ''
-    loadReplies(current.value.id)
     ElMessage.success('回复成功！')
+    await loadReplies()
   } catch {
-    // 错误提示由请求拦截器统一发出
+    // 请求失败时保留正在编辑的回复。
   } finally {
-    replySubmitting.value = false
+    if (version === dialogVersion) replySubmitting.value = false
   }
 }
 
-const handleDeleteReply = async (reply: MessageReplyVO): Promise<void> => {
+async function handleDeleteReply(reply: MessageReplyVO) {
+  if (!reply.id || replySubmitting.value) return
+  const version = dialogVersion
+  replySubmitting.value = true
   try {
     await ElMessageBox.confirm('确认删除该回复？', '提示', {
       confirmButtonText: '确定',
@@ -279,11 +310,16 @@ const handleDeleteReply = async (reply: MessageReplyVO): Promise<void> => {
       type: 'warning',
       center: true
     })
-    await messageApi.adminDeleteReply(reply.id!)
-    if (current.value?.id) loadReplies(current.value.id)
+    if (version !== dialogVersion) return
+    await messageApi.adminDeleteReply(reply.id)
+    if (version !== dialogVersion) return
+    replies.value = replies.value.filter(item => item.id !== reply.id)
     ElMessage.success('删除成功！')
+    await loadReplies()
   } catch {
-    // 取消确认框静默；API 错误提示由请求拦截器统一发出
+    // 取消确认框静默，API 错误提示由请求拦截器统一发出。
+  } finally {
+    if (version === dialogVersion) replySubmitting.value = false
   }
 }
 
@@ -298,7 +334,7 @@ onMounted((): void => {
 .filter-select { width: 130px; }
 .op-cell { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .op-cell .el-button + .el-button { margin-left: 0; }
-.reply-current { padding: 10px 12px; margin-bottom: 12px; border-radius: 8px; background: var(--comment-day-bg); }
+.reply-current { overflow-wrap: anywhere; padding: 10px 12px; margin-bottom: 12px; border-radius: 8px; background: var(--comment-day-bg); }
 .reply-current-name { font-weight: 600; color: var(--orangeRed); }
 .reply-current-content { color: var(--articleFontColor); }
 .reply-list { max-height: 260px; overflow-y: auto; }
@@ -306,7 +342,7 @@ onMounted((): void => {
 .reply-item-main { flex: 1; min-width: 0; }
 .reply-item-name { font-weight: 600; color: var(--orangeRed); margin-right: 6px; }
 .reply-item-to { font-size: 12px; color: var(--blue); margin-right: 6px; }
-.reply-item-content { color: var(--articleFontColor); word-break: break-word; }
+.reply-item-content { white-space: pre-wrap; color: var(--articleFontColor); word-break: break-word; }
 .reply-item-time { font-size: 12px; color: var(--greyFont); flex-shrink: 0; }
 .reply-add { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
 </style>
