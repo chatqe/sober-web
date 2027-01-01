@@ -10,7 +10,7 @@
     @update:model-value="emit('update:modelValue', $event)">
     <!-- 工具栏：类型筛选 + 关键词搜索 + 上传 + 总数 -->
     <div class="toolbar" :class="{ 'pick-many': multiple }">
-      <el-select v-if="!lockScene" v-model="scene" class="scene-select" placeholder="全部类型" @change="search">
+      <el-select v-if="!lockScene" v-model="scene" :disabled="uploading" class="scene-select" placeholder="全部类型" @change="search">
         <el-option label="全部类型" value="" />
         <el-option v-for="s in FILE_SCENES" :key="s.value" :label="s.label" :value="s.value" />
       </el-select>
@@ -29,41 +29,45 @@
       <template v-if="!multiple">
         <el-input
           v-model="uploadName"
+          :disabled="uploading"
           class="name-input"
-          placeholder="上传命名(可选)"
+          placeholder="单张命名（可选）"
           clearable />
-        <el-tooltip
-          :disabled="canUpload"
-          content="请先选择图片类型再上传"
-          placement="top">
-          <el-upload
-            class="upload-trigger"
-            :class="{ 'is-ready': canUpload }"
-            :disabled="!canUpload"
-            :show-file-list="false"
-            :accept="accept"
-            :multiple="false"
-            :before-upload="beforeUpload"
-            :http-request="doUpload">
-            <el-button :loading="uploading" :disabled="!canUpload" :class="{ 'is-ready': canUpload }">
-              <el-icon class="mr-4"><Upload /></el-icon>上传
-            </el-button>
-          </el-upload>
-        </el-tooltip>
-        <!-- 批量上传入口：仅预留 UI，功能尚未接入 -->
-        <el-tooltip content="批量上传功能即将上线，当前可逐张上传" placement="top">
-          <el-button class="batch-trigger" @click="onBatchEntry">
-            <el-icon class="mr-4"><Files /></el-icon>批量上传
-            <span class="batch-badge">规划中</span>
-          </el-button>
-        </el-tooltip>
+        <input ref="singleInput" type="file" hidden :accept="accept" @change="chooseFiles" />
+        <input ref="batchInput" type="file" multiple hidden :accept="accept" @change="chooseFiles" />
+        <el-button class="upload-trigger" :disabled="!canUpload || uploading" @click="singleInput?.click()">
+          <el-icon class="mr-4"><Upload /></el-icon>上传
+        </el-button>
+        <el-button class="batch-trigger" :disabled="!canUpload || uploading" @click="batchInput?.click()">
+          <el-icon class="mr-4"><Files /></el-icon>批量上传
+        </el-button>
       </template>
       <span class="total-tip">共 {{ total }} 张</span>
     </div>
 
+    <template v-if="!multiple">
+      <p v-if="interrupted" class="upload-hint" role="status">账号或上传目标已变更，后续上传已停止。</p>
+      <div v-else-if="entries.length" class="upload-result">
+        <div role="status" aria-live="polite">
+          <template v-if="uploading">正在处理 {{ processed + 1 }} / {{ entries.length }}，关闭弹窗将停止后续上传</template>
+          <template v-else>已入库 {{ completed }} / {{ entries.length }} 张{{ completed ? '，请在下方选择' : '' }}</template>
+        </div>
+        <ul v-if="problems.length" class="upload-problems">
+          <li v-for="(row, i) in problems" :key="i">
+            <span>{{ row.file.name }} · {{ row.message }}</span>
+            <el-button v-if="row.status === 'failed'" size="small" :disabled="uploading" @click="retry(row)">重试</el-button>
+          </li>
+        </ul>
+      </div>
+      <p v-else class="upload-hint">
+        {{ canUpload ? '上传至' + uploadLabel + '，每张最多 ' + maxSize + ' MB。批量上传保留各自原名。' : '请先选择图片类型再上传' }}
+      </p>
+    </template>
+
     <!-- 图片卡片网格 -->
     <div v-loading="loading" class="picker-body">
-      <div v-if="list.length" class="pic-grid">
+      <ContentState v-if="loadFailed" retry text="图库加载失败" @retry="load" />
+      <div v-else-if="list.length" class="pic-grid">
         <button
           type="button"
           v-for="item in list"
@@ -71,7 +75,7 @@
           class="pic-card"
           :class="{ 'is-active': isSelected(item) }"
           :aria-pressed="isSelected(item)"
-          :disabled="excludedIds?.includes(item.id)"
+          :disabled="uploading || excludedIds?.includes(item.id)"
           @click="select(item)">
           <div class="pic-thumb">
             <el-image v-if="isImage(item)" :src="cardSrc(item)" fit="cover" lazy @error="onThumbError(item.id)">
@@ -87,7 +91,7 @@
           </span>
         </button>
       </div>
-      <el-empty v-else :description="multiple ? '暂无可选图片' : '没有匹配的图片，可点击右上角上传'" :image-size="80" />
+      <el-empty v-else-if="!loading && !interrupted" :description="multiple ? '暂无可选图片' : '没有匹配的图片，可在上方上传'" :image-size="80" />
     </div>
 
     <div class="pager">
@@ -114,7 +118,7 @@
         </span>
         <div>
           <el-button @click="emit('update:modelValue', false)">取消</el-button>
-          <el-button type="primary" :disabled="!selected.length" @click="confirm">{{ multiple ? '添加图片' : '使用该图片' }}</el-button>
+          <el-button type="primary" :disabled="uploading || !selected.length" @click="confirm">{{ multiple ? '添加图片' : '使用该图片' }}</el-button>
         </div>
       </div>
     </template>
@@ -129,12 +133,12 @@
  * - library：后台媒体库（/file/admin/list，站长专属）
  * - mine：当前登录账号自己上传的图片（/file/my/list，C 端可用）
  */
-import { computed, inject, onUnmounted, ref, watch } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
 import { ElMessage } from 'element-plus';
-import type { UploadRequestOptions } from 'element-plus';
 import { Check, Document, Files, Picture, Search, Upload } from '@element-plus/icons-vue';
 import { fileApi } from '@/api/modules';
-import { uploadApi } from '@/api/index.js';
+import { usePickerUploads } from './usePickerUploads';
+import ContentState from '@/components/base/ContentState.vue';
 import { FILE_SCENES } from '@/api/types/file';
 import type { FileItem } from '@/api/types/file';
 import { fileUrl, isImageFile, thumbUrl } from '@/utils/file/fileFormat';
@@ -177,15 +181,10 @@ const emit = defineEmits<{
   (e: 'confirmMany', files: FileItem[]): void;
 }>();
 
-interface AppConstants {
-  qiniuUrl: string;
-  qiniuDownload: string;
-}
-
-const $constant = inject<AppConstants>('$constant')!;
-
+const singleInput = ref<HTMLInputElement>();
+const batchInput = ref<HTMLInputElement>();
 const loading = ref(false);
-const uploading = ref(false);
+const loadFailed = ref(false);
 const list = ref<FileItem[]>([]);
 const total = ref(0);
 const current = ref(1);
@@ -198,13 +197,8 @@ const multiple = computed(() => props.multipleLimit !== undefined);
 const isSelected = (item: FileItem) => selected.value.some(file => file.id === item.id);
 const failedThumbs = ref(new Set<string>());
 
-/**
- * 上传前置校验：必须先选定一个具体图片类型（“全部类型”空值不放行）。
- * scene 在弹窗打开时即同步为 props.scene，故锁定场景（如头像=avatar）
- * 与已预置类型（如文章封面=article-cover、站点素材=system）都会自动放行，
- * 而未预置类型的场景则要求用户显式选择后才可上传。
- */
-const canUpload = computed(() => !!scene.value);
+const canUpload = computed(() => !!scene.value && !!props.uploadPrefix);
+const uploadLabel = computed(() => FILE_SCENES.find(item => item.value === props.uploadPrefix)?.label ?? '图库');
 
 /** 无 mimeType 的历史数据不能当成非图片直接丢掉，保留到加载失败再降级 */
 const isImage = (row: FileItem): boolean => !row.mimeType || isImageFile(row);
@@ -217,18 +211,13 @@ const onThumbError = (id: string): void => {
   failedThumbs.value = new Set(failedThumbs.value).add(id);
 };
 
-/** 本地存储仅对已验证的站长后台开放，C 端固定走七牛 */
-const storeType = computed(() => {
-  if (props.scope !== 'admin') return 'qiniu';
-  return localStorage.getItem('defaultStoreType') || 'qiniu';
-});
-
 let loadVersion = 0;
 onUnmounted(() => { loadVersion += 1; });
 
 const load = async (): Promise<void> => {
   const version = ++loadVersion;
   loading.value = true;
+  loadFailed.value = false;
   try {
     const params = {
       current: current.value,
@@ -241,11 +230,13 @@ const load = async (): Promise<void> => {
       : await fileApi.listFiles(params);
     if (version !== loadVersion || !props.modelValue) return;
     // 选图容器只展示图片：媒体库里可能混有音视频
-    list.value = (page.list || []).filter(file => isImage(file)
+    if (!Array.isArray(page?.list)) throw new Error('图库返回数据格式不正确');
+    list.value = page.list.filter(file => isImage(file)
       && (!multiple.value || (file.status === 1 && isImageFile(file))));
     total.value = page.total || 0;
   } catch {
     if (version === loadVersion) {
+      loadFailed.value = true;
       list.value = [];
       total.value = 0;
     }
@@ -259,14 +250,37 @@ const search = (): void => {
   load();
 };
 
-/** 批量上传入口暂只预留 UI：给出明确反馈，不做任何上传行为 */
-const onBatchEntry = (): void => {
-  ElMessage.info('批量上传功能即将上线，当前可逐张上传');
-};
+const { entries, completed, processed, problems, uploading, interrupted, start, retry, clearUploads } =
+  usePickerUploads(props, () => {
+    // 上传始终使用调用页的目标分类，成功后切回该分类以便立即找到新图。
+    scene.value = props.uploadPrefix;
+    keyword.value = '';
+    uploadName.value = '';
+    search();
+  });
+
+watch(interrupted, stopped => {
+  if (!stopped) return;
+  loadVersion++;
+  selected.value = [];
+  list.value = [];
+  total.value = 0;
+  loading.value = false;
+  loadFailed.value = false;
+});
+
+function chooseFiles(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const files = Array.from(input.files ?? []);
+  input.value = '';
+  if (!canUpload.value || multiple.value || uploading.value) return;
+  start(files, uploadName.value);
+}
 
 // 兼容父组件在已打开状态下条件挂载；不依赖弹窗过渡的 open 事件。
 watch(() => props.modelValue, visible => {
   if (!visible) {
+    clearUploads();
     loadVersion += 1;
     selected.value = [];
     return;
@@ -296,55 +310,12 @@ const select = (item: FileItem): void => {
 
 const confirm = (): void => {
   const first = selected.value[0];
-  if (!first) return;
+  if (!first || uploading.value) return;
   if (multiple.value) emit('confirmMany', selected.value);
   else emit('confirm', first, fileUrl(first));
   emit('update:modelValue', false);
 };
 
-const beforeUpload = (file: File): boolean => {
-  if (props.accept === 'image/*' && file.type && !file.type.startsWith('image/')) {
-    ElMessage.warning('仅支持图片文件');
-    return false;
-  }
-  if (file.size > props.maxSize * 1024 * 1024) {
-    ElMessage.warning(`图片最大为 ${props.maxSize}M！`);
-    return false;
-  }
-  return true;
-};
-
-/** 复用上传链：凭证 → 直传 → 登记，成功后刷新列表，新图立即可选 */
-const doUpload = async (options: UploadRequestOptions): Promise<void> => {
-  if (!canUpload.value) {
-    ElMessage.warning('请先选择图片类型再上传');
-    return;
-  }
-  uploading.value = true;
-  try {
-    const result = await uploadApi.uploadMedia(
-      options.file,
-      props.scope,
-      props.uploadPrefix,
-      storeType.value,
-      $constant.qiniuUrl,
-      $constant.qiniuDownload,
-      { fileName: uploadName.value.trim() || undefined },
-    );
-    if (result.registered) {
-      ElMessage.success('上传成功，可直接选用');
-    } else {
-      // 文件已落到对象存储，但未能登记到媒体库：如实告知，避免“成功却选不到”的误导
-      ElMessage.warning('文件已上传，但未登记到媒体库，可能不会出现在列表中');
-    }
-    uploadName.value = '';
-    search();
-  } catch {
-    /* 拦截器与上传链统一提示 */
-  } finally {
-    uploading.value = false;
-  }
-};
 </script>
 
 <style scoped>
@@ -374,50 +345,28 @@ const doUpload = async (options: UploadRequestOptions): Promise<void> => {
   flex: none;
 }
 
-.upload-trigger {
-  display: inline-flex;
-}
-
-/* 选定图片类型后，上传按钮给出柔和高亮，暗示可点击 */
-.upload-trigger.is-ready :deep(.el-button.is-ready) {
-  border-color: var(--el-color-primary);
-  color: var(--el-color-primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--el-color-primary) 22%, transparent);
-  transition: box-shadow 0.2s ease, border-color 0.2s ease, color 0.2s ease;
-}
-
-.upload-trigger.is-ready :deep(.el-button.is-ready:hover) {
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--el-color-primary) 32%, transparent);
-}
-
-/* 未选定类型时保持禁用观感 */
-.upload-trigger :deep(.el-button.is-disabled) {
-  cursor: not-allowed;
-}
-
-/* 批量上传入口：虚线弱化观感 + 「规划中」徽标，表明尚未开放 */
-.batch-trigger {
-  border: 1px dashed var(--el-border-color);
-  background: var(--el-fill-color-lighter);
-  color: var(--el-text-color-secondary);
-  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
-}
-
-.batch-trigger:hover,
-.batch-trigger:focus {
-  border-color: var(--el-color-primary);
-  color: var(--el-color-primary);
-  background: var(--el-fill-color-light);
-}
-
-.batch-badge {
-  margin-left: 6px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  font-size: 10px;
+.toolbar .batch-trigger { margin-left: 0; }
+.upload-hint, .upload-result {
+  margin: 0 0 12px;
+  font-size: 13px;
   line-height: 1.5;
-  color: var(--el-color-primary);
-  background: color-mix(in srgb, var(--el-color-primary) 12%, transparent);
+  color: var(--el-text-color-secondary);
+}
+.upload-problems {
+  padding: 0;
+  margin: 5px 0 0;
+  list-style: none;
+  max-height: 100px;
+  overflow: auto;
+  color: var(--el-color-danger);
+}
+.upload-problems li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  overflow-wrap: anywhere;
+  gap: 8px;
+  padding: 3px 0;
 }
 
 .mr-4 {
@@ -542,9 +491,13 @@ const doUpload = async (options: UploadRequestOptions): Promise<void> => {
 .pick-many .search-input { flex: 1 1 135px; min-width: 0; }
 
 @media (max-width: 520px) {
-  .pick-many .scene-select { width: 100%; }
-  .pick-many .total-tip { display: none; }
+  .toolbar { gap: 8px; }
+  .scene-select, .name-input { width: 100%; }
+  .search-input { flex: 1 1 130px; min-width: 0; }
+  .total-tip { display: none; }
   .picker-footer { flex-wrap: wrap; gap: 8px; }
+  .picker-footer > div { display: flex; flex-wrap: wrap; gap: 6px; }
+  .picker-footer .el-button { margin-left: 0; }
   .picker-body { min-height: 140px; max-height: 38vh; }
   .pager { max-width: 100%; overflow-x: auto; justify-content: flex-start; }
 }

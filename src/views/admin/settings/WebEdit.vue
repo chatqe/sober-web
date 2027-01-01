@@ -287,7 +287,7 @@
                 <el-button size="small" plain @click="openPicker('randomAvatar')">
                   <el-icon class="btn-icon"><Upload /></el-icon>本地上传
                 </el-button>
-                <span class="lib-tip">上传经选图弹窗逐张入库</span>
+                <span class="lib-tip">可批量上传，选中图片后加入随机头像</span>
               </div>
               <div class="pro-form-actions section-actions">
                 <span class="action-hint">增删图片后需保存生效</span>
@@ -339,7 +339,7 @@
                 <el-button size="small" plain @click="openPicker('randomCover')">
                   <el-icon class="btn-icon"><Upload /></el-icon>本地上传
                 </el-button>
-                <span class="lib-tip">上传经选图弹窗逐张入库</span>
+                <span class="lib-tip">可批量上传，选中图片后加入随机封面</span>
               </div>
               <div class="pro-form-actions section-actions">
                 <span class="action-hint">增删图片后需保存生效</span>
@@ -359,7 +359,7 @@
         :title="picker.title"
         scope="admin"
         source="library"
-        scene="system"
+        :scene="picker.prefix"
         :upload-prefix="picker.prefix"
         @confirm="applyPick" />
     </div>

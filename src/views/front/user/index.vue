@@ -180,7 +180,7 @@
             <div style="margin-bottom: 10px">
               <el-button type="primary" plain @click="avatarPickerVisible = true">从我上传的图片选择</el-button>
             </div>
-            <uploadPicture scope="web" :prefix="'userAvatar'" @addPicture="addPicture" :maxSize="1"
+            <uploadPicture scope="web" prefix="avatar" @addPicture="addPicture" :maxSize="1"
                            :maxNumber="1"></uploadPicture>
             <!-- 选图容器：列表里没有想要的图时，可在弹窗内直接上传 -->
             <imagePickerDialog
@@ -189,7 +189,7 @@
               scope="web"
               source="mine"
               scene="avatar"
-              upload-prefix="userAvatar"
+              upload-prefix="avatar"
               :max-size="1"
               @confirm="applyAvatarPick" />
           </div>
