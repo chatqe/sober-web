@@ -18,10 +18,10 @@
         <!-- 说明文案 + 赞赏按钮 -->
       <div class="about-info my-animation-slide-bottom">
         <div class="about-info-text">
-          <p>如果你对某个项目方向感兴趣，可以从这里进入源码、站内页面或相关记录。</p>
-          <p>如果你认为某个项目有用或有趣并愿意合作，可以赞赏以支持我的工作，或联系讨论。</p>
+          <p>这里整理了我的项目和学习记录。点击卡片可以查看详情。</p>
+          <p>有想法或建议，欢迎在下方留言。</p>
         </div>
-        <div class="about-info-action">
+        <div v-if="sponsorshipImg" class="about-info-action">
           <button class="sponsor-btn" @click="scrollTo('sponsorship')">
             <el-icon><Coin /></el-icon>
             赞赏我的工作
@@ -33,9 +33,7 @@
       <div ref="programsRef" class="about-section" :id="'about-sections'">
         <project-group
           title="Programs"
-          corner-icon="branch"
-          :items="programsList"
-          empty-text="暂无 Programs 数据"
+          :fallback="{ id: 'home', title: webInfoStore.webInfo?.webName || '个人博客', url: '/', introduction: '浏览本站的文章和随笔。' }"
         />
       </div>
 
@@ -43,18 +41,17 @@
       <div ref="learningsRef" class="about-section">
         <project-group
           title="Learnings"
-          :items="learningsList"
-          empty-text="暂无 Learnings 数据"
+          :fallback="{ id: 'archive', title: '文章归档', url: '/timeline', introduction: '按时间回顾已发布的文章。' }"
         />
       </div>
 
       <!-- 赞赏区（内嵌，仅在获取到赞赏码图片时显示） -->
-      <div v-if="!sponsorshipEmpty" ref="sponsorshipRef" class="about-section sponsorship-section shadow-box">
+      <div v-if="sponsorshipImg" ref="sponsorshipRef" class="about-section sponsorship-section shadow-box">
         <h2 class="section-title">Sponsorship</h2>
         <div class="sponsorship-wrap">
           <img
-            v-if="sponsorshipImg"
             :src="sponsorshipImg"
+            @error="sponsorshipImg = ''"
             alt="赞赏码"
             class="sponsorship-img"
           />
@@ -105,12 +102,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount, defineAsyncComponent } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, defineAsyncComponent, watch } from 'vue'
 import type { Ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
 import { Coin } from '@element-plus/icons-vue'
-import { useUiStore } from '@/stores'
+import { useUiStore, useWebInfoStore } from '@/stores'
+import { getAboutProjects } from '@/api/modules/about'
 
 // 异步导入组件
 const contribHeatmap = defineAsyncComponent(() => import('@/components/business/about/ContribHeatmap.vue'))
@@ -120,12 +117,10 @@ const guestBook = defineAsyncComponent(() => import('@/components/business/about
 // stores
 const router = useRouter()
 const uiStore = useUiStore()
+const webInfoStore = useWebInfoStore()
 const mobile = computed(() => uiStore.mobile)
 
 // ===== 数据获取 =====
-const programsList = ref<any[]>([])
-const learningsList = ref<any[]>([])
-const sponsorshipEmpty = ref(true)
 const sponsorshipImg = ref('')
 
 // TOC refs
@@ -141,39 +136,20 @@ const tocItems = computed(() => {
     { id: 'programs', label: 'Programs' },
     { id: 'learnings', label: 'Learnings' },
   ]
-  if (!sponsorshipEmpty.value) {
+  if (sponsorshipImg.value) {
     items.push({ id: 'sponsorship', label: 'Sponsorship' })
   }
   items.push({ id: 'guestbook', label: 'Guest Book' })
   return items
 })
 
-// ===== 赞赏码图片（从资源路径 API 获取，classify = 'sponsorship'）=====
-// 端点 /webInfo/listResourcePath 当前 404（后端接口路径已变更），切换为 resAgg 端点
-async function loadSponsorship(): Promise<void> {
+async function loadSponsorship() {
   try {
-    const { getAboutProjects } = await import('@/api/modules/about')
-    const res: any = await getAboutProjects('sponsorship')
-    const record = res?.list?.[0]
-    if (record?.url) {
-      sponsorshipImg.value = record.url
-      sponsorshipEmpty.value = false
-    }
-  } catch (e) {
-    console.error('[sponsorship] load failed', e)
-  }
-}
-
-// ===== 项目列表 =====
-async function loadProjects(): Promise<void> {
-  try {
-    const { getAboutProjects } = await import('@/api/modules/about')
-    const programs: any = await getAboutProjects('Programs')
-    programsList.value = programs?.list ?? []
-    const learnings: any = await getAboutProjects('Learnings')
-    learningsList.value = learnings?.list ?? []
-  } catch (e: any) {
-    ElMessage.error(e?.message || '获取项目列表失败')
+    const { list } = await getAboutProjects('sponsorship')
+    sponsorshipImg.value = list[0]?.url ?? ''
+  } catch {
+    // 未启用或不可用时同时隐藏赞赏入口和目录项，不影响项目或留言。
+    sponsorshipImg.value = ''
   }
 }
 
@@ -186,7 +162,8 @@ function scrollTo(id: string): void {
     guestbook: guestBookRef,
   }
   const el = map[id]?.value
-  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  if (!el) return
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' })
   activeSection.value = id
 }
 
@@ -207,11 +184,12 @@ function openActiveSection(): void {
 let scrollObserver: IntersectionObserver | null = null
 
 function setupTocObserver(): void {
+  scrollObserver?.disconnect()
   if (mobile.value || !('IntersectionObserver' in window)) return
   const sections: { el: HTMLElement | null; id: string }[] = [
     { el: programsRef.value, id: 'programs' },
     { el: learningsRef.value, id: 'learnings' },
-    ...(sponsorshipEmpty.value ? [] : [{ el: sponsorshipRef.value, id: 'sponsorship' }]),
+    ...(sponsorshipImg.value ? [{ el: sponsorshipRef.value, id: 'sponsorship' }] : []),
     { el: guestBookRef.value, id: 'guestbook' },
   ]
   scrollObserver = new IntersectionObserver((entries) => {
@@ -226,11 +204,14 @@ function setupTocObserver(): void {
 }
 
 // ===== 生命周期 =====
-onMounted(async () => {
-  await loadProjects()
-  loadSponsorship()
-  setTimeout(setupTocObserver, 300)
+onMounted(() => {
+  setupTocObserver()
+  void loadSponsorship()
 })
+watch([mobile, sponsorshipImg], () => {
+  if (!sponsorshipImg.value && activeSection.value === 'sponsorship') activeSection.value = 'programs'
+  setupTocObserver()
+}, { flush: 'post' })
 
 onBeforeUnmount(() => {
   scrollObserver?.disconnect()

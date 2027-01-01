@@ -104,18 +104,23 @@
             <el-option v-for="(label, key) in musicPlatforms" :key="key" :label="label" :value="key" />
           </el-select>
         </el-form-item>
+        <el-form-item v-if="isAbout" label="分区">
+          <el-select v-model="resourcePath.classify" placeholder="选择关于页分区">
+            <el-option v-for="(label, key) in aboutSections" :key="key" :label="label" :value="key" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="标题">
           <el-input maxlength="60" v-model="resourcePath.title" />
         </el-form-item>
-        <el-form-item label="分类">
+        <el-form-item v-if="!isAbout" label="分类">
           <el-input :disabled="!['friendUrl', 'lovePhoto', 'funny', 'favorites'].includes(resourcePath.type)"
                     maxlength="30" v-model="resourcePath.classify" />
         </el-form-item>
-        <el-form-item label="简介">
-          <el-input :disabled="!['friendUrl', 'favorites', 'funny'].includes(resourcePath.type)"
-                    class="pro-field--full" maxlength="1000" v-model="resourcePath.introduction" />
+        <el-form-item v-if="!isSponsor" label="简介">
+          <el-input :disabled="!['friendUrl', 'favorites', 'funny', 'about'].includes(resourcePath.type)"
+                    class="pro-field--full" :maxlength="isAbout ? 255 : 1000" v-model="resourcePath.introduction" />
         </el-form-item>
-        <el-form-item label="封面">
+        <el-form-item v-if="!isAbout" label="封面">
           <div class="field-inline">
             <el-input v-model="resourcePath.cover" />
             <el-button type="primary" @click="addResourcePathCover">上传</el-button>
@@ -132,13 +137,21 @@
             {{ platform === 'qq' ? '访客将在 QQ 音乐打开歌单' : '支持加载歌单播放器，也可跳转到原平台' }}
           </div>
         </el-form-item>
+        <el-form-item v-else-if="isAbout" :label="isSponsor ? '赞赏码' : '链接'">
+          <div class="field-inline">
+            <el-input v-model="resourcePath.url" maxlength="255"
+                      :placeholder="isSponsor ? '填写图片地址或上传赞赏码' : '站内路径 /… 或 https://…'" />
+            <el-button v-if="isSponsor" type="primary" @click="addResourcePathCover">上传</el-button>
+          </div>
+          <div v-if="isSponsor" class="music-hint">关于页显示最近发布的有效赞赏码。</div>
+        </el-form-item>
         <el-form-item v-else label="链接">
           <el-input :disabled="!['friendUrl', 'favorites'].includes(resourcePath.type)" v-model="resourcePath.url" />
         </el-form-item>
-        <el-form-item v-if="isMusic" label="公开">
-          <el-switch v-model="resourcePath.status" active-text="在音乐页显示" />
+        <el-form-item v-if="isMusic || isAbout" label="公开">
+          <el-switch v-model="resourcePath.status" :active-text="isAbout ? '在关于页显示' : '在音乐页显示'" />
         </el-form-item>
-        <el-form-item v-if="!isMusic" label="备注">
+        <el-form-item v-if="!isMusic && !isAbout" label="备注">
           <el-input disabled
                     maxlength="1000" v-model="resourcePath.remark" type="textarea" :rows="3" />
         </el-form-item>
@@ -154,6 +167,7 @@
 <script setup>
 import { ref, reactive, onMounted, computed } from 'vue';
 import { musicPlatforms, parseMusicSource } from '@/utils/musicSource';
+import { aboutSections, aboutLink } from '@/utils/aboutResources';
 import ContentState from '@/components/base/ContentState.vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Grid } from '@element-plus/icons-vue';
@@ -165,6 +179,7 @@ const resourceTypes = ref([
   {label: "友链", value: "friendUrl"},
   {label: "恋爱图片", value: "lovePhoto"},
   {label: "音乐", value: "funny"},
+  {label: "关于页", value: "about"},
   {label: "收藏夹", value: "favorites"}
 ]);
 
@@ -185,6 +200,8 @@ const updating = reactive(new Set());
 const platform = ref('netease');
 const musicInput = ref('');
 const isMusic = computed(() => resourcePath.type === 'funny');
+const isAbout = computed(() => resourcePath.type === 'about');
+const isSponsor = computed(() => isAbout.value && resourcePath.classify === 'sponsorship');
 const musicSource = computed(() => parseMusicSource(musicInput.value, platform.value));
 const musicError = computed(() => platform.value === 'audio'
   ? '请填写有效的自管音频地址'
@@ -205,7 +222,8 @@ const resourcePath = reactive({
 
 // 方法实现
 const addPicture = (res) => {
-  resourcePath.cover = res;
+  if (isSponsor.value) resourcePath.url = res;
+  else resourcePath.cover = res;
   coverDialog.value = false;
 };
 
@@ -243,7 +261,9 @@ const addResourcePathCover = () => {
 };
 
 const changeType = () => {
-  if (!isUpdate.value) resourcePath.status = isMusic.value ? false : undefined;
+  if (isAbout.value) resourcePath.classify = 'Programs';
+  else if (Object.hasOwn(aboutSections, resourcePath.classify)) resourcePath.classify = '';
+  if (!isUpdate.value) resourcePath.status = isMusic.value || isAbout.value ? false : undefined;
 };
 
 const openCreate = () => {
@@ -265,6 +285,18 @@ const addResourcePath = async () => {
   }
   const payload = { ...resourcePath, title: resourcePath.title.trim() };
   if (isMusic.value) payload.url = musicSource.value.url;
+  if (isAbout.value) {
+    if (!Object.hasOwn(aboutSections, payload.classify)) {
+      ElMessage.warning('请选择关于页分区');
+      return;
+    }
+    payload.url = aboutLink(payload.url);
+    if (!payload.url || payload.url.length > 255) {
+      ElMessage.warning('请填写有效的站内路径或 HTTP(S) 地址，最长 255 个字符');
+      return;
+    }
+    if (isSponsor.value) payload.introduction = '';
+  }
   saving.value = true;
   try {
     if (isUpdate.value) {

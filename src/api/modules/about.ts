@@ -1,7 +1,9 @@
-import request from '@/utils/request';
 import { getAbout } from '../generated/about';
+import { getWeblinks } from '../generated/weblinks';
+import { aboutLink, type AboutSection } from '@/utils/aboutResources';
 
 const about = getAbout();
+const links = getWeblinks();
 
 export interface GitHubWeekData {
   date: string;
@@ -77,19 +79,28 @@ export function weekDate(monday: string, index: number) {
   return new Date(Date.parse(monday) + index * 86400000).toISOString().slice(0, 10);
 }
 
-// 项目卡片（使用 resAgg 端点，classify 区分 Programs / Learnings）
-export const ABOUT_PROJECT_CLASSIFY = ['Programs', 'Learnings'] as const;
+export interface ProjectItem {
+  id: string;
+  title: string;
+  url: string;
+  introduction?: string;
+}
 
-/**
- * 获取关于页项目卡片数据
- * 后端端点：POST /resAgg/listWeblinks，支持 classify 过滤（统一返回 PageResult，数据在 list）
- * @returns { list, total }
- */
-export const getAboutProjects = async (classify: string): Promise<{ list: any[]; total: number }> => {
-  const res = await request.post<{ list?: any[]; total?: number }>(
-    '/resAgg/listWeblinks',
-    { pageNum: 1, pageSize: 50, classify }, { authScope: 'anonymous' }
+export async function getAboutProjects(classify: AboutSection, pageNum = 1) {
+  // 与后台共用带 introduction 映射的接口。兼容早期通过收藏夹手动填入的同名分类。
+  const pageSize = 50;
+  const page = await links.listWeblinks(
+    { classify, status: true, pageNum, pageSize }, { authScope: 'anonymous' }
   );
-  const data = res.data ?? { list: [], total: 0 };
-  return { list: data.list ?? [], total: data.total ?? 0 };
-};
+  if (!Array.isArray(page?.list)) throw new Error('关于页资源响应格式错误');
+  const list: ProjectItem[] = [];
+  for (const row of page.list) {
+    if (!row?.id || row.status !== true || (row.type !== 'about' && row.type !== 'favorites')
+        || row.classify?.trim().toLowerCase() !== classify.toLowerCase()) continue;
+    const title = row.title?.trim();
+    const url = aboutLink(row.url);
+    if (!title || !url) continue;
+    list.push({ id: String(row.id), title, url, introduction: row.introduction?.trim() });
+  }
+  return { list, hasMore: pageNum * pageSize < (page.total ?? 0) };
+}

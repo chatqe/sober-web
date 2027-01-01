@@ -7,16 +7,20 @@
            target="_blank" rel="noopener noreferrer">@{{ data.login }} <span aria-hidden="true">↗</span></a>
       </div>
       <div class="year-picker">
-        <button type="button" :disabled="year <= maxYear - 3" aria-label="上一年" @click="year--">‹</button>
+        <button type="button" :disabled="year <= minYear" aria-label="上一年" @click="load(year - 1)">‹</button>
         <span>{{ year }}</span>
-        <button type="button" :disabled="year >= maxYear" aria-label="下一年" @click="year++">›</button>
+        <button type="button" :disabled="year >= maxYear" aria-label="下一年" @click="load(year + 1)">›</button>
       </div>
     </div>
 
     <ContentState v-if="loading" loading text="正在加载贡献日历…" />
-    <ContentState v-else-if="!data || !chart" retry text="暂时无法获取 GitHub 贡献数据" @retry="load" />
+    <ContentState v-else-if="!data || !chart" retry text="暂时无法获取 GitHub 贡献数据" @retry="load(year)" />
     <template v-else>
       <template v-if="data.commits">
+        <div v-if="showingHistory" class="year-note">
+          <span>{{ maxYear }} 年默认分支暂无提交，先展示 {{ year }} 年记录。</span>
+          <button type="button" @click="load(maxYear)">查看 {{ maxYear }} 年</button>
+        </div>
         <div v-if="data.commits.repositories.some(repo => repo.alias)" class="repo-picker" role="group" aria-label="按仓库筛选">
           <button type="button" :aria-pressed="alias === ''" @click="selectRepo('')">全部仓库</button>
           <button v-for="repo in data.commits.repositories" :key="repo.alias" type="button"
@@ -50,7 +54,9 @@
           </div>
         </div>
         <div class="sync-info">
-          <span v-if="!chart.total">所选范围暂无提交</span>
+          <span v-if="!data.total">{{ year }} 年默认分支暂无提交</span>
+          <span v-else-if="!chart.total">所选范围暂无提交</span>
+          <span v-else>仅统计默认分支上的个人提交</span>
           <span v-if="chart.hasUnknown">空框表示尚未采集的日期</span>
           <time :datetime="data.commits.syncedAt">同步于 {{ syncTime(data.commits.syncedAt) }}（北京时间）</time>
         </div>
@@ -60,14 +66,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import ContentState from '@/components/base/ContentState.vue'
 import { getGitHubContributions, type GitHubContributionsData } from '@/api/modules/about'
 import HeatmapCalendar from './HeatmapCalendar.vue'
 import { heatmap, repoName, syncTime, typeName } from './heatmap'
 
 const maxYear = Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Shanghai', year: 'numeric' }).format(new Date()))
+const minYear = maxYear - 3
 const year = ref(maxYear)
+const showingHistory = ref(false)
 const data = shallowRef<GitHubContributionsData | null>(null)
 const loading = ref(false)
 const alias = ref('')
@@ -85,21 +93,38 @@ function selectRepo(value: string) {
   type.value = ''
 }
 
-async function load() {
+async function load(target: number, initial = false) {
   const version = ++requestId
+  year.value = target
+  showingHistory.value = false
   loading.value = true
   data.value = null
   selectRepo('')
   try {
-    const response = await getGitHubContributions(year.value)
-    if (version === requestId) data.value = response
+    const response = await getGitHubContributions(target)
+    if (version !== requestId) return
+    data.value = response
+    // 只在首次进入且当年有完整的零提交快照时回看。手动切年始终尊重用户的选择。
+    if (initial && response?.commits && !response.total) {
+      for (let previous = target - 1; previous >= minYear; previous--) {
+        const history = await getGitHubContributions(previous)
+        if (version !== requestId) return
+        if (history?.commits && history.login === response.login && history.total > 0) {
+          year.value = previous
+          data.value = history
+          showingHistory.value = true
+          break
+        }
+      }
+    }
   } catch {
     // 请求层处理异常，这里保留年份切换和重试。
   } finally {
     if (version === requestId) loading.value = false
   }
 }
-watch(year, load, { immediate: true })
+void load(maxYear, true)
+onBeforeUnmount(() => { requestId++ })
 </script>
 
 <style scoped>
@@ -123,6 +148,20 @@ watch(year, load, { immediate: true })
 .identity h2 { margin: 0; font-size: 18px; font-weight: 600; }
 .identity a, .sync-info { font-size: 12px; color: var(--greyFont); overflow-wrap: anywhere; }
 .identity a:hover { color: var(--fontColor); }
+.year-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 13px;
+  color: var(--greyFont);
+}
+.year-note button {
+  color: var(--fontColor);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 5px 0;
+}
 button {
   border: 0;
   padding: 0;

@@ -125,17 +125,63 @@ it('切换仓库和类型在本地重算统计，悬停展示单日明细，切�
   expect(http).toHaveBeenCalledTimes(2)
 })
 
+function noCommits(year: number) {
+  return {
+    ...workerCalendar(year), total: 0, repositories: [{ alias: '', days: {} }],
+    weeks: [{ date: year + '-01-05', counts: [0, 0, 0, 0, 0, null, null] }],
+  }
+}
+
 it('合并展示不暴露仓库选择器，零数据保留日历，未同步日期不可点击', async () => {
-  http.mockImplementation(({ params }) => Promise.resolve({
-    ...workerCalendar(params.year), total: 0, repositories: [{ alias: '', days: {} }],
-    weeks: [{ date: params.year + '-01-05', counts: [0, 0, 0, 0, 0, null, null] }],
-  }))
+  http.mockImplementation(({ params }) => Promise.resolve(noCommits(params.year)))
   const host = mount()
-  await vi.waitFor(() => expect(host.textContent).toContain('所选范围暂无提交'))
+  await vi.waitFor(() => expect(host.textContent).toContain('默认分支暂无提交'))
   expect(host.querySelector('.repo-picker')).toBeNull()
   expect(host.querySelector('.distribution')).toBeNull()
   expect(host.querySelectorAll('.contrib-chart button:disabled')).toHaveLength(2)
   expect(host.querySelectorAll('.contrib-chart button[tabindex="0"]')).toHaveLength(1)
+})
+
+it('首次进入在当年为零时展示最近有提交的同一账号年份，用户仍可明确选回当年', async () => {
+  http.mockImplementationOnce(({ params }) => Promise.resolve(noCommits(params.year)))
+    .mockResolvedValueOnce(null)
+    .mockImplementationOnce(({ params }) => Promise.resolve(workerCalendar(params.year)))
+    .mockImplementation(({ params }) => Promise.resolve(noCommits(params.year)))
+  const host = mount()
+  const current = http.mock.calls[0][0].params.year
+  await vi.waitFor(() => expect(host.querySelector('.stats strong')?.textContent).toBe('12'))
+  expect(host.querySelector('.year-picker span')?.textContent).toBe(String(current - 2))
+  expect(host.querySelector('.year-note')?.textContent).toContain(current + ' 年默认分支暂无提交')
+  host.querySelector<HTMLButtonElement>('.year-note button')!.click()
+  await vi.waitFor(() => expect(host.querySelector('.stats strong')?.textContent).toBe('0'))
+  expect(host.querySelector('.year-picker span')?.textContent).toBe(String(current))
+  expect(host.querySelector('.year-note')).toBeNull()
+  expect(http.mock.calls.map(([req]) => req.params.year)).toEqual([current, current - 1, current - 2, current])
+})
+
+it('历史年份账号不符或读取失败时保留当年的有效零值', async () => {
+  http.mockImplementationOnce(({ params }) => Promise.resolve(noCommits(params.year)))
+    .mockImplementationOnce(({ params }) => Promise.resolve({ ...workerCalendar(params.year), login: 'other' }))
+    .mockRejectedValueOnce(new Error('offline'))
+  const host = mount()
+  await vi.waitFor(() => expect(host.querySelector('.stats strong')?.textContent).toBe('0'))
+  expect(host.querySelector('.year-picker span')?.textContent).toBe(String(http.mock.calls[0][0].params.year))
+  expect(host.querySelector('.identity a')?.textContent).toContain('@demo')
+})
+
+it('历史快照迟到时不覆盖用户主动选定的年份', async () => {
+  let finish!: (value: unknown) => void
+  http.mockImplementationOnce(({ params }) => Promise.resolve(noCommits(params.year)))
+    .mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    .mockImplementation(({ params }) => Promise.resolve(noCommits(params.year)))
+  const host = mount()
+  await vi.waitFor(() => expect(http).toHaveBeenCalledTimes(2))
+  host.querySelector<HTMLButtonElement>('[aria-label="上一年"]')!.click()
+  await vi.waitFor(() => expect(http).toHaveBeenCalledTimes(3))
+  finish(workerCalendar(http.mock.calls[1][0].params.year))
+  await nextTick()
+  await vi.waitFor(() => expect(host.querySelector('.stats strong')?.textContent).toBe('0'))
+  expect(host.querySelector('.year-note')).toBeNull()
 })
 
 it('仓库合计与日历不一致时拒绝数据，重试后恢复', async () => {

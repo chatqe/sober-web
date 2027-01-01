@@ -1,97 +1,60 @@
 <template>
-  <div v-if="!isEmpty(items)" class="project-group">
+  <section class="project-group">
     <h2 class="project-group-title">{{ title }}</h2>
-    <div class="project-cards">
-      <div
-        v-for="item in items"
-        :key="item.id ?? item.title"
-        class="project-card"
-      >
-        <!-- 右上角角标图标（对齐 ragnote：Programs 分支图标 / Learnings 文档图标） -->
-        <el-icon class="project-card-corner">
-          <Share v-if="cornerIcon === 'branch'" />
+    <div v-if="cards.length" class="project-cards">
+      <a v-for="item in cards" :key="item.id" class="project-card" :href="item.url"
+         :target="item.url.startsWith('/') ? undefined : '_blank'" rel="noopener noreferrer">
+        <el-icon class="project-card-corner" aria-hidden="true">
+          <Share v-if="title === 'Programs'" />
           <Document v-else />
         </el-icon>
-
-        <div class="project-card-main">
-          <div class="project-card-title" @click="openUrl(item.url)">
-            {{ item.title }}
-            <el-icon v-if="item.url"><Link /></el-icon>
-          </div>
-          <div class="project-card-desc">{{ item.introduction }}</div>
-        </div>
-
-        <div class="project-card-links">
-          <el-button
-            v-if="item.url"
-            circle
-            size="small"
-            title="源码"
-            @click="openUrl(item.url)"
-          >
-            <el-icon><Link /></el-icon>
-          </el-button>
-          <el-button
-            v-if="!$common.isEmpty(item.demonstration)"
-            circle
-            size="small"
-            title="演示"
-            @click="openUrl(item.demonstration)"
-          >
-            <el-icon><View /></el-icon>
-          </el-button>
-          <el-button
-            v-if="!$common.isEmpty(item.docs)"
-            circle
-            size="small"
-            title="文档"
-            @click="openUrl(item.docs)"
-          >
-            <el-icon><Document /></el-icon>
-          </el-button>
-        </div>
-      </div>
+        <span class="project-card-title">{{ item.title }}</span>
+        <span v-if="item.introduction" class="project-card-desc">{{ item.introduction }}</span>
+        <span class="project-card-link">
+          <el-icon aria-hidden="true"><Link /></el-icon>
+          {{ item.url.startsWith('/') ? '站内入口' : '打开链接 ↗' }}
+        </span>
+      </a>
     </div>
-  </div>
-  <div v-else class="project-empty">
-    <el-empty :description="emptyText" :image-size="60" />
-  </div>
+    <ContentState v-if="loading" compact loading text="正在加载…" />
+    <ContentState v-else-if="failed" compact retry :text="title + ' 加载失败'" @retry="load" />
+    <button v-else-if="hasMore" class="project-more" type="button" @click="load">加载更多</button>
+  </section>
 </template>
 
 <script setup lang="ts">
-import { ElButton } from 'element-plus'
-import { Link, View, Document, Share } from '@element-plus/icons-vue'
-import { useCommon } from '@/composables/useCommon'
+import { computed, onMounted, ref } from 'vue'
+import { ElIcon } from 'element-plus'
+import { Link, Document, Share } from '@element-plus/icons-vue'
+import ContentState from '@/components/base/ContentState.vue'
+import { getAboutProjects, type ProjectItem } from '@/api/modules/about'
+import type { ProjectSection } from '@/utils/aboutResources'
 
-interface ProjectItem {
-  id?: number
-  title?: string
-  url?: string
-  introduction?: string
-  /** 扩展字段（资源路径 extraJson 里配置），没有则不渲染对应按钮 */
-  demonstration?: string
-  docs?: string
-  [key: string]: any
+const props = defineProps<{ title: ProjectSection; fallback: ProjectItem }>()
+const items = ref<ProjectItem[]>([])
+const loading = ref(true)
+const failed = ref(false)
+const hasMore = ref(false)
+let page = 1
+const cards = computed(() => items.value.length || loading.value || failed.value || hasMore.value
+  ? items.value : [props.fallback])
+
+async function load() {
+  failed.value = false
+  loading.value = true
+  try {
+    const result = await getAboutProjects(props.title, page)
+    items.value.push(...result.list)
+    hasMore.value = result.hasMore
+    page++
+  } catch {
+    failed.value = true
+  } finally {
+    loading.value = false
+  }
 }
-
-const props = withDefaults(defineProps<{
-  title: string
-  items: ProjectItem[]
-  emptyText?: string
-  /** 右上角角标图标：branch = 分支图标，其余默认文档图标 */
-  cornerIcon?: 'branch' | 'doc'
-}>(), {
-  items: () => [],
-  emptyText: '暂无数据',
-  cornerIcon: 'doc',
-})
-
-const $common = useCommon()
-const isEmpty = $common.isEmpty
-
-function openUrl(url?: string): void {
-  if (url) window.open(url, '_blank', 'noopener')
-}</script>
+onMounted(load)
+</script>
 
 <style scoped>
 .project-group {
@@ -107,7 +70,7 @@ function openUrl(url?: string): void {
 
 .project-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
   gap: 16px;
 }
 
@@ -116,7 +79,12 @@ function openUrl(url?: string): void {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  box-sizing: border-box;
+  min-width: 0;
   min-height: 130px;
+  color: var(--fontColor);
+  overflow-wrap: anywhere;
+  text-decoration: none;
   background: var(--white);
   border-radius: 12px;
   padding: 18px 20px;
@@ -145,57 +113,36 @@ function openUrl(url?: string): void {
   color: var(--fontColor);
 }
 
-.project-card-main {
-  flex: 1;
-}
-
 .project-card-title {
+  padding-right: 22px;
   font-size: 17px;
   font-weight: 600;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
 }
-
-.project-card-title:hover {
-  color: var(--lightGreen);
-}
-
+.project-card:hover .project-card-title,
+.project-card:focus-visible .project-card-title { text-decoration: underline; }
 .project-card-desc {
-  margin-top: 10px;
+  margin: 8px 0;
+  color: var(--greyFont);
   font-size: 14px;
   line-height: 1.5;
+}
+.project-card-link {
+  margin-top: auto;
+  padding-top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: var(--greyFont);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  font-size: 13px;
 }
-
-.project-card-links {
-  display: flex;
-  gap: 8px;
-  margin-top: 14px;
-}
-
-/* 灰底圆形链接按钮（对齐 ragnote） */
-.project-card-links .el-button.is-circle {
-  width: 30px;
-  height: 30px;
-  border: none;
-  background: var(--maxMaxLightGray, #f0f0f0);
+.project-more {
+  display: block;
+  margin: 12px auto;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--maxMaxLightGray);
   color: var(--fontColor);
-  transition: background-color 0.2s, color 0.2s;
-}
-
-.project-card-links .el-button.is-circle:hover {
-  background: var(--lightGray, #e4e4e4);
-  color: var(--themeBackground);
-}
-
-.project-empty {
-  padding: 20px 0;
+  cursor: pointer;
 }
 </style>
