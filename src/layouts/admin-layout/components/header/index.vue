@@ -19,25 +19,28 @@
         </div>
       </div>
       <div class="header-right">
-        <button type="button" class="search-box" @click="searchOpen = true">
+        <button type="button" class="search-box" aria-label="搜索后台页面" @click="searchOpen = true">
           <el-icon class="search-icon"><Search /></el-icon>
           <span class="search-placeholder">搜索</span>
           <kbd>Ctrl K</kbd>
         </button>
         <el-dialog v-model="searchOpen" title="搜索后台页面" width="min(92vw, 480px)"
                    append-to-body @opened="searchInput?.focus()" @closed="keyword = ''">
-          <el-input ref="searchInput" v-model="keyword" placeholder="输入页面名称，回车打开第一项"
-                    clearable @keyup.enter="openPage(results[0]?.index)" />
-          <div class="page-results">
-            <button v-for="page in results" :key="page.index" type="button" @click="openPage(page.index)">
+          <el-input ref="searchInput" v-model="keyword" placeholder="输入页面名称或路径，↑↓ 选择，回车打开"
+                    clearable @keydown="navigateResults" />
+          <div ref="resultList" class="page-results">
+            <button v-for="(page, index) in results" :key="page.index" type="button"
+                    :class="{ active: index === selected }" :aria-current="index === selected ? 'true' : undefined"
+                    @click="openPage(page.index)">
               {{ page.title }}
             </button>
             <p v-if="!results.length" role="status">没有匹配的页面</p>
           </div>
         </el-dialog>
-        <div class="icon-btn" @click="router.push('/')">
+        <ReviewPanel v-if="authStore.adminCanManage" />
+        <button class="icon-btn" type="button" aria-label="打开网站首页" title="网站首页" @click="router.push('/')">
           <el-icon><House /></el-icon>
-        </div>
+        </button>
         <el-tooltip :content="isFullscreen ? '退出全屏' : '全屏'" placement="bottom" :show-timeout="200">
           <div class="icon-btn" @click="toggleFullscreen">
             <el-icon>
@@ -141,6 +144,7 @@ import { authApi } from '@/api/index.js'
 import { useAdminMenu } from '../../useAdminMenu'
 import { adminHome } from '@/auth/navigation'
 import TabBar from '../tags-view/index.vue'
+import ReviewPanel from './ReviewPanel.vue'
 
 interface AdminUser {
   id?: number
@@ -166,15 +170,36 @@ const results = computed<Page[]>(() => {
   const pages: Page[] = menu.value.flatMap(item => item.subs?.length
     ? item.subs.map((sub: Page) => ({ index: sub.index, title: item.title + ' / ' + sub.title }))
     : [item])
-  return pages.filter(page => page.title.includes(keyword.value.trim()))
+  const query = keyword.value.trim().toLowerCase()
+  return pages.filter(page => page.title.toLowerCase().includes(query) || page.index.toLowerCase().includes(query))
 })
+const selected = ref(0)
+const resultList = ref<HTMLElement>()
+watch([keyword, searchOpen], () => {
+  selected.value = 0
+  if (resultList.value) resultList.value.scrollTop = 0
+})
+
+function navigateResults(event: KeyboardEvent) {
+  if (event.isComposing || !results.value.length) return
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    openPage(results.value[selected.value]?.index)
+    return
+  }
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+  event.preventDefault()
+  const length = results.value.length
+  selected.value = (selected.value + (event.key === 'ArrowDown' ? 1 : -1) + length) % length
+  resultList.value?.children[selected.value]?.scrollIntoView({ block: 'nearest' })
+}
 function openPage(path?: string) {
   if (!path) return
   searchOpen.value = false
   router.push(path)
 }
 function shortcut(event: KeyboardEvent) {
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+  if (!event.isComposing && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault()
     searchOpen.value = true
   }
@@ -314,18 +339,7 @@ const logout = async (): Promise<void> => {
   }
 }
 
-/* 带红点/绿点徽章 */
-.notification-btn .badge,
-.message-btn .badge {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-}
-.badge-red   { background: #ef4444; }
-.badge-green { background: #22c55e; }
+button.icon-btn { border: 0; background: transparent; padding: 0; font: inherit; }
 
 /* 左侧 */
 .header-left {
@@ -361,7 +375,7 @@ const logout = async (): Promise<void> => {
   display: block; width: 100%; text-align: left; border: 0; background: transparent;
   color: inherit; padding: 12px; cursor: pointer;
 }
-.page-results button:hover, .page-results button:focus-visible { background: var(--el-fill-color); }
+.page-results button.active, .page-results button:hover, .page-results button:focus-visible { background: var(--el-fill-color); }
 /* 搜索框 */
 .search-box {
   display: flex;
@@ -443,5 +457,14 @@ const logout = async (): Promise<void> => {
 @media (prefers-reduced-motion: reduce) {
   .user-badge,
   .user-arrow { transition: none; }
+}
+@media (max-width: 1024px) {
+  .search-box kbd, .breadcrumb { display: none; }
+}
+@media (max-width: 840px) {
+  .search-box { width: 34px; height: 34px; padding: 0; justify-content: center; margin: 0; }
+  .search-placeholder, .user-badge-name, .header-divider { display: none; }
+  .header-main { padding: 0 8px; }
+  .header-left, .header-right { gap: 1px; }
 }
 </style>

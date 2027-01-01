@@ -21,7 +21,7 @@
       </template>
       <ContentState v-if="failed" retry text="评论加载失败" @retry="getComments" />
       <el-table v-else :data="comments" border class="table" stripe header-cell-class-name="table-header">
-        <el-table-column prop="id" label="ID" width="80" align="center" />
+        <el-table-column prop="id" label="ID" width="106" align="center" show-overflow-tooltip />
         <el-table-column label="评论者" width="130" align="left" show-overflow-tooltip>
           <template #default="{ row }">{{ row.authorName || row.username || '-' }}</template>
         </el-table-column>
@@ -57,6 +57,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, reactive, computed } from 'vue'
+import { useRoute } from 'vue-router'
 import type { Ref } from 'vue'
 import { useAuthStore } from '@/stores'
 import ContentState from '@/components/base/ContentState.vue'
@@ -94,6 +95,7 @@ interface Pagination {
 
 const pending = reactive(new Set<string>())
 const authStore = useAuthStore();
+const route = useRoute();
 
 // 站长与管理员都走后台全量评论接口
 const isAdmin = computed(() => {
@@ -106,7 +108,7 @@ const pagination: Ref<Pagination> = ref({
   total: 0,
   bizId: '',
   commentType: "",
-  reportedOnly: false
+  reportedOnly: isAdmin.value && route.query.reportedOnly === '1'
 });
 const comments: Ref<Comment[]> = ref([]);
 const loading = ref(false);
