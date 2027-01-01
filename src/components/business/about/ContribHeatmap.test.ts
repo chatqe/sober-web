@@ -135,7 +135,12 @@ function noCommits(year: number) {
 it('合并展示不暴露仓库选择器，零数据保留日历，未同步日期不可点击', async () => {
   http.mockImplementation(({ params }) => Promise.resolve(noCommits(params.year)))
   const host = mount()
-  await vi.waitFor(() => expect(host.textContent).toContain('默认分支暂无提交'))
+  await vi.waitFor(() => expect(host.textContent).toContain('默认分支未匹配到 @demo 的提交'))
+  const details = host.querySelector<HTMLDetailsElement>('.zero-summary details')!
+  expect(details.open).toBe(false)
+  details.querySelector('summary')!.click()
+  expect(details.open).toBe(true)
+  expect(details.textContent).toContain('未关联邮箱')
   expect(host.querySelector('.repo-picker')).toBeNull()
   expect(host.querySelector('.distribution')).toBeNull()
   expect(host.querySelectorAll('.contrib-chart button:disabled')).toHaveLength(2)
@@ -151,7 +156,7 @@ it('首次进入在当年为零时展示最近有提交的同一账号年份，�
   const current = http.mock.calls[0][0].params.year
   await vi.waitFor(() => expect(host.querySelector('.stats strong')?.textContent).toBe('12'))
   expect(host.querySelector('.year-picker span')?.textContent).toBe(String(current - 2))
-  expect(host.querySelector('.year-note')?.textContent).toContain(current + ' 年默认分支暂无提交')
+  expect(host.querySelector('.year-note')?.textContent).toContain(current + ' 年默认分支未匹配到 @demo 的提交')
   host.querySelector<HTMLButtonElement>('.year-note button')!.click()
   await vi.waitFor(() => expect(host.querySelector('.stats strong')?.textContent).toBe('0'))
   expect(host.querySelector('.year-picker span')?.textContent).toBe(String(current))

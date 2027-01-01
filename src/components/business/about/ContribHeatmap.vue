@@ -18,7 +18,7 @@
     <template v-else>
       <template v-if="data.commits">
         <div v-if="showingHistory" class="year-note">
-          <span>{{ maxYear }} 年默认分支暂无提交，先展示 {{ year }} 年记录。</span>
+          <span>{{ maxYear }} 年默认分支未匹配到 @{{ data.login }} 的提交，先展示 {{ year }} 年记录。</span>
           <button type="button" @click="load(maxYear)">查看 {{ maxYear }} 年</button>
         </div>
         <div v-if="data.commits.repositories.some(repo => repo.alias)" class="repo-picker" role="group" aria-label="按仓库筛选">
@@ -54,7 +54,13 @@
           </div>
         </div>
         <div class="sync-info">
-          <span v-if="!data.total">{{ year }} 年默认分支暂无提交</span>
+          <div v-if="!data.total" class="zero-summary">
+            <span>{{ year }} 年默认分支未匹配到 @{{ data.login }} 的提交</span>
+            <details>
+              <summary>为什么显示 0？</summary>
+              只统计已接入仓库中，GitHub 归到此账号的默认分支提交。其他分支上的提交、使用未关联邮箱的提交可能不会计入。
+            </details>
+          </div>
           <span v-else-if="!chart.total">所选范围暂无提交</span>
           <span v-else>仅统计默认分支上的个人提交</span>
           <span v-if="chart.hasUnknown">空框表示尚未采集的日期</span>
@@ -209,6 +215,9 @@ button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .types span { color: var(--greyFont); font-size: 12px; font-weight: 400; }
 .sync-info { margin-top: 10px; line-height: 1.6; }
 .sync-info time { margin-left: auto; }
+.zero-summary { width: 100%; }
+.zero-summary summary { cursor: pointer; color: var(--primary-blue); width: fit-content; }
+.zero-summary details { max-width: 60ch; }
 @container (max-width: 580px) {
   .stats { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 6px; margin: 16px 0 12px; }
   .stats strong { font-size: 22px; }
