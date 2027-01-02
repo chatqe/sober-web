@@ -1,9 +1,9 @@
 <template>
-  <div class="about-page my-animation-slide-bottom">
+  <div class="about-page my-animation-hideToShow">
     <div class="about-container">
       <!-- 页头：返回胶囊 + 左对齐大标题（对齐 ragnote /projects） -->
       <div class="about-header">
-        <button class="back-btn" type="button" @click="goBack">
+        <button ref="backRef" class="back-btn" type="button" @click="goBack">
           <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M15 5l-7 7 7 7"/></svg>
           Back
         </button>
@@ -11,65 +11,66 @@
       </div>
 
       <!-- 正文主列：与右侧 TOC 并排，TOC 不再挤占正文末尾空间 -->
-      <div class="about-main">
+      <div ref="mainRef" class="about-main">
         <!-- GitHub 贡献热力图 -->
         <contrib-heatmap />
 
         <!-- 说明文案 + 赞赏按钮 -->
-      <div class="about-info my-animation-slide-bottom">
-        <div class="about-info-text">
-          <p>这里整理了我的项目和学习记录。点击卡片可以查看详情。</p>
-          <p>有想法或建议，欢迎在下方留言。</p>
+        <div class="about-info">
+          <div class="about-info-text">
+            <p>这里整理了我的项目和学习记录。点击卡片可以查看详情。</p>
+            <p>有想法或建议，欢迎在下方留言。</p>
+          </div>
+          <div v-if="sponsorshipImg" class="about-info-action">
+            <button class="sponsor-btn" type="button" @click="scrollTo('sponsorship')">
+              <el-icon><Coin /></el-icon>
+              赞赏我的工作
+            </button>
+          </div>
         </div>
-        <div v-if="sponsorshipImg" class="about-info-action">
-          <button class="sponsor-btn" @click="scrollTo('sponsorship')">
-            <el-icon><Coin /></el-icon>
-            赞赏我的工作
-          </button>
-        </div>
-      </div>
 
-      <!-- 项目列表：Programs -->
-      <div ref="programsRef" class="about-section" :id="'about-sections'">
-        <project-group
-          title="Programs"
-          :fallback="{ id: 'home', title: webInfoStore.webInfo?.webName || '个人博客', url: '/', introduction: '浏览本站的文章和随笔。' }"
-        />
-      </div>
-
-      <!-- 项目列表：Learnings -->
-      <div ref="learningsRef" class="about-section">
-        <project-group
-          title="Learnings"
-          :fallback="{ id: 'archive', title: '文章归档', url: '/timeline', introduction: '按时间回顾已发布的文章。' }"
-        />
-      </div>
-
-      <!-- 赞赏区（内嵌，仅在获取到赞赏码图片时显示） -->
-      <div v-if="sponsorshipImg" ref="sponsorshipRef" class="about-section sponsorship-section shadow-box">
-        <h2 class="section-title">Sponsorship</h2>
-        <div class="sponsorship-wrap">
-          <img
-            :src="sponsorshipImg"
-            @error="sponsorshipImg = ''"
-            alt="赞赏码"
-            class="sponsorship-img"
+        <!-- 项目列表：Programs -->
+        <section ref="programsRef" id="about-sections" class="about-section" tabindex="-1" aria-label="Programs">
+          <project-group
+            title="Programs"
+            :fallback="{ id: 'home', title: webInfoStore.webInfo?.webName || '个人博客', url: '/', introduction: '浏览本站的文章和随笔。' }"
           />
-          <p class="sponsorship-tip">感谢支持，请备注您的昵称以便联系~</p>
-        </div>
-      </div>
+        </section>
 
-      <!-- Guest Book（留言区，复用全站留言 API） -->
-      <div ref="guestBookRef" class="about-section">
-        <h2 class="section-title">Guest Book</h2>
-        <guest-book />
-      </div>
+        <!-- 项目列表：Learnings -->
+        <section ref="learningsRef" class="about-section" tabindex="-1" aria-label="Learnings">
+          <project-group
+            title="Learnings"
+            :fallback="{ id: 'archive', title: '文章归档', url: '/timeline', introduction: '按时间回顾已发布的文章。' }"
+          />
+        </section>
+
+        <!-- 赞赏区（内嵌，仅在获取到赞赏码图片时显示） -->
+        <section v-if="sponsorshipImg" ref="sponsorshipRef" class="about-section sponsorship-section shadow-box"
+                 tabindex="-1" aria-label="Sponsorship">
+          <h2 class="section-title">Sponsorship</h2>
+          <div class="sponsorship-wrap">
+            <img
+              :src="sponsorshipImg"
+              @error="sponsorshipImg = ''"
+              alt="赞赏码"
+              class="sponsorship-img"
+            />
+            <p class="sponsorship-tip">感谢支持，请备注您的昵称以便联系~</p>
+          </div>
+        </section>
+
+        <!-- Guest Book（留言区，复用全站留言 API） -->
+        <section ref="guestBookRef" class="about-section" tabindex="-1" aria-label="Guest Book">
+          <h2 class="section-title">Guest Book</h2>
+          <guest-book />
+        </section>
       </div>
     </div>
 
     <!-- 右侧 TOC（桌面端）：卡片式头部 + 条目整块高亮（对齐 ragnote） -->
     <div class="about-toc-rail" v-if="!mobile">
-      <aside class="about-toc">
+      <nav class="about-toc" aria-label="关于页目录">
         <div class="toc-head">
           <div class="toc-head-text">
             <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M9 3a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm10 0a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm2 10a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2zM9 15a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2z" clip-rule="evenodd"/></svg>
@@ -85,17 +86,19 @@
           </div>
         </div>
         <ul class="toc-list">
-          <li
-            v-for="item in tocItems"
-            :key="item.id"
-            class="toc-item"
-            :class="{ 'toc-active': activeSection === item.id }"
-            @click="scrollTo(item.id)"
-          >
-            {{ item.label }}
+          <li v-for="item in tocItems" :key="item.id">
+            <button
+              type="button"
+              class="toc-item"
+              :class="{ 'toc-active': activeSection === item.id }"
+              :aria-current="activeSection === item.id ? 'location' : undefined"
+              @click="scrollTo(item.id)"
+            >
+              {{ item.label }}
+            </button>
           </li>
         </ul>
-      </aside>
+      </nav>
     </div>
     <!-- 页脚由 FrontLayout 全局渲染，此处不再重复引入，避免双页脚与背景图叠层异常 -->
   </div>
@@ -103,10 +106,9 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount, defineAsyncComponent, watch } from 'vue'
-import type { Ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Coin } from '@element-plus/icons-vue'
-import { useUiStore, useWebInfoStore } from '@/stores'
+import { useScrollStore, useUiStore, useWebInfoStore } from '@/stores'
 import { getAboutProjects } from '@/api/modules/about'
 
 // 异步导入组件
@@ -117,6 +119,7 @@ const guestBook = defineAsyncComponent(() => import('@/components/business/about
 // stores
 const router = useRouter()
 const uiStore = useUiStore()
+const scrollStore = useScrollStore()
 const webInfoStore = useWebInfoStore()
 const mobile = computed(() => uiStore.mobile)
 
@@ -124,6 +127,8 @@ const mobile = computed(() => uiStore.mobile)
 const sponsorshipImg = ref('')
 
 // TOC refs
+const mainRef = ref<HTMLElement | null>(null)
+const backRef = ref<HTMLButtonElement | null>(null)
 const programsRef = ref<HTMLElement | null>(null)
 const learningsRef = ref<HTMLElement | null>(null)
 const sponsorshipRef = ref<HTMLElement | null>(null)
@@ -131,17 +136,12 @@ const guestBookRef = ref<HTMLElement | null>(null)
 
 const activeSection = ref('programs')
 
-const tocItems = computed(() => {
-  const items: { id: string; label: string }[] = [
-    { id: 'programs', label: 'Programs' },
-    { id: 'learnings', label: 'Learnings' },
-  ]
-  if (sponsorshipImg.value) {
-    items.push({ id: 'sponsorship', label: 'Sponsorship' })
-  }
-  items.push({ id: 'guestbook', label: 'Guest Book' })
-  return items
-})
+const tocItems = computed(() => [
+  { id: 'programs', label: 'Programs', el: programsRef.value },
+  { id: 'learnings', label: 'Learnings', el: learningsRef.value },
+  { id: 'sponsorship', label: 'Sponsorship', el: sponsorshipRef.value },
+  { id: 'guestbook', label: 'Guest Book', el: guestBookRef.value },
+].filter(item => item.el))
 
 async function loadSponsorship() {
   try {
@@ -154,17 +154,21 @@ async function loadSponsorship() {
 }
 
 // ===== TOC 滚动 =====
+const sectionOffset = 80
+let bottomTarget: string | undefined
+
+function scrollBehavior(): ScrollBehavior {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+}
+
 function scrollTo(id: string): void {
-  const map: Record<string, Ref<HTMLElement | null>> = {
-    programs: programsRef,
-    learnings: learningsRef,
-    sponsorship: sponsorshipRef,
-    guestbook: guestBookRef,
-  }
-  const el = map[id]?.value
+  const el = tocItems.value.find(item => item.id === id)?.el
   if (!el) return
-  el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  activeSection.value = id
+  bottomTarget = id
+  el.focus({ preventScroll: true })
+  el.scrollIntoView({ behavior: scrollBehavior(), block: 'start' })
+  // 多个目标共用页底时不会产生新的滚动事件。
+  syncActiveSection()
 }
 
 // ===== 页头/TOC 操作（对齐 ragnote） =====
@@ -174,47 +178,52 @@ function goBack(): void {
 }
 
 function scrollToTop(): void {
-  window.scrollTo({ top: 0, behavior: 'smooth' })
+  bottomTarget = undefined
+  backRef.value?.focus({ preventScroll: true })
+  window.scrollTo({ top: 0, behavior: scrollBehavior() })
 }
 
 function openActiveSection(): void {
   scrollTo(activeSection.value)
 }
 
-let scrollObserver: IntersectionObserver | null = null
-
-function setupTocObserver(): void {
-  scrollObserver?.disconnect()
-  if (mobile.value || !('IntersectionObserver' in window)) return
-  const sections: { el: HTMLElement | null; id: string }[] = [
-    { el: programsRef.value, id: 'programs' },
-    { el: learningsRef.value, id: 'learnings' },
-    ...(sponsorshipImg.value ? [{ el: sponsorshipRef.value, id: 'sponsorship' }] : []),
-    { el: guestBookRef.value, id: 'guestbook' },
-  ]
-  scrollObserver = new IntersectionObserver((entries) => {
-    entries.forEach((entry) => {
-      if (entry.isIntersecting) {
-        const match = sections.find(s => s.el === entry.target)
-        if (match) activeSection.value = match.id
-      }
-    })
-  }, { threshold: [0.2] })
-  sections.forEach(s => { if (s.el) scrollObserver!.observe(s.el) })
+function syncActiveSection(): void {
+  if (mobile.value) return
+  const { scrollY, innerHeight } = scrollStore
+  if (scrollY <= 0) {
+    activeSection.value = 'programs'
+    return
+  }
+  const atBottom = scrollY + innerHeight >= document.documentElement.scrollHeight - 1
+  let current = 'programs'
+  for (const { id, el } of tocItems.value) {
+    if (!el) continue
+    const top = el.getBoundingClientRect().top
+    // 以标题越过跳转位置为准，允许滚动坐标取整产生 1px 偏差。
+    if (!atBottom && top > sectionOffset + 1) break
+    current = id
+    // 短页面的多个目标可能都只能滚到页底。保留主动选择，手动到底则选最后一节。
+    if (atBottom && id === bottomTarget && top >= sectionOffset - 1) break
+  }
+  activeSection.value = current
 }
 
 // ===== 生命周期 =====
+let resizeObserver: ResizeObserver | undefined
 onMounted(() => {
-  setupTocObserver()
+  if (mainRef.value && typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(syncActiveSection)
+    resizeObserver.observe(mainRef.value)
+  }
   void loadSponsorship()
 })
-watch([mobile, sponsorshipImg], () => {
-  if (!sponsorshipImg.value && activeSection.value === 'sponsorship') activeSection.value = 'programs'
-  setupTocObserver()
+watch([() => scrollStore.scrollY, () => scrollStore.innerHeight, mobile, tocItems], ([y], [prevY]) => {
+  if (y < prevY) bottomTarget = undefined
+  syncActiveSection()
 }, { flush: 'post' })
 
 onBeforeUnmount(() => {
-  scrollObserver?.disconnect()
+  resizeObserver?.disconnect()
 })
 </script>
 
@@ -320,12 +329,12 @@ onBeforeUnmount(() => {
 
 .about-section {
   margin: 40px 0;
-  scroll-margin-top: 80px;
+  scroll-margin-top: calc(v-bind(sectionOffset) * 1px);
 }
 
 /* 赞赏区 */
 .sponsorship-section {
-  background: var(--white);
+  background: var(--card-bg);
   border-radius: 10px;
   padding: 24px;
   text-align: center;
@@ -347,7 +356,7 @@ onBeforeUnmount(() => {
 
 .sponsorship-tip {
   font-size: 13px;
-  color: var(--greyFont);
+  color: var(--articleGreyFontColor);
 }
 
 /* 右侧 TOC：外层导轨绝对定位在页面右侧空白区，内层 sticky 跟随滚动 */
@@ -356,7 +365,7 @@ onBeforeUnmount(() => {
   top: 120px;
   right: max(24px, calc((100vw - 1460px) / 2));
   bottom: 0;
-  width: 250px;
+  width: 280px;
   pointer-events: none; /* 导轨空白区不挡点击，仅 TOC 卡片可交互 */
 }
 
@@ -364,7 +373,7 @@ onBeforeUnmount(() => {
   position: sticky;
   top: 100px;
   padding: 16px;
-  background: var(--white);
+  background: var(--card-bg);
   border-radius: 12px;
   font-size: 14px;
   pointer-events: auto;
@@ -383,12 +392,12 @@ onBeforeUnmount(() => {
 .toc-head-text {
   display: flex;
   align-items: center;
+  min-width: 0;
   gap: 7px;
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.5px;
   text-transform: uppercase;
-  white-space: nowrap;
   color: var(--articleFontColor, var(--fontColor));
 }
 
@@ -398,6 +407,7 @@ onBeforeUnmount(() => {
 
 .toc-actions {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 2px;
 }
@@ -429,23 +439,47 @@ onBeforeUnmount(() => {
 
 /* 条目整块高亮 + 左侧色条（对齐 ragnote） */
 .toc-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  background: transparent;
+  border: none;
   padding: 8px 12px;
   border-left: 3px solid transparent;
   border-radius: 6px;
-  color: var(--greyFont);
+  color: var(--articleGreyFontColor);
   cursor: pointer;
   transition: background-color 0.2s, color 0.2s;
 }
 
 .toc-item:hover {
-  color: var(--themeBackground);
+  color: var(--fontColor);
+  background: var(--maxMaxLightGray);
 }
 
-.toc-active {
-  background: rgba(59, 130, 246, 0.1);
-  border-left-color: #3b82f6;
-  color: #3b82f6;
-  font-weight: 500;
+.toc-item.toc-active {
+  background: color-mix(in srgb, var(--primary-blue) 12%, transparent);
+  border-left-color: var(--primary-blue);
+  color: var(--articleFontColor);
+  font-weight: 600;
+}
+
+.toc-item:focus-visible, .toc-action:focus-visible,
+.back-btn:focus-visible, .sponsor-btn:focus-visible {
+  outline: 2px solid var(--articleFontColor);
+  outline-offset: 2px;
+}
+
+.about-section:focus-visible { outline: none; }
+.about-section:focus-visible :deep(h2) {
+  text-decoration: underline var(--primary-blue) 3px;
+  text-underline-offset: 0.2em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .about-page { animation: none; }
+  .toc-item, .toc-action, .back-btn, .sponsor-btn { transition: none; }
 }
 
 /* 响应式：窄屏（含隐藏 TOC 时）正文恢复满宽；断点保证 TOC 可见时不与正文重叠 */

@@ -85,7 +85,7 @@ onMounted(load)
   color: var(--fontColor);
   overflow-wrap: anywhere;
   text-decoration: none;
-  background: var(--white);
+  background: var(--card-bg);
   border-radius: 12px;
   padding: 18px 20px;
 }
@@ -122,7 +122,7 @@ onMounted(load)
 .project-card:focus-visible .project-card-title { text-decoration: underline; }
 .project-card-desc {
   margin: 8px 0;
-  color: var(--greyFont);
+  color: var(--articleGreyFontColor);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -132,7 +132,7 @@ onMounted(load)
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--greyFont);
+  color: var(--articleGreyFontColor);
   font-size: 13px;
 }
 .project-more {
