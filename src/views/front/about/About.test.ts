@@ -27,7 +27,7 @@ async function move(y: number) {
   await nextTick()
 }
 
-async function mount(sponsor = true, reduced = false) {
+async function mount(sponsor: boolean | 'pending' = true, reduced = false) {
   ui.mobile = false
   scroll.scrollY = 0
   scroll.innerHeight = 950
@@ -48,6 +48,10 @@ async function mount(sponsor = true, reduced = false) {
   app.mount(host)
   await Promise.resolve()
   await nextTick()
+  if (sponsor === true) {
+    host.querySelector('.sponsorship-img')!.dispatchEvent(new Event('load'))
+    await nextTick()
+  }
   const tops = sponsor ? [640, 855, 1070, 1481] : [640, 855, 1070]
   const sections = host.querySelectorAll<HTMLElement>('.about-section')
   sections.forEach((el, i) => {
@@ -60,8 +64,49 @@ async function mount(sponsor = true, reduced = false) {
 afterEach(() => {
   app?.unmount()
   host.remove()
+  projects.mockReset()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+})
+
+it('赞赏图就绪前按钮、章节和目录均不可用，加载成功才一起显示，不抢焦点', async () => {
+  const { sections } = await mount('pending')
+  const image = host.querySelector<HTMLImageElement>('.sponsorship-img')!
+  expect(host.querySelector('.sponsor-btn')).toBeNull()
+  expect(sections[2]!.style.display).toBe('none')
+  expect(items()).toHaveLength(3)
+  sections[1]!.focus()
+  image.dispatchEvent(new Event('load'))
+  await nextTick()
+  expect(sections[2]!.style.display).not.toBe('none')
+  expect(items()).toHaveLength(4)
+  expect(items()[2]!.textContent?.trim()).toBe('Sponsorship')
+  expect(document.activeElement).toBe(sections[1])
+  host.querySelector<HTMLButtonElement>('.sponsor-btn')!.click()
+  expect(document.activeElement).toBe(sections[2])
+})
+
+it('当前赞赏图损坏时隐藏整个入口，不自动改用旧地址，也不移动其他章节的焦点', async () => {
+  projects.mockResolvedValueOnce({ list: [{ url: '/broken.png' }, { url: '/old.png' }] })
+  const { sections } = await mount('pending')
+  sections[3]!.focus()
+  const image = host.querySelector('img')!
+  expect(image.getAttribute('src')).toBe('/broken.png')
+  image.dispatchEvent(new Event('error'))
+  await nextTick()
+  expect(host.querySelector('.sponsor-btn, .sponsorship-section, img')).toBeNull()
+  expect(items()).toHaveLength(3)
+  expect(document.activeElement).toBe(sections[3])
+  expect(projects).toHaveBeenCalledOnce()
+})
+
+it('赞赏资源请求失败时，其他目录和跳转仍可用', async () => {
+  projects.mockRejectedValueOnce(new Error('offline'))
+  const { sections } = await mount(false)
+  expect(host.querySelector('.sponsor-btn, .sponsorship-section')).toBeNull()
+  expect(items()).toHaveLength(3)
+  items()[2]!.click()
+  expect(document.activeElement).toBe(sections[2])
 })
 
 it('多个章节同屏时以页头下的标题为准，向上滚动及回顶同步更新', async () => {
@@ -123,12 +168,14 @@ it('列表高度变化、赞赏图片失效及移动端切换后重新定位，�
   const { tops, sections } = await mount()
   await move(990)
   expect(active()).toBe('Sponsorship')
+  sections[2]!.focus()
   tops[3] = tops[2]!
   host.querySelector('img')!.dispatchEvent(new Event('error'))
   await nextTick()
   expect(items()).toHaveLength(3)
   expect(active()).toBe('Guest Book')
   expect(sections[2]!.isConnected).toBe(false)
+  expect(document.activeElement).toBe(sections[3])
   tops[3] = 1400
   resize()
   await nextTick()

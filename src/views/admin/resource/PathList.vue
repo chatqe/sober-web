@@ -64,7 +64,7 @@
       </el-table>
     </ProTable>
 
-    <el-dialog title="上传封面"
+    <el-dialog :title="isSponsor ? '上传赞赏码' : '上传封面'"
                v-model="coverDialog"
                width="420px"
                :append-to-body="true"
@@ -137,13 +137,21 @@
             {{ platform === 'qq' ? '访客将在 QQ 音乐打开歌单' : '支持加载歌单播放器，也可跳转到原平台' }}
           </div>
         </el-form-item>
-        <el-form-item v-else-if="isAbout" :label="isSponsor ? '赞赏码' : '链接'">
-          <div class="field-inline">
-            <el-input v-model="resourcePath.url" maxlength="255"
-                      :placeholder="isSponsor ? '填写图片地址或上传赞赏码' : '站内路径 /… 或 https://…'" />
-            <el-button v-if="isSponsor" type="primary" @click="addResourcePathCover">上传</el-button>
+        <el-form-item v-else-if="isSponsor" label="赞赏码">
+          <div class="field-inline sponsor-field">
+            <el-input v-model="sponsorUrl" maxlength="255" placeholder="填写图片地址或上传赞赏码" />
+            <el-button :aria-expanded="previewOpen" @click="togglePreview">
+              {{ previewState === 'loading' ? '取消预览' : previewOpen ? '收起预览' : '预览' }}
+            </el-button>
+            <el-button type="primary" @click="addResourcePathCover">上传</el-button>
           </div>
-          <div v-if="isSponsor" class="music-hint">关于页显示最近发布的有效赞赏码。</div>
+          <span v-if="previewState === 'failed'" class="preview-error" role="status">图片加载失败，请核对地址或重新上传。</span>
+          <img v-if="previewOpen" v-show="previewState === 'ready'" ref="previewImage" class="sponsor-preview"
+               :src="aboutLink(sponsorUrl)" alt="赞赏码预览" @load="finishPreview" @error="finishPreview" />
+          <div class="music-hint">请核对收款码。关于页优先使用最新创建的公开地址，图片不可用时隐藏入口。</div>
+        </el-form-item>
+        <el-form-item v-else-if="isAbout" label="链接">
+          <el-input v-model="resourcePath.url" maxlength="255" placeholder="站内路径 /… 或 https://…" />
         </el-form-item>
         <el-form-item v-else label="链接">
           <el-input :disabled="!['friendUrl', 'favorites'].includes(resourcePath.type)" v-model="resourcePath.url" />
@@ -165,7 +173,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, computed } from 'vue';
+import { ref, reactive, onMounted, computed, watch } from 'vue';
 import { musicPlatforms, parseMusicSource } from '@/utils/musicSource';
 import { aboutSections, aboutLink } from '@/utils/aboutResources';
 import ContentState from '@/components/base/ContentState.vue';
@@ -220,9 +228,33 @@ const resourcePath = reactive({
   remark: ""
 });
 
-// 方法实现
+// 单独保存收款码草稿，避免切换分区时把项目链接当作图片，或把收款码当作项目。
+const sponsorUrl = ref('');
+const previewState = ref('idle');
+const previewImage = ref(null);
+const previewOpen = computed(() => previewState.value === 'loading' || previewState.value === 'ready');
+watch([isSponsor, sponsorUrl], () => { previewState.value = 'idle'; });
+
+const validatedAboutLink = (raw) => {
+  const url = aboutLink(raw);
+  if (url && url.length <= 255) return url;
+  ElMessage.warning('请填写有效的站内路径或 HTTP(S) 地址，最长 255 个字符');
+  return '';
+};
+
+const togglePreview = () => {
+  if (previewOpen.value) previewState.value = 'idle';
+  else if (validatedAboutLink(sponsorUrl.value)) previewState.value = 'loading';
+};
+
+const finishPreview = (event) => {
+  // 换地址、收起或关闭弹窗后，忽略已移除图片的迟到事件。
+  if (event.currentTarget !== previewImage.value) return;
+  previewState.value = event.type === 'load' ? 'ready' : 'failed';
+};
+
 const addPicture = (res) => {
-  if (isSponsor.value) resourcePath.url = res;
+  if (isSponsor.value) sponsorUrl.value = res;
   else resourcePath.cover = res;
   coverDialog.value = false;
 };
@@ -290,11 +322,8 @@ const addResourcePath = async () => {
       ElMessage.warning('请选择关于页分区');
       return;
     }
-    payload.url = aboutLink(payload.url);
-    if (!payload.url || payload.url.length > 255) {
-      ElMessage.warning('请填写有效的站内路径或 HTTP(S) 地址，最长 255 个字符');
-      return;
-    }
+    payload.url = validatedAboutLink(isSponsor.value ? sponsorUrl.value : payload.url);
+    if (!payload.url) return;
     if (isSponsor.value) payload.introduction = '';
   }
   saving.value = true;
@@ -385,6 +414,10 @@ const handleDelete = async (item) => {
 const handleEdit = (item) => {
   clearDialog();
   Object.assign(resourcePath, item);
+  if (isSponsor.value) {
+    sponsorUrl.value = item.url || '';
+    resourcePath.url = '';
+  }
   if (isMusic.value) {
     const source = parseMusicSource(item.url);
     platform.value = source?.platform ?? 'audio';
@@ -398,6 +431,7 @@ const clearDialog = () => {
   if (saving.value) return;
   platform.value = 'netease';
   musicInput.value = '';
+  sponsorUrl.value = '';
   isUpdate.value = false;
   addResourcePathDialog.value = false;
   Object.assign(resourcePath, {
@@ -429,6 +463,24 @@ onMounted(() => {
   border-bottom: 1px solid #f0f0f0;
 }
 .music-hint { color: var(--el-text-color-secondary); line-height: 1.5; margin-top: 5px; font-size: 12px; }
+.sponsor-field .el-button + .el-button { margin-left: 0; }
+@media (max-width: 540px) {
+  .sponsor-field { flex-wrap: wrap; }
+  .sponsor-field .el-input { flex-basis: 100%; }
+}
+.preview-error { color: var(--el-color-danger); font-size: 12px; }
+.sponsor-preview {
+  display: block;
+  box-sizing: border-box;
+  width: min(216px, 100%);
+  max-height: min(260px, 35vh);
+  margin-top: 8px;
+  object-fit: contain;
+  background: #fff;
+  padding: 8px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 8px;
+}
 .filter-select { width: 160px; }
 .table-td-thumb {
   display: block; margin: auto;

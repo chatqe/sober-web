@@ -21,8 +21,8 @@
             <p>这里整理了我的项目和学习记录。点击卡片可以查看详情。</p>
             <p>有想法或建议，欢迎在下方留言。</p>
           </div>
-          <div v-if="sponsorshipImg" class="about-info-action">
-            <button class="sponsor-btn" type="button" @click="scrollTo('sponsorship')">
+          <div v-if="sponsorshipReady" class="about-info-action">
+            <button ref="sponsorButtonRef" class="sponsor-btn" type="button" @click="scrollTo('sponsorship')">
               <el-icon><Coin /></el-icon>
               赞赏我的工作
             </button>
@@ -45,14 +45,15 @@
           />
         </section>
 
-        <!-- 赞赏区（内嵌，仅在获取到赞赏码图片时显示） -->
-        <section v-if="sponsorshipImg" ref="sponsorshipRef" class="about-section sponsorship-section shadow-box"
+        <!-- 用同一个 img 加载和展示，图片就绪前不开放跳转。 -->
+        <section v-if="sponsorshipImg" v-show="sponsorshipReady" ref="sponsorshipRef" class="about-section sponsorship-section shadow-box"
                  tabindex="-1" aria-label="Sponsorship">
           <h2 class="section-title">Sponsorship</h2>
           <div class="sponsorship-wrap">
             <img
               :src="sponsorshipImg"
-              @error="sponsorshipImg = ''"
+              @load="sponsorshipReady = true"
+              @error="hideSponsorship"
               alt="赞赏码"
               class="sponsorship-img"
             />
@@ -125,10 +126,12 @@ const mobile = computed(() => uiStore.mobile)
 
 // ===== 数据获取 =====
 const sponsorshipImg = ref('')
+const sponsorshipReady = ref(false)
 
 // TOC refs
 const mainRef = ref<HTMLElement | null>(null)
 const backRef = ref<HTMLButtonElement | null>(null)
+const sponsorButtonRef = ref<HTMLButtonElement | null>(null)
 const programsRef = ref<HTMLElement | null>(null)
 const learningsRef = ref<HTMLElement | null>(null)
 const sponsorshipRef = ref<HTMLElement | null>(null)
@@ -139,7 +142,7 @@ const activeSection = ref('programs')
 const tocItems = computed(() => [
   { id: 'programs', label: 'Programs', el: programsRef.value },
   { id: 'learnings', label: 'Learnings', el: learningsRef.value },
-  { id: 'sponsorship', label: 'Sponsorship', el: sponsorshipRef.value },
+  { id: 'sponsorship', label: 'Sponsorship', el: sponsorshipReady.value ? sponsorshipRef.value : null },
   { id: 'guestbook', label: 'Guest Book', el: guestBookRef.value },
 ].filter(item => item.el))
 
@@ -151,6 +154,14 @@ async function loadSponsorship() {
     // 未启用或不可用时同时隐藏赞赏入口和目录项，不影响项目或留言。
     sponsorshipImg.value = ''
   }
+}
+
+function hideSponsorship() {
+  // 只移交即将消失的焦点。当前图片失效时不自动换成旧收款码。
+  if (document.activeElement === sponsorshipRef.value) guestBookRef.value?.focus({ preventScroll: true })
+  if (document.activeElement === sponsorButtonRef.value) programsRef.value?.focus({ preventScroll: true })
+  sponsorshipReady.value = false
+  sponsorshipImg.value = ''
 }
 
 // ===== TOC 滚动 =====
@@ -348,8 +359,13 @@ onBeforeUnmount(() => {
 }
 
 .sponsorship-img {
-  width: 200px;
+  box-sizing: border-box;
+  width: min(216px, 100%);
   height: auto;
+  max-height: min(420px, 60vh);
+  object-fit: contain;
+  padding: 8px;
+  background: #fff;
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
