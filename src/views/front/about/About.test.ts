@@ -9,7 +9,7 @@ vi.mock('@/stores', () => ({
   useUiStore: () => ui, useScrollStore: () => scroll, useWebInfoStore: () => ({}),
 }))
 vi.mock('vue-router', () => ({ useRouter: () => ({}) }))
-vi.mock('@/api/modules/about', () => ({ getAboutProjects: (...args: unknown[]) => projects(...args) }))
+vi.mock('@/api/modules/about', () => ({ createProjectPager: () => ({ load: projects }) }))
 vi.mock('@/components/business/about/ContribHeatmap.vue', () => ({ __esModule: true, default: () => null }))
 vi.mock('@/components/business/about/ProjectGroup.vue', () => ({ __esModule: true, default: () => null }))
 vi.mock('@/components/business/about/GuestBook.vue', () => ({ __esModule: true, default: () => null }))

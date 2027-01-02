@@ -92,15 +92,50 @@ export async function getAboutProjects(classify: AboutSection, pageNum = 1) {
   const page = await links.listWeblinks(
     { classify, status: true, pageNum, pageSize }, { authScope: 'anonymous' }
   );
-  if (!Array.isArray(page?.list)) throw new Error('关于页资源响应格式错误');
+  if (!Array.isArray(page?.list) || (page.pageNum != null && page.pageNum !== pageNum)
+      || (page.pages == null && page.total == null)
+      || (page.pageSize != null && (!Number.isSafeInteger(page.pageSize) || page.pageSize < 1))
+      || (page.total != null && (!Number.isSafeInteger(page.total) || page.total < 0))
+      || (page.pages != null && (!Number.isSafeInteger(page.pages) || page.pages < 0))) {
+    throw new Error('关于页资源响应格式错误');
+  }
+  const pages = page.pages ?? Math.ceil((page.total ?? 0) / (page.pageSize ?? pageSize));
   const list: ProjectItem[] = [];
   for (const row of page.list) {
     if (!row?.id || row.status !== true || (row.type !== 'about' && row.type !== 'favorites')
-        || row.classify?.trim().toLowerCase() !== classify.toLowerCase()) continue;
-    const title = row.title?.trim();
+        || typeof row.classify !== 'string' || row.classify.trim().toLowerCase() !== classify.toLowerCase()
+        || typeof row.title !== 'string' || typeof row.url !== 'string') continue;
+    const id = typeof row.id === 'string' ? row.id.trim() : Number.isSafeInteger(row.id) ? String(row.id) : '';
+    const title = row.title.trim();
     const url = aboutLink(row.url);
-    if (!title || !url) continue;
-    list.push({ id: String(row.id), title, url, introduction: row.introduction?.trim() });
+    if (!id || !title || !url) continue;
+    const introduction = typeof row.introduction === 'string' ? row.introduction.trim() : undefined;
+    list.push({ id, title, url, introduction });
   }
-  return { list, hasMore: pageNum * pageSize < (page.total ?? 0) };
+  return { list, hasMore: pageNum < pages };
+}
+
+// 同名分类可能整页都是其他类型。每次最多查三页，避免空结果触发连续的大量请求。
+const maxPagesPerLoad = 3;
+
+export function createProjectPager(classify: AboutSection) {
+  const seen = new Set<string>();
+  let pageNum = 1;
+  return {
+    async load() {
+      const list: ProjectItem[] = [];
+      let hasMore = true;
+      for (let i = 0; i < maxPagesPerLoad && hasMore && !list.length; i++) {
+        const page = await getAboutProjects(classify, pageNum);
+        pageNum++;
+        hasMore = page.hasMore;
+        for (const item of page.list) {
+          if (seen.has(item.id)) continue;
+          seen.add(item.id);
+          list.push(item);
+        }
+      }
+      return { list, hasMore };
+    },
+  };
 }

@@ -109,7 +109,7 @@ import { ref, computed, onMounted, onBeforeUnmount, defineAsyncComponent, watch 
 import { useRouter } from 'vue-router'
 import { Coin } from '@element-plus/icons-vue'
 import { useScrollStore, useUiStore, useWebInfoStore } from '@/stores'
-import { getAboutProjects } from '@/api/modules/about'
+import { createProjectPager } from '@/api/modules/about'
 
 // 异步导入组件
 const contribHeatmap = defineAsyncComponent(() => import('@/components/business/about/ContribHeatmap.vue'))
@@ -145,7 +145,7 @@ const tocItems = computed(() => [
 
 async function loadSponsorship() {
   try {
-    const { list } = await getAboutProjects('sponsorship')
+    const { list } = await createProjectPager('sponsorship').load()
     sponsorshipImg.value = list[0]?.url ?? ''
   } catch {
     // 未启用或不可用时同时隐藏赞赏入口和目录项，不影响项目或留言。

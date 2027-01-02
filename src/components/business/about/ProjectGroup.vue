@@ -1,7 +1,7 @@
 <template>
   <section class="project-group">
     <h2 class="project-group-title">{{ title }}</h2>
-    <div v-if="cards.length" class="project-cards">
+    <div v-if="cards.length" ref="grid" class="project-cards">
       <a v-for="item in cards" :key="item.id" class="project-card" :href="item.url"
          :target="item.url.startsWith('/') ? undefined : '_blank'" rel="noopener noreferrer">
         <el-icon class="project-card-corner" aria-hidden="true">
@@ -16,44 +16,59 @@
         </span>
       </a>
     </div>
-    <ContentState v-if="loading" compact loading text="正在加载…" />
-    <ContentState v-else-if="failed" compact retry :text="title + ' 加载失败'" @retry="load" />
-    <button v-else-if="hasMore" class="project-more" type="button" @click="load">加载更多</button>
+    <div ref="actions" tabindex="-1">
+      <ContentState v-if="state === 'loading'" compact loading text="正在加载…" />
+      <ContentState v-else-if="state === 'failed'" compact retry :text="title + ' 加载失败'" @retry="load" />
+      <template v-else-if="state === 'more'">
+        <ContentState v-if="!items.length" compact text="暂未找到可展示的内容，还有更多记录可查。" />
+        <button class="project-more" type="button" @click="load">加载更多</button>
+      </template>
+    </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { ElIcon } from 'element-plus'
 import { Link, Document, Share } from '@element-plus/icons-vue'
 import ContentState from '@/components/base/ContentState.vue'
-import { getAboutProjects, type ProjectItem } from '@/api/modules/about'
+import { createProjectPager, type ProjectItem } from '@/api/modules/about'
 import type { ProjectSection } from '@/utils/aboutResources'
 
 const props = defineProps<{ title: ProjectSection; fallback: ProjectItem }>()
+const pager = createProjectPager(props.title)
+const grid = ref<HTMLElement>()
+const actions = ref<HTMLElement>()
 const items = ref<ProjectItem[]>([])
-const loading = ref(true)
-const failed = ref(false)
-const hasMore = ref(false)
-let page = 1
-const cards = computed(() => items.value.length || loading.value || failed.value || hasMore.value
-  ? items.value : [props.fallback])
+const state = ref<'loading' | 'failed' | 'more' | 'done'>('loading')
+const cards = computed(() => state.value === 'done' && !items.value.length ? [props.fallback] : items.value)
 
-async function load() {
-  failed.value = false
-  loading.value = true
+async function fetchNext() {
+  state.value = 'loading'
   try {
-    const result = await getAboutProjects(props.title, page)
+    const result = await pager.load()
     items.value.push(...result.list)
-    hasMore.value = result.hasMore
-    page++
+    state.value = result.hasMore ? 'more' : 'done'
   } catch {
-    failed.value = true
-  } finally {
-    loading.value = false
+    state.value = 'failed'
   }
 }
-onMounted(load)
+onMounted(fetchNext)
+
+async function load() {
+  if (state.value === 'loading') return
+  const firstNew = items.value.length
+  // 加载中按钮会被替换。临时保留键盘焦点，访客已移开时不再跟随结果。
+  const follow = actions.value?.querySelector('button:focus-visible')
+  if (follow) actions.value?.focus({ preventScroll: true })
+  await fetchNext()
+  if (!follow) return
+  await nextTick()
+  if (document.activeElement !== actions.value) return
+  const links = grid.value?.querySelectorAll('a')
+  const target = links?.[firstNew] ?? actions.value?.querySelector('button') ?? links?.[firstNew - 1]
+  target?.focus()
+}
 </script>
 
 <style scoped>
@@ -76,6 +91,7 @@ onMounted(load)
 
 .project-card {
   position: relative;
+  scroll-margin-top: 90px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
