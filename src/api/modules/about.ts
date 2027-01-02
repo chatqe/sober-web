@@ -10,9 +10,12 @@ export interface GitHubWeekData {
   counts: (number | null)[];
 }
 
+type CommitDays = Record<string, Record<string, number>>;
+
 export interface CommitRepository {
   alias: string;
-  days: Record<string, Record<string, number>>;
+  days: CommitDays;
+  gitDays?: CommitDays;
 }
 
 export interface GitHubContributionsData {
@@ -46,7 +49,7 @@ export async function getGitHubContributions(year: number): Promise<GitHubContri
   const repositories: CommitRepository[] = [];
   const totals = new Map<string, number>();
   for (const repo of data.repositories) {
-    const { alias, days } = repo ?? {};
+    const { alias, days, gitDays } = repo ?? {};
     if (typeof alias !== 'string' || (!alias && data.repositories.length > 1)
         || repositories.some(r => r.alias === alias) || !days || typeof days !== 'object' || Array.isArray(days)) return null;
     for (const [date, types] of Object.entries(days)) {
@@ -58,7 +61,18 @@ export async function getGitHubContributions(year: number): Promise<GitHubContri
       }
       totals.set(date, count);
     }
-    repositories.push({ alias, days });
+    // 补录仅标明来源，已经计入 days。按同一仓库、日期和类型核对，不能跨组抵消。
+    if (gitDays !== undefined) {
+      if (!gitDays || typeof gitDays !== 'object' || Array.isArray(gitDays)) return null;
+      for (const [date, types] of Object.entries(gitDays)) {
+        if (!Object.hasOwn(days, date) || !types || typeof types !== 'object' || Array.isArray(types)) return null;
+        for (const [type, count] of Object.entries(types)) {
+          if (!Object.hasOwn(days[date], type) || !Number.isSafeInteger(count)
+              || count <= 0 || count > days[date][type]) return null;
+        }
+      }
+    }
+    repositories.push({ alias, days, gitDays });
   }
   let sum = 0;
   for (const week of weeks) {

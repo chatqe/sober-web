@@ -125,6 +125,53 @@ it('切换仓库和类型在本地重算统计，悬停展示单日明细，切�
   expect(http).toHaveBeenCalledTimes(2)
 })
 
+function withGit(year: number, contributed = 2) {
+  const data = workerCalendar(year)
+  const [front, back] = data.repositories
+  return {
+    ...data,
+    repositories: [
+      { ...front, gitDays: { [year + '-01-05']: { feat: contributed } } },
+      { ...back, gitDays: { [year + '-01-06']: { fix: 1 } } },
+    ],
+  }
+}
+
+it('Git 补录是合计的子集，仓库、类型和单日明细都按所选范围区分来源', async () => {
+  http.mockImplementation(({ params }) => Promise.resolve(withGit(params.year)))
+  const host = mount()
+  const info = () => host.querySelector('.sync-info')?.textContent
+  await vi.waitFor(() => expect(host.querySelector('.stats strong')?.textContent).toBe('12'))
+  expect(info()).toContain('GitHub 同步 9 次')
+  expect(info()).toContain('Git 历史补录 3 次')
+  host.querySelector<HTMLButtonElement>('[data-date$="-01-05"]')!.click()
+  await nextTick()
+  expect(host.querySelector('.day-detail')?.textContent).toContain('Git 补录 2')
+  host.querySelectorAll<HTMLButtonElement>('.repo-picker button')[1].click()
+  await nextTick()
+  expect(info()).toContain('Git 历史补录 2 次')
+  host.querySelector<HTMLButtonElement>('.types [title^="修复"]')!.click()
+  await nextTick()
+  expect(info()).toContain('GitHub 同步 3 次')
+  expect(info()).toContain('Git 历史补录 0 次')
+  expect(http).toHaveBeenCalledTimes(1)
+})
+
+it('拒绝大于当天同类提交数或出现在其他日期的补录', async () => {
+  http.mockImplementationOnce(({ params }) => Promise.resolve(withGit(params.year, 3)))
+    .mockImplementationOnce(({ params }) => {
+      const data = withGit(params.year)
+      data.repositories[0].gitDays = { [params.year + '-01-12']: { feat: 1 } }
+      return Promise.resolve(data)
+    })
+  const host = mount()
+  await vi.waitFor(() => expect(host.textContent).toContain('暂时无法'))
+  host.querySelector<HTMLButtonElement>('.state-retry')!.click()
+  await vi.waitFor(() => expect(host.textContent).toContain('暂时无法'))
+  expect(http).toHaveBeenCalledTimes(2)
+  expect(host.querySelector('.contrib-chart')).toBeNull()
+})
+
 function noCommits(year: number) {
   return {
     ...workerCalendar(year), total: 0, repositories: [{ alias: '', days: {} }],

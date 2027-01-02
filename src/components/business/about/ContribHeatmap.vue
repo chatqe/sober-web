@@ -62,9 +62,12 @@
             </details>
           </div>
           <span v-else-if="!chart.total">所选范围暂无提交</span>
+          <span v-else-if="chart.hasHistory" class="sources">
+            GitHub 同步 {{ (chart.total - chart.gitTotal).toLocaleString() }} 次 · Git 历史补录 {{ chart.gitTotal.toLocaleString() }} 次
+          </span>
           <span v-else>仅统计默认分支上的个人提交</span>
           <span v-if="chart.hasUnknown">空框表示尚未采集的日期</span>
-          <time :datetime="data.commits.syncedAt">同步于 {{ syncTime(data.commits.syncedAt) }}（北京时间）</time>
+          <time :datetime="data.commits.syncedAt">GitHub 同步于 {{ syncTime(data.commits.syncedAt) }}（北京时间）</time>
         </div>
       </template>
     </template>

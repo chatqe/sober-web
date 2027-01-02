@@ -24,6 +24,8 @@ export function heatmap(data: GitHubContributionsData, alias = '', type = '') {
   const repos = data.commits?.repositories.filter(repo => !alias || alias === repo.alias)
   const breakdown = new Map<string, number>()
   let total = 0
+  let gitTotal = 0
+  const hasHistory = data.commits?.repositories.some(repo => repo.gitDays && Object.keys(repo.gitDays).length) ?? false
   let active = 0
   let streak = 0
   let longest = 0
@@ -36,18 +38,22 @@ export function heatmap(data: GitHubContributionsData, alias = '', type = '') {
     const types = new Map<string, number>()
     if (repos && count !== null) {
       count = 0
+      let gitCount = 0
       for (const repo of repos) {
         let repoCount = 0
         for (const [key, n] of Object.entries(repo.days[date] ?? {})) {
           breakdown.set(key, (breakdown.get(key) ?? 0) + n)
           if (type && key !== type) continue
           repoCount += n
+          gitCount += repo.gitDays?.[date]?.[key] ?? 0
           types.set(key, (types.get(key) ?? 0) + n)
         }
         count += repoCount
         if (repoCount && repos.length > 1) contributions.push(repoName(repo.alias) + ' ' + repoCount)
       }
       for (const [key, n] of types) contributions.push(typeName(key) + ' ' + n)
+      if (gitCount) contributions.push('其中 Git 补录 ' + gitCount)
+      gitTotal += gitCount
     }
 
     if (count) {
@@ -66,5 +72,5 @@ export function heatmap(data: GitHubContributionsData, alias = '', type = '') {
     key, label: typeName(key), count: n, share: all ? n / all : 0,
   })).filter(item => item.count > 0).sort((a, b) => b.count - a.count)
   const hasUnknown = cells.some(cell => cell.inYear && cell.count === null)
-  return { cells, distribution, total, active, longest, hasUnknown }
+  return { cells, distribution, total, active, longest, hasUnknown, hasHistory, gitTotal }
 }
